@@ -44,7 +44,37 @@ pub fn selection_panel_json() -> String {
       b.write_string(s.stroke)
       b.write_string("\",\"text\":\"")
       b.write_string(@k.json_escape(s.text))
-      b.write_string("\"}")
+      b.write_string("\"")
+      // Charts and gantt bars carry editable payloads.
+      match s.kind {
+        @k.Chart => {
+          b.write_string(",\"payload\":\"chart\",\"chartType\":\"")
+          b.write_string(@k.chart_type(s))
+          b.write_string("\",\"series\":[")
+          let labels = @k.chart_labels(s)
+          for i = 0; i < s.data.length(); i = i + 1 {
+            if i > 0 {
+              b.write_string(",")
+            }
+            b.write_string("{\"label\":\"")
+            if i < labels.length() {
+              b.write_string(@k.json_escape(labels[i]))
+            }
+            b.write_string("\",\"value\":")
+            b.write_string(s.data[i].to_string())
+            b.write_string("}")
+          }
+          b.write_string("]")
+        }
+        @k.GanttBar => {
+          b.write_string(",\"payload\":\"gantt\",\"start\":")
+          b.write_string(s.start.to_string())
+          b.write_string(",\"end\":")
+          b.write_string(s.end.to_string())
+        }
+        _ => ()
+      }
+      b.write_string("}")
     }
     None => b.write_string("null")
   }
@@ -336,4 +366,84 @@ pub fn ui_new_poster(size : String) -> Unit {
     "海报画板 " + dims.0.to_int().to_string() + "×" + dims.1.to_int().to_string(),
   )
   render_all()
+}
+
+///| Replace the data series of the selected chart. Input is \label,value\ text.
+pub fn ui_set_chart_data(text : String) -> Unit {
+  match selected_one() {
+    Some(s) => {
+      match s.kind {
+        @k.Chart => {
+          let series = @k.parse_series(text)
+          if series.values.length() == 0 {
+            ffi_status("数据为空：请用「标签,数值」每行一条")
+            return
+          }
+          snapshot()
+          s.data.clear()
+          for v in series.values {
+            s.data.push(v)
+          }
+          let b = StringBuilder(size_hint=64)
+          b.write_string(@k.chart_type(s))
+          for label in series.labels {
+            b.write_string("|")
+            b.write_string(label)
+          }
+          s.set_text(b.to_string())
+          persist()
+          ffi_status("已更新图表数据 · " + series.values.length().to_string() + " 点")
+          render_all()
+        }
+        _ => ffi_status("当前选中的不是图表")
+      }
+    }
+    None => ffi_status("请先选中一个图表")
+  }
+}
+
+///| Switch the selected chart between bar and line.
+pub fn ui_set_chart_type(kind : String) -> Unit {
+  match selected_one() {
+    Some(s) => {
+      match s.kind {
+        @k.Chart => {
+          snapshot()
+          let labels = @k.chart_labels(s)
+          let b = StringBuilder(size_hint=64)
+          b.write_string(kind)
+          for label in labels {
+            b.write_string("|")
+            b.write_string(label)
+          }
+          s.set_text(b.to_string())
+          persist()
+          ffi_status("图表类型: " + kind)
+          render_all()
+        }
+        _ => ()
+      }
+    }
+    None => ()
+  }
+}
+
+///| Shift the selected gantt bar on the time axis.
+pub fn ui_set_gantt_span(start : Double, duration : Double) -> Unit {
+  match selected_one() {
+    Some(s) => {
+      match s.kind {
+        @k.GanttBar => {
+          snapshot()
+          let dur = if duration < 1.0 { 1.0 } else { duration }
+          s.set_span(start, start + dur, s.lane)
+          persist()
+          ffi_status("甘特条已更新")
+          render_all()
+        }
+        _ => ffi_status("当前选中的不是甘特条")
+      }
+    }
+    None => ffi_status("请先选中一个甘特条")
+  }
 }

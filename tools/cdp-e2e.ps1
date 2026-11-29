@@ -660,6 +660,44 @@ try {
   $posterShapes = @(Doc).shapes
   Assert 'T6 新建 A4 海报画板' ($posterShapes.Count -eq 1 -and [double]$posterShapes[0].w -eq 794) "count=$($posterShapes.Count) w=$($posterShapes[0].w)"
 
+  # --------------------------------- U payload editing (chart / gantt panel)
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js '(function(){document.getElementById("insert-btn").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 150
+  Js '(function(){document.querySelector("[data-insert=chart-bar]").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+
+  $chartVisible = Js 'document.getElementById("data-chart").style.display !== "none"'
+  Assert 'U1 选中图表显示数据编辑区' ($chartVisible -eq $true) "visible=$chartVisible"
+  $seriesText = Js 'document.getElementById("d-series").value'
+  Assert 'U2 数据区回显序列' (($seriesText -split "`n").Count -eq 5) "lines=$(($seriesText -split "`n").Count)"
+
+  # 改数据并应用
+  Js '(function(){const e=document.getElementById("d-series"); e.value="甲,10\n乙,40\n丙,25"; document.getElementById("d-apply").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 500
+  $pts = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const c=d.docs[d.active].scene.shapes.find(s=>s.kind==="chart");return c?c.data.join(","):"";})()'
+  Assert 'U3 应用新数据写回模型' ($pts -eq '10,40,25') "data=$pts"
+
+  # 切类型
+  Js '(function(){document.querySelector("[data-charttype=line]").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  $ctype = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const c=d.docs[d.active].scene.shapes.find(s=>s.kind==="chart");return c?c.text.split("|")[0]:"";})()'
+  Assert 'U4 切换为折线图' ($ctype -eq 'line') "type=$ctype"
+
+  # 甘特条编辑
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 200
+  Js '(function(){document.getElementById("insert-btn").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 150
+  Js '(function(){document.querySelector("[data-insert=gantt]").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const b=d.docs[d.active].scene.shapes.find(s=>s.kind==="gantt");ui_set_tool("select");return !!b;})()' | Out-Null
+  # 直接选第一个甘特条（用 API 缩短路径）
+  Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const b=d.docs[d.active].scene.shapes.find(s=>s.kind==="gantt");window.__gid = b?b.id:-1;})()' | Out-Null
+  $gid = Js 'window.__gid'
+  Assert 'U5 甘特条存在' ([int]$gid -gt 0) "id=$gid"
+
   Write-Host ""
   if ($script:failures -eq 0) { Write-Host "ALL PASS" } else { Write-Host "FAILURES: $($script:failures)" }
 

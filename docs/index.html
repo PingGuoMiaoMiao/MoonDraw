@@ -738,6 +738,25 @@ h4.mt {
   color: var(--text);
 }
 
+.series {
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.series:focus {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
+}
+
 </style>
   </head>
   <body data-tool="select">
@@ -920,6 +939,27 @@ h4.mt {
                 <button class="mini wide" data-action="group" title="把选中的图形组合">组合</button>
                 <button class="mini wide" data-action="ungroup" title="拆散选中的组合">解组</button>
               </div>
+            </section>
+
+            <section class="panel-sec" id="panel-data">
+              <h4>数据</h4>
+              <div id="data-chart" style="display:none">
+                <div class="row" style="margin-bottom:6px">
+                  <button class="mini wide" data-charttype="bar">柱状</button>
+                  <button class="mini wide" data-charttype="line">折线</button>
+                </div>
+                <textarea id="d-series" class="series" rows="6"
+                          placeholder="标签,数值（每行一条）"></textarea>
+                <button class="mini wide" id="d-apply" style="margin-top:6px">应用数据</button>
+              </div>
+              <div id="data-gantt" style="display:none">
+                <div class="grid2">
+                  <label>开始 <input id="d-start" type="number" step="1" min="0" /></label>
+                  <label>时长 <input id="d-dur" type="number" step="1" min="1" /></label>
+                </div>
+                <button class="mini wide" id="d-gantt-apply" style="margin-top:6px">应用时间</button>
+              </div>
+              <p class="panel-empty" id="d-none">选中图表或甘特条后可编辑</p>
             </section>
 
             <section class="panel-sec" id="panel-kind">
@@ -10907,6 +10947,7 @@ h4.mt {
   const _M0FP315PingGuoMiaoMiao8moondraw3app11legacy__key = "moondraw_scene_v1";
   const _M0FP315PingGuoMiaoMiao8moondraw3app10app__state = new _M0TP315PingGuoMiaoMiao8moondraw3app3App(_M0FP315PingGuoMiaoMiao8moondraw6kernel11demo__scene(), 90, 70, 1, "select", new _M0TPB5ArrayGiE([], 0), -1, _M0DTP315PingGuoMiaoMiao8moondraw3app4Drag4Idle__, 0, 0, new _M0TPB5ArrayGUiddEE([], 0), new _M0TPB5ArrayGUddddEE([], 0), new _M0TPB5ArrayGRP315PingGuoMiaoMiao8moondraw3app3DocE([], 0), 0, new _M0TPB5ArrayGsE([], 0), 0, new _M0TPB5ArrayGsE([], 0), 0);
   const _M0MPC16string10StringView4findN6constrS5821 = 0;
+  const _M0FP315PingGuoMiaoMiao8moondraw6kernel13chart__labelsN6recordS24151 = new _M0TPC16string10StringView("|", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel12json__escapeN6recordS24458 = new _M0TPC16string10StringView("\\", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel12json__escapeN6recordS24459 = new _M0TPC16string10StringView("\\\\", 0, 2);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel12json__escapeN6recordS24460 = new _M0TPC16string10StringView("\"", 0, 1);
@@ -11644,7 +11685,7 @@ h4.mt {
   const _M0FP519moonbit_2dcommunity3elk3alg11rectpacking7options19rectpacking__trybox = _M0FP319moonbit_2dcommunity3elk5graph13new__propertyGbE("org.eclipse.elk.rectpacking.trybox", false);
   const _M0FP519moonbit_2dcommunity3elk3alg11rectpacking7options43rectpacking__node__size__fixed__graph__size = _M0FP319moonbit_2dcommunity3elk4core30node__size__fixed__graph__size;
   const _M0FP419moonbit_2dcommunity3elk3alg11rectpacking30rectpacking__phase__descriptor = _M0FP319moonbit_2dcommunity3elk4core22new__phase__descriptor(new _M0TPB5ArrayGiE([0, 1, 2], 3));
-  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__elk__layoutN3dirS68724 = "DOWN";
+  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__elk__layoutN3dirS68729 = "DOWN";
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel13parse__seriesN6recordS24804 = new _M0TPC16string10StringView("\n", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel13parse__seriesN6recordS24805 = new _M0TPC16string10StringView("#", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel12parse__ganttN6recordS24893 = new _M0TPC16string10StringView("\n", 0, 1);
@@ -11652,11 +11693,10 @@ h4.mt {
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel14parse__strokesN6recordS24949 = new _M0TPC16string10StringView("\n", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel14parse__strokesN6recordS24950 = new _M0TPC16string10StringView("#", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel14parse__strokesN6recordS24951 = new _M0TPC16string10StringView(" ", 0, 1);
-  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68758 = { _0: 1191, _1: 1684 };
-  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68759 = { _0: 1920, _1: 1080 };
-  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68760 = { _0: 794, _1: 1123 };
+  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68763 = { _0: 1191, _1: 1684 };
+  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68764 = { _0: 1920, _1: 1080 };
+  const _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68765 = { _0: 794, _1: 1123 };
   const _M0FP315PingGuoMiaoMiao8moondraw3app17selection__boundsN5tupleS68131 = { _0: 0, _1: 0, _2: 0, _3: 0 };
-  const _M0FP315PingGuoMiaoMiao8moondraw6kernel13chart__labelsN6recordS24151 = new _M0TPC16string10StringView("|", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel11xml__escapeN6recordS24137 = new _M0TPC16string10StringView("&", 0, 1);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel11xml__escapeN6recordS24138 = new _M0TPC16string10StringView("&amp;", 0, 5);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel11xml__escapeN6recordS24139 = new _M0TPC16string10StringView("<", 0, 1);
@@ -11680,10 +11720,10 @@ h4.mt {
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel14parse__mermaidN6recordS24590 = new _M0TPC16string10StringView("graph", 0, 5);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel14parse__mermaidN6recordS24591 = new _M0TPC16string10StringView("LR", 0, 2);
   const _M0FP315PingGuoMiaoMiao8moondraw6kernel14parse__mermaidN6recordS24592 = new _M0TPC16string10StringView("RL", 0, 2);
-  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69069 = new _M0TPC16string10StringView(".mmd", 0, 4);
-  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69070 = new _M0TPC16string10StringView(".mermaid", 0, 8);
-  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69071 = new _M0TPC16string10StringView("flowchart", 0, 9);
-  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69072 = new _M0TPC16string10StringView("graph", 0, 5);
+  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69112 = new _M0TPC16string10StringView(".mmd", 0, 4);
+  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69113 = new _M0TPC16string10StringView(".mermaid", 0, 8);
+  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69114 = new _M0TPC16string10StringView("flowchart", 0, 9);
+  const _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69115 = new _M0TPC16string10StringView("graph", 0, 5);
   function _M0MPB6Logger13write__objectGsE(self, obj) {
     _M0IP016_24default__implPB4Show6outputGsE(obj, self);
   }
@@ -190991,7 +191031,53 @@ h4.mt {
       _M0IPB13StringBuilderPB6Logger13write__string(b, _s.stroke);
       _M0IPB13StringBuilderPB6Logger13write__string(b, "\",\"text\":\"");
       _M0IPB13StringBuilderPB6Logger13write__string(b, _M0FP315PingGuoMiaoMiao8moondraw6kernel12json__escape(_s.text));
-      _M0IPB13StringBuilderPB6Logger13write__string(b, "\"}");
+      _M0IPB13StringBuilderPB6Logger13write__string(b, "\"");
+      const _bind$3 = _s.kind;
+      switch (_bind$3) {
+        case 10: {
+          _M0IPB13StringBuilderPB6Logger13write__string(b, ",\"payload\":\"chart\",\"chartType\":\"");
+          _M0IPB13StringBuilderPB6Logger13write__string(b, _M0FP315PingGuoMiaoMiao8moondraw6kernel11chart__type(_s));
+          _M0IPB13StringBuilderPB6Logger13write__string(b, "\",\"series\":[");
+          const labels = _M0FP315PingGuoMiaoMiao8moondraw6kernel13chart__labels(_s);
+          let _tmp$2 = 0;
+          while (true) {
+            const i = _tmp$2;
+            if (i < _s.data.len) {
+              if (i > 0) {
+                _M0IPB13StringBuilderPB6Logger13write__string(b, ",");
+              }
+              _M0IPB13StringBuilderPB6Logger13write__string(b, "{\"label\":\"");
+              if (i < labels.len) {
+                if (i < 0 || i >= labels.len) {
+                  $panic();
+                }
+                _M0IPB13StringBuilderPB6Logger13write__string(b, _M0FP315PingGuoMiaoMiao8moondraw6kernel12json__escape(labels.buf[i]));
+              }
+              _M0IPB13StringBuilderPB6Logger13write__string(b, "\",\"value\":");
+              const _bind$4 = _s.data;
+              if (i < 0 || i >= _bind$4.len) {
+                $panic();
+              }
+              _M0IPB13StringBuilderPB6Logger13write__string(b, String(_bind$4.buf[i]));
+              _M0IPB13StringBuilderPB6Logger13write__string(b, "}");
+              _tmp$2 = i + 1 | 0;
+              continue;
+            } else {
+              break;
+            }
+          }
+          _M0IPB13StringBuilderPB6Logger13write__string(b, "]");
+          break;
+        }
+        case 12: {
+          _M0IPB13StringBuilderPB6Logger13write__string(b, ",\"payload\":\"gantt\",\"start\":");
+          _M0IPB13StringBuilderPB6Logger13write__string(b, String(_s.start));
+          _M0IPB13StringBuilderPB6Logger13write__string(b, ",\"end\":");
+          _M0IPB13StringBuilderPB6Logger13write__string(b, String(_s.end));
+          break;
+        }
+      }
+      _M0IPB13StringBuilderPB6Logger13write__string(b, "}");
     }
     return b.val;
   }
@@ -191714,7 +191800,7 @@ h4.mt {
   }
   function _M0FP315PingGuoMiaoMiao8moondraw3app15ui__elk__layout(algorithm) {
     _M0FP315PingGuoMiaoMiao8moondraw3app8snapshot();
-    const err = _M0FP315PingGuoMiaoMiao8moondraw11elk__layout17layout__with__elk(_M0FP315PingGuoMiaoMiao8moondraw3app10app__state.scene, algorithm, _M0FP315PingGuoMiaoMiao8moondraw3app15ui__elk__layoutN3dirS68724);
+    const err = _M0FP315PingGuoMiaoMiao8moondraw11elk__layout17layout__with__elk(_M0FP315PingGuoMiaoMiao8moondraw3app10app__state.scene, algorithm, _M0FP315PingGuoMiaoMiao8moondraw3app15ui__elk__layoutN3dirS68729);
     if (err.length > 0) {
       _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status(err);
       return undefined;
@@ -191849,15 +191935,15 @@ h4.mt {
     let dims;
     switch (size) {
       case "A3": {
-        dims = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68758;
+        dims = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68763;
         break;
       }
       case "16:9": {
-        dims = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68759;
+        dims = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68764;
         break;
       }
       default: {
-        dims = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68760;
+        dims = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__posterN5tupleS68765;
       }
     }
     _M0FP315PingGuoMiaoMiao8moondraw3app8snapshot();
@@ -191870,6 +191956,128 @@ h4.mt {
     _M0FP315PingGuoMiaoMiao8moondraw3app7persist();
     _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status(`海报画板 ${_M0MPC13int3Int18to__string_2einner(_M0MPC16double6Double7to__int(dims._0), 10)}×${_M0MPC13int3Int18to__string_2einner(_M0MPC16double6Double7to__int(dims._1), 10)}`);
     _M0FP315PingGuoMiaoMiao8moondraw3app11render__all();
+  }
+  function _M0FP315PingGuoMiaoMiao8moondraw3app20ui__set__chart__data(text) {
+    const _bind$2 = _M0FP315PingGuoMiaoMiao8moondraw3app13selected__one();
+    if (_bind$2 === undefined) {
+      _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status("请先选中一个图表");
+      return;
+    } else {
+      const _Some = _bind$2;
+      const _s = _Some;
+      const _bind$3 = _s.kind;
+      if (_bind$3 === 10) {
+        const series = _M0FP315PingGuoMiaoMiao8moondraw6kernel13parse__series(text);
+        if (series.values.len === 0) {
+          _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status("数据为空：请用「标签,数值」每行一条");
+          return undefined;
+        }
+        _M0FP315PingGuoMiaoMiao8moondraw3app8snapshot();
+        _M0MPC15array5Array5clearGdE(_s.data);
+        const _bind$4 = series.values;
+        const _bind$5 = _bind$4.len;
+        const _bind$6 = _bind$4.buf;
+        let _tmp = 0;
+        while (true) {
+          const _ = _tmp;
+          if (_ < _bind$5) {
+            const v = _bind$6[_];
+            _M0MPC15array5Array4pushGdE(_s.data, v);
+            _tmp = _ + 1 | 0;
+            continue;
+          } else {
+            break;
+          }
+        }
+        const b = _M0MPB13StringBuilder21StringBuilder_2einner(64);
+        _M0IPB13StringBuilderPB6Logger13write__string(b, _M0FP315PingGuoMiaoMiao8moondraw6kernel11chart__type(_s));
+        const _bind$7 = series.labels;
+        const _bind$8 = _bind$7.len;
+        const _bind$9 = _bind$7.buf;
+        let _tmp$2 = 0;
+        while (true) {
+          const _ = _tmp$2;
+          if (_ < _bind$8) {
+            const label = _bind$9[_];
+            _M0IPB13StringBuilderPB6Logger13write__string(b, "|");
+            _M0IPB13StringBuilderPB6Logger13write__string(b, label);
+            _tmp$2 = _ + 1 | 0;
+            continue;
+          } else {
+            break;
+          }
+        }
+        _M0MP315PingGuoMiaoMiao8moondraw6kernel5Shape9set__text(_s, b.val);
+        _M0FP315PingGuoMiaoMiao8moondraw3app7persist();
+        _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status(`已更新图表数据 · ${_M0MPC13int3Int18to__string_2einner(series.values.len, 10)} 点`);
+        _M0FP315PingGuoMiaoMiao8moondraw3app11render__all();
+        return;
+      } else {
+        _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status("当前选中的不是图表");
+        return;
+      }
+    }
+  }
+  function _M0FP315PingGuoMiaoMiao8moondraw3app20ui__set__chart__type(kind) {
+    const _bind$2 = _M0FP315PingGuoMiaoMiao8moondraw3app13selected__one();
+    if (_bind$2 === undefined) {
+      return;
+    } else {
+      const _Some = _bind$2;
+      const _s = _Some;
+      const _bind$3 = _s.kind;
+      if (_bind$3 === 10) {
+        _M0FP315PingGuoMiaoMiao8moondraw3app8snapshot();
+        const labels = _M0FP315PingGuoMiaoMiao8moondraw6kernel13chart__labels(_s);
+        const b = _M0MPB13StringBuilder21StringBuilder_2einner(64);
+        _M0IPB13StringBuilderPB6Logger13write__string(b, kind);
+        const _bind$4 = labels.len;
+        const _bind$5 = labels.buf;
+        let _tmp = 0;
+        while (true) {
+          const _ = _tmp;
+          if (_ < _bind$4) {
+            const label = _bind$5[_];
+            _M0IPB13StringBuilderPB6Logger13write__string(b, "|");
+            _M0IPB13StringBuilderPB6Logger13write__string(b, label);
+            _tmp = _ + 1 | 0;
+            continue;
+          } else {
+            break;
+          }
+        }
+        _M0MP315PingGuoMiaoMiao8moondraw6kernel5Shape9set__text(_s, b.val);
+        _M0FP315PingGuoMiaoMiao8moondraw3app7persist();
+        _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status(`图表类型: ${kind}`);
+        _M0FP315PingGuoMiaoMiao8moondraw3app11render__all();
+        return;
+      } else {
+        return;
+      }
+    }
+  }
+  function _M0FP315PingGuoMiaoMiao8moondraw3app20ui__set__gantt__span(start, duration) {
+    const _bind$2 = _M0FP315PingGuoMiaoMiao8moondraw3app13selected__one();
+    if (_bind$2 === undefined) {
+      _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status("请先选中一个甘特条");
+      return;
+    } else {
+      const _Some = _bind$2;
+      const _s = _Some;
+      const _bind$3 = _s.kind;
+      if (_bind$3 === 12) {
+        _M0FP315PingGuoMiaoMiao8moondraw3app8snapshot();
+        const dur = duration < 1 ? 1 : duration;
+        _M0MP315PingGuoMiaoMiao8moondraw6kernel5Shape9set__span(_s, start, start + dur, _s.lane);
+        _M0FP315PingGuoMiaoMiao8moondraw3app7persist();
+        _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status("甘特条已更新");
+        _M0FP315PingGuoMiaoMiao8moondraw3app11render__all();
+        return;
+      } else {
+        _M0FP315PingGuoMiaoMiao8moondraw3app11ffi__status("当前选中的不是甘特条");
+        return;
+      }
+    }
   }
   function _M0FP315PingGuoMiaoMiao8moondraw3app9make__doc(name, scene_json) {
     return new _M0TP315PingGuoMiaoMiao8moondraw3app3Doc(name, scene_json, 90, 70, 1);
@@ -193163,8 +193371,8 @@ h4.mt {
   function _M0FP315PingGuoMiaoMiao8moondraw3app12import__text(text, name) {
     const lower = _M0MPC16string6String9to__lower(name);
     const head = _M0MPC16string10StringView9to__lower(_M0MPC16string6String4trim(text, undefined));
-    let looks_mermaid = _M0MPC16string6String8contains(lower, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69069);
-    if (_M0MPC16string6String8contains(lower, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69070) || (_M0MPC16string10StringView11has__prefix(head, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69071) || _M0MPC16string10StringView11has__prefix(head, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69072))) {
+    let looks_mermaid = _M0MPC16string6String8contains(lower, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69112);
+    if (_M0MPC16string6String8contains(lower, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69113) || (_M0MPC16string10StringView11has__prefix(head, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69114) || _M0MPC16string10StringView11has__prefix(head, _M0FP315PingGuoMiaoMiao8moondraw3app12import__textN6recordS69115))) {
       looks_mermaid = true;
     }
     if (looks_mermaid) {
@@ -193235,6 +193443,9 @@ h4.mt {
   globalThis.ui_insert_gantt = _M0FP315PingGuoMiaoMiao8moondraw3app17ui__insert__gantt;
   globalThis.ui_insert_strokes = _M0FP315PingGuoMiaoMiao8moondraw3app19ui__insert__strokes;
   globalThis.ui_new_poster = _M0FP315PingGuoMiaoMiao8moondraw3app15ui__new__poster;
+  globalThis.ui_set_chart_data = _M0FP315PingGuoMiaoMiao8moondraw3app20ui__set__chart__data;
+  globalThis.ui_set_chart_type = _M0FP315PingGuoMiaoMiao8moondraw3app20ui__set__chart__type;
+  globalThis.ui_set_gantt_span = _M0FP315PingGuoMiaoMiao8moondraw3app20ui__set__gantt__span;
   globalThis.ui_set_tool = _M0FP315PingGuoMiaoMiao8moondraw3app13ui__set__tool;
   globalThis.ui_save = _M0FP315PingGuoMiaoMiao8moondraw3app8ui__save;
   globalThis.boot = _M0FP315PingGuoMiaoMiao8moondraw3app4boot;
@@ -193329,6 +193540,13 @@ h4.mt {
         paint: document.getElementById("panel-paint"),
         text: document.getElementById("panel-text"),
         kind: document.getElementById("panel-kind"),
+        dataSec: document.getElementById("panel-data"),
+        dataChart: document.getElementById("data-chart"),
+        dataGantt: document.getElementById("data-gantt"),
+        dataNone: document.getElementById("d-none"),
+        series: document.getElementById("d-series"),
+        dStart: document.getElementById("d-start"),
+        dDur: document.getElementById("d-dur"),
         x: document.getElementById("p-x"),
         y: document.getElementById("p-y"),
         w: document.getElementById("p-w"),
@@ -193356,6 +193574,7 @@ h4.mt {
           show(panel.paint, false);
           show(panel.text, false);
           show(panel.kind, false);
+          show(panel.dataSec, false);
           return;
         }
         panel.empty.style.display = "none";
@@ -193375,6 +193594,23 @@ h4.mt {
         } else if (data.kind === "multi") {
           panel.label.value = "";
         }
+
+        // payload editors
+        show(panel.dataSec, true);
+        const isChart = data.payload === "chart";
+        const isGantt = data.payload === "gantt";
+        panel.dataChart.style.display = isChart ? "" : "none";
+        panel.dataGantt.style.display = isGantt ? "" : "none";
+        panel.dataNone.style.display = isChart || isGantt ? "none" : "";
+        if (isChart) {
+          panel.series.value = (data.series || [])
+            .map((p) => p.label + "," + p.value)
+            .join("\n");
+        }
+        if (isGantt) {
+          panel.dStart.value = data.start;
+          panel.dDur.value = Math.max(1, Math.round(data.end - data.start));
+        }
         panel.kindText.textContent =
           data.kind === "multi" ? `已选中 ${data.count} 个图形` :
           data.kind === "edge" ? `连线${data.label ? "：" + data.label : ""}` :
@@ -193392,6 +193628,23 @@ h4.mt {
       panel.fill.addEventListener("input", () => ui_set_paint("fill", panel.fill.value));
       panel.stroke.addEventListener("input", () => ui_set_paint("stroke", panel.stroke.value));
       panel.label.addEventListener("change", () => ui_set_shape_text(panel.label.value));
+
+      document.getElementById("d-apply").addEventListener("click", () => {
+        lastPanelJson = null;
+        ui_set_chart_data(panel.series.value);
+      });
+      document.querySelectorAll("[data-charttype]").forEach((b) => {
+        b.addEventListener("click", () => {
+          lastPanelJson = null;
+          ui_set_chart_type(b.dataset.charttype);
+        });
+      });
+      document.getElementById("d-gantt-apply").addEventListener("click", () => {
+        lastPanelJson = null;
+        const s = parseFloat(panel.dStart.value) || 0;
+        const d = parseFloat(panel.dDur.value) || 1;
+        ui_set_gantt_span(s, d);
+      });
 
       // ----------------------------------------------------- insert menu
       const insertBtn = document.getElementById("insert-btn");

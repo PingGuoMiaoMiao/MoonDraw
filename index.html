@@ -188,6 +188,27 @@
               </div>
             </section>
 
+            <section class="panel-sec" id="panel-data">
+              <h4>数据</h4>
+              <div id="data-chart" style="display:none">
+                <div class="row" style="margin-bottom:6px">
+                  <button class="mini wide" data-charttype="bar">柱状</button>
+                  <button class="mini wide" data-charttype="line">折线</button>
+                </div>
+                <textarea id="d-series" class="series" rows="6"
+                          placeholder="标签,数值（每行一条）"></textarea>
+                <button class="mini wide" id="d-apply" style="margin-top:6px">应用数据</button>
+              </div>
+              <div id="data-gantt" style="display:none">
+                <div class="grid2">
+                  <label>开始 <input id="d-start" type="number" step="1" min="0" /></label>
+                  <label>时长 <input id="d-dur" type="number" step="1" min="1" /></label>
+                </div>
+                <button class="mini wide" id="d-gantt-apply" style="margin-top:6px">应用时间</button>
+              </div>
+              <p class="panel-empty" id="d-none">选中图表或甘特条后可编辑</p>
+            </section>
+
             <section class="panel-sec" id="panel-kind">
               <h4>类型</h4>
               <p class="panel-value" id="p-kind">—</p>
@@ -286,6 +307,13 @@
         paint: document.getElementById("panel-paint"),
         text: document.getElementById("panel-text"),
         kind: document.getElementById("panel-kind"),
+        dataSec: document.getElementById("panel-data"),
+        dataChart: document.getElementById("data-chart"),
+        dataGantt: document.getElementById("data-gantt"),
+        dataNone: document.getElementById("d-none"),
+        series: document.getElementById("d-series"),
+        dStart: document.getElementById("d-start"),
+        dDur: document.getElementById("d-dur"),
         x: document.getElementById("p-x"),
         y: document.getElementById("p-y"),
         w: document.getElementById("p-w"),
@@ -313,6 +341,7 @@
           show(panel.paint, false);
           show(panel.text, false);
           show(panel.kind, false);
+          show(panel.dataSec, false);
           return;
         }
         panel.empty.style.display = "none";
@@ -332,6 +361,23 @@
         } else if (data.kind === "multi") {
           panel.label.value = "";
         }
+
+        // payload editors
+        show(panel.dataSec, true);
+        const isChart = data.payload === "chart";
+        const isGantt = data.payload === "gantt";
+        panel.dataChart.style.display = isChart ? "" : "none";
+        panel.dataGantt.style.display = isGantt ? "" : "none";
+        panel.dataNone.style.display = isChart || isGantt ? "none" : "";
+        if (isChart) {
+          panel.series.value = (data.series || [])
+            .map((p) => p.label + "," + p.value)
+            .join("\n");
+        }
+        if (isGantt) {
+          panel.dStart.value = data.start;
+          panel.dDur.value = Math.max(1, Math.round(data.end - data.start));
+        }
         panel.kindText.textContent =
           data.kind === "multi" ? `已选中 ${data.count} 个图形` :
           data.kind === "edge" ? `连线${data.label ? "：" + data.label : ""}` :
@@ -349,6 +395,23 @@
       panel.fill.addEventListener("input", () => ui_set_paint("fill", panel.fill.value));
       panel.stroke.addEventListener("input", () => ui_set_paint("stroke", panel.stroke.value));
       panel.label.addEventListener("change", () => ui_set_shape_text(panel.label.value));
+
+      document.getElementById("d-apply").addEventListener("click", () => {
+        lastPanelJson = null;
+        ui_set_chart_data(panel.series.value);
+      });
+      document.querySelectorAll("[data-charttype]").forEach((b) => {
+        b.addEventListener("click", () => {
+          lastPanelJson = null;
+          ui_set_chart_type(b.dataset.charttype);
+        });
+      });
+      document.getElementById("d-gantt-apply").addEventListener("click", () => {
+        lastPanelJson = null;
+        const s = parseFloat(panel.dStart.value) || 0;
+        const d = parseFloat(panel.dDur.value) || 1;
+        ui_set_gantt_span(s, d);
+      });
 
       // ----------------------------------------------------- insert menu
       const insertBtn = document.getElementById("insert-btn");
