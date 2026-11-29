@@ -17,6 +17,8 @@ pub(all) enum ShapeKind {
   Stroke
   /// A gantt bar spanning `start`..`end` on a shared timeline.
   GanttBar
+  /// A gantt time-axis tick: a hairline plus a label, at position `start`.
+  GanttAxis
 }
 
 ///| A diagram node.

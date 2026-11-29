@@ -325,6 +325,21 @@ pub fn scene_to_svg_in(
               b.write_string(" ")
             }
             b.write_string("\"/>")
+            for i = 0; i < n; i = i + 1 {
+              let px2 = if n == 1 {
+                s.x
+              } else {
+                s.x + s.w * i.to_double() / (n - 1).to_double()
+              }
+              let py2 = baseline - s.data[i] / maxv * s.h * 0.92
+              b.write_string("<text x=\"")
+              b.write_string(fmt(px2))
+              b.write_string("\" y=\"")
+              b.write_string(fmt(py2 - 6.0))
+              b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">")
+              b.write_string(fmt(s.data[i]))
+              b.write_string("</text>")
+            }
           } else {
             let slot = s.w / n.to_double()
             let bw = maxd(slot * 0.62, 2.0)
@@ -342,6 +357,26 @@ pub fn scene_to_svg_in(
               b.write_string("\" fill=\"")
               b.write_string(s.fill)
               b.write_string("\"/>")
+              // value on top of the bar
+              b.write_string("<text x=\"")
+              b.write_string(fmt(bx + bw * 0.5))
+              b.write_string("\" y=\"")
+              b.write_string(fmt(baseline - bh - 5.0))
+              b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">")
+              b.write_string(fmt(s.data[i]))
+              b.write_string("</text>")
+            }
+            // category labels under the axis
+            let labels = chart_labels(s)
+            for i = 0; i < labels.length() && i < n; i = i + 1 {
+              let cx2 = s.x + slot * i.to_double() + slot * 0.5
+              b.write_string("<text x=\"")
+              b.write_string(fmt(cx2))
+              b.write_string("\" y=\"")
+              b.write_string(fmt(baseline + 14.0))
+              b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">")
+              b.write_string(xml_escape(labels[i]))
+              b.write_string("</text>")
             }
           }
         }
@@ -362,6 +397,24 @@ pub fn scene_to_svg_in(
           }
           b.write_string("\"/>")
         }
+      }
+      GanttAxis => {
+        b.write_string("<line x1=\"")
+        b.write_string(fmt(s.x))
+        b.write_string("\" y1=\"")
+        b.write_string(fmt(s.y))
+        b.write_string("\" x2=\"")
+        b.write_string(fmt(s.x))
+        b.write_string("\" y2=\"")
+        b.write_string(fmt(s.y + s.h))
+        b.write_string("\" stroke=\"#d4d4d4\" stroke-width=\"1\"/>")
+        b.write_string("<text x=\"")
+        b.write_string(fmt(s.x))
+        b.write_string("\" y=\"")
+        b.write_string(fmt(s.y + s.h + 9.0))
+        b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">")
+        b.write_string(xml_escape(s.text))
+        b.write_string("</text>")
       }
       GanttBar => {
         b.write_string("<rect x=\"")
@@ -395,7 +448,14 @@ pub fn scene_to_svg_in(
         b.write_string("\" stroke-width=\"1.5\"/>")
       }
     }
-    if s.text.length() > 0 {
+    let draws_own_text = match s.kind {
+      GanttAxis => true
+      GanttBar => true
+      Stroke => true
+      Chart => true
+      _ => false
+    }
+    if s.text.length() > 0 && !draws_own_text {
       b.write_string("<text x=\"")
       b.write_string(fmt(center_x(s)))
       b.write_string("\" y=\"")

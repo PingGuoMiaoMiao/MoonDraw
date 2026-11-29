@@ -408,7 +408,16 @@ async fn run(args : Array[String]) -> Unit {
     return
   }
   let src = @fs.read_file(input).text()
-  let scene = if cmd == "mindmap" || input.has_suffix(".md") || input.has_suffix(".txt") {
+  let scene = if input.has_suffix(".moondraw") || input.has_suffix(".json") {
+    // a saved document: parse with the kernel's FFI-free reader
+    match @k.parse_json_text(src) {
+      Some(v) => @k.scene_from_json_val(v)
+      None => {
+        println("JSON 解析失败")
+        return
+      }
+    }
+  } else if cmd == "mindmap" || input.has_suffix(".md") || input.has_suffix(".txt") {
     let mm = @k.parse_outline(src)
     if mm.texts.length() == 0 {
       println("解析失败：大纲为空")

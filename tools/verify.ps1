@@ -120,7 +120,16 @@ if ($LASTEXITCODE -ne 0) {
       } else {
         Fail 'cli gantt: too few bars'
       }
-      if ((Test-Path $posterSvg) -and ((Get-Item $posterSvg).Length -gt 200)) {
+    if (([regex]::Matches($gantt, '<line')).Count -ge 2) {
+      Ok ('gantt axis: ' + ([regex]::Matches($gantt, '<line')).Count + ' ticks')
+    } else {
+      Fail 'gantt axis missing'
+    }
+    if (([regex]::Matches($bar, '<text')).Count -ge 8) {
+      Ok ('chart labels: ' + ([regex]::Matches($bar, '<text')).Count + ' texts')
+    } else {
+      Fail 'chart labels missing'
+    }      if ((Test-Path $posterSvg) -and ((Get-Item $posterSvg).Length -gt 200)) {
         Ok ('cli poster: ' + (Get-Item $posterSvg).Length + ' bytes')
       } else {
         Fail 'cli poster: empty'

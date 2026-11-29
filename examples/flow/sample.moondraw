@@ -1,0 +1,8 @@
+{
+  "shapes": [
+    { "id": 1, "kind": "round", "x": 0, "y": 0, "w": 120, "h": 60, "text": "开始", "fill": "#ffffff", "stroke": "#d4d4d4" },
+    { "id": 2, "kind": "diamond", "x": 240, "y": 0, "w": 160, "h": 90, "text": "判断", "fill": "#fafafa", "stroke": "#d4d4d4" }
+  ],
+  "edges": [{ "id": 3, "from": 1, "to": 2, "label": "是" }],
+  "next_id": 4
+}

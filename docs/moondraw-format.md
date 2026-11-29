@@ -1,0 +1,136 @@
+# `.moondraw` 文件格式
+
+`.moondraw` 是一个 UTF-8 的 JSON 文件，保存一份场景。它也用于 `localStorage`
+持久化（键名 `moondraw_docs_v1`，结构见文末「多文档」）。
+
+## 顶层
+
+```json
+{
+  "shapes": [ /* Shape */ ],
+  "edges":  [ /* Edge */ ],
+  "next_id": 12
+}
+```
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `shapes` | array | 图形，按数组顺序绘制（后者在上） |
+| `edges` | array | 有向边 |
+| `next_id` | number | 下一个可用的元素 id；读入后按 `max(id)+1` 重算，避免冲突 |
+
+## Shape
+
+```json
+{
+  "id": 1,
+  "kind": "round",
+  "x": 120, "y": 140, "w": 150, "h": 64,
+  "text": "开始",
+  "fill": "#ffffff",
+  "stroke": "#d4d4d4"
+}
+```
+
+| 字段 | 类型 | 可选 | 说明 |
+|---|---|---|---|
+| `id` | number | 否 | 场景内唯一 |
+| `kind` | string | 否 | 见下表 |
+| `x` `y` | number | 否 | 左上角，世界坐标 |
+| `w` `h` | number | 否 | 尺寸 |
+| `text` | string | 否 | 显示文本；`chart` 有特殊编码，见下 |
+| `fill` `stroke` | string | 否 | `#rrggbb` |
+| `group` | number | **是** | 编组 id，0 或缺省表示未编组 |
+| `data` | number[] | **是** | 载荷：图表数值序列 / 笔迹折线 |
+| `start` `end` | number | **是** | 甘特条的时间区间 |
+| `lane` | number | **是** | 甘特条所在行 |
+
+### `kind` 取值
+
+| 值 | 渲染 | 载荷 |
+|---|---|---|
+| `rect` | 矩形 | — |
+| `round` | 圆角矩形 | — |
+| `diamond` | 菱形 | — |
+| `ellipse` | 椭圆 | — |
+| `text` | 纯文本 | — |
+| `parallelogram` `hexagon` `cylinder` `document` `circle` | 对应几何形 | — |
+| `chart` | 柱状 / 折线 | `data` 数值；`text` 见下 |
+| `stroke` | 笔迹折线 | `data` = `[x0,y0,x1,y1,...]` |
+| `gantt` | 甘特条 | `start` `end` `lane` |
+| `gantt-axis` | 时间轴刻度线 | `start` = 刻度值，`text` = 标签 |
+
+### `chart` 的 text 编码
+
+图表没有独立的类型字段，类型与分类标签编码在 `text` 里，用 `|` 分隔：
+
+```
+"<type>|label1|label2|..."
+```
+
+- `type`：`bar` 或 `line`
+- 其后每段是一个分类标签
+
+例：`"bar|一月|二月|三月"` + `"data": [12,30,18]`。
+
+## Edge
+
+```json
+{ "id": 9, "from": 1, "to": 2, "label": "是" }
+```
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | number | 唯一 |
+| `from` `to` | number | 引用 Shape 的 `id`；引用不存在的 id 时该边不绘制 |
+| `label` | string | 边标签，可为空 |
+
+## 兼容性约定
+
+- **未知字段**：读取时忽略，不会报错。
+- **缺失的可选字段**：取默认值（`group`=0，`data`=[]，`start`/`end`=0）。
+- **NaN / Infinity**：写入时跳过，读取时视为缺失。这是为了处理「字段不存在 → `Number(undefined)` → NaN」的情况。
+- **版本**：当前格式没有显式版本号。字段只增不减；破坏性变更会改用新的存储键名。
+
+## 多文档（localStorage）
+
+`moondraw_docs_v1` 保存的是标签页集合，结构不同于单个 `.moondraw`：
+
+```json
+{
+  "active": 0,
+  "docs": [
+    { "name": "文档 1", "cam_x": 90, "cam_y": 70, "zoom": 1, "scene": { /* 同 .moondraw 顶层 */ } }
+  ]
+}
+```
+
+`scene` 字段内嵌的是上面「顶层」那三字段的对象。
+
+## 示例
+
+最小可跑的文件：
+
+```json
+{
+  "shapes": [
+    { "id": 1, "kind": "round", "x": 0, "y": 0, "w": 120, "h": 60,
+      "text": "开始", "fill": "#ffffff", "stroke": "#d4d4d4" },
+    { "id": 2, "kind": "rect", "x": 240, "y": 0, "w": 120, "h": 60,
+      "text": "结束", "fill": "#ffffff", "stroke": "#d4d4d4" }
+  ],
+  "edges": [{ "id": 3, "from": 1, "to": 2, "label": "" }],
+  "next_id": 4
+}
+```
+
+命令行读入并重新布局：
+
+```bash
+moondraw render example.moondraw out.svg              # 读入并按 layered 重排
+moondraw render example.moondraw out.svg --algorithm force
+moondraw check  example.moondraw                      # 只做体检，不改坐标
+```
+
+`.moondraw` / `.json` 由内核自带的 JSON 读取器解析（纯 MoonBit，无 FFI），
+因此 native CLI 可以直接读写同一份文件。

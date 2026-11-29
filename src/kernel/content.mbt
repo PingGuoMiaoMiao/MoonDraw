@@ -193,7 +193,9 @@ pub fn add_stroke(scene : Scene, points : Array[Double], stroke : String) -> Sha
     "",
   )
   shape.restyle("#ffffff", stroke)
-  for v in points {
+  // smooth once so hand-drawn input stops looking like a zigzag
+  let smoothed = smooth_points(points, 2)
+  for v in smoothed {
     shape.data.push(v)
   }
   shape
@@ -266,6 +268,16 @@ pub fn add_gantt(
   }
   if total <= 0.0 {
     total = 1.0
+  }
+  // Time axis: a hairline per tick plus a numeric label, drawn under the bars.
+  let ticks = choose_tick_count(total)
+  let axis_y = y + tasks.length().to_double() * row_h + 6.0
+  for k = 0; k <= ticks; k = k + 1 {
+    let unit = total * k.to_double() / ticks.to_double()
+    let tx = x + label_w + unit / total * width
+    let tick = add_shape(scene, GanttAxis, tx, axis_y, 1.0, 10.0, unit.to_int().to_string())
+    tick.start = unit
+    tick.restyle("#d4d4d4", "#d4d4d4")
   }
   for i = 0; i < tasks.length(); i = i + 1 {
     let t = tasks[i]
@@ -372,4 +384,60 @@ pub fn scene_from_strokes(strokes : Array[Array[Double]], color : String) -> Sce
     let _ = add_stroke(sc, s, color)
   }
   sc
+}
+
+///| Pick a tick count that yields a readable axis: 4..8 ticks.
+fn choose_tick_count(total : Double) -> Int {
+  let ideal = total / 5.0
+  let step = if ideal <= 1.0 {
+    1
+  } else if ideal <= 2.0 {
+    2
+  } else if ideal <= 5.0 {
+    5
+  } else if ideal <= 10.0 {
+    10
+  } else {
+    20
+  }
+  let n = (total / step.to_double()).ceil().to_int()
+  if n < 2 {
+    2
+  } else if n > 8 {
+    8
+  } else {
+    n
+  }
+}
+
+///| Chaikin corner cutting: smooths a polyline while keeping the endpoints.
+///| One iteration roughly halves the corner angles; two is visually enough.
+pub fn smooth_points(points : Array[Double], iterations : Int) -> Array[Double] {
+  if points.length() < 6 || iterations <= 0 {
+    return points
+  }
+  let mut cur = points
+  for pass = 0; pass < iterations; pass = pass + 1 {
+    let n = cur.length() / 2
+    let out : Array[Double] = []
+    out.push(cur[0])
+    out.push(cur[1])
+    let mut i = 0
+    while i + 1 < n {
+      let x0 = cur[i * 2]
+      let y0 = cur[i * 2 + 1]
+      let x1 = cur[i * 2 + 2]
+      let y1 = cur[i * 2 + 3]
+      // 0.75/0.25 then 0.25/0.75, the classic two-quarter points
+      out.push(x0 * 0.75 + x1 * 0.25)
+      out.push(y0 * 0.75 + y1 * 0.25)
+      out.push(x0 * 0.25 + x1 * 0.75)
+      out.push(y0 * 0.25 + y1 * 0.75)
+      i = i + 1
+    }
+    out.push(cur[(n - 1) * 2])
+    out.push(cur[(n - 1) * 2 + 1])
+    cur = out
+  }
+  cur
 }

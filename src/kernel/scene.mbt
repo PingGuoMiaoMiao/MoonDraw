@@ -149,6 +149,7 @@ pub fn kind_name(k : ShapeKind) -> String {
     Chart => "chart"
     Stroke => "stroke"
     GanttBar => "gantt"
+    GanttAxis => "gantt-axis"
   }
 }
 
@@ -178,6 +179,8 @@ pub fn kind_from_name(name : String) -> ShapeKind {
     Stroke
   } else if name == "gantt" {
     GanttBar
+  } else if name == "gantt-axis" {
+    GanttAxis
   } else {
     Rect
   }
@@ -257,4 +260,344 @@ pub fn scene_to_json(scene : Scene) -> String {
   b.write_string(scene.next_id.to_string())
   b.write_string("}")
   b.to_string()
+}
+
+// ---------------------------------------------------------------------------
+// Minimal JSON reader for `.moondraw`
+//
+// The app package parses JSON through the JS FFI, which the native CLI cannot
+// use. This is a self-contained recursive-descent reader for the subset the
+// format uses: objects, arrays, strings, numbers, true/false/null. Unknown
+// fields are skipped by the callers.
+// ---------------------------------------------------------------------------
+
+///|
+pub(all) enum JVal {
+  JNull
+  JBool(Bool)
+  JNum(Double)
+  JStr(String)
+  JArr(Array[JVal])
+  JObj(Array[(String, JVal)])
+}
+
+///|
+struct JParser {
+  src : Array[Char]
+  mut pos : Int
+}
+
+///|
+fn jp_skip_ws(p : JParser) -> Unit {
+  while p.pos < p.src.length() {
+    let c = p.src[p.pos]
+    if c == ' ' || c == '\n' || c == '\r' || c == '\t' {
+      p.pos = p.pos + 1
+    } else {
+      break
+    }
+  }
+}
+
+///|
+fn jp_parse(p : JParser) -> JVal? {
+  jp_skip_ws(p)
+  if p.pos >= p.src.length() {
+    return None
+  }
+  match p.src[p.pos] {
+    '{' => jp_object(p)
+    '[' => jp_array(p)
+    '"' => match jp_string(p) {
+      Some(s) => Some(JStr(s))
+      None => None
+    }
+    't' =>
+      if jp_lit(p, "true") {
+        Some(JBool(true))
+      } else {
+        None
+      }
+    'f' =>
+      if jp_lit(p, "false") {
+        Some(JBool(false))
+      } else {
+        None
+      }
+    'n' =>
+      if jp_lit(p, "null") {
+        Some(JNull)
+      } else {
+        None
+      }
+    _ => jp_number(p)
+  }
+}
+
+///|
+fn jp_lit(p : JParser, lit : String) -> Bool {
+  let cs = lit.to_array()
+  if p.pos + cs.length() > p.src.length() {
+    return false
+  }
+  for i = 0; i < cs.length(); i = i + 1 {
+    if p.src[p.pos + i] != cs[i] {
+      return false
+    }
+  }
+  p.pos = p.pos + cs.length()
+  true
+}
+
+///|
+fn jp_string(p : JParser) -> String? {
+  if p.pos >= p.src.length() || p.src[p.pos] != '"' {
+    return None
+  }
+  p.pos = p.pos + 1
+  let b = StringBuilder(size_hint=32)
+  while p.pos < p.src.length() {
+    let c = p.src[p.pos]
+    if c == '"' {
+      p.pos = p.pos + 1
+      return Some(b.to_string())
+    }
+    if c == '\\' {
+      p.pos = p.pos + 1
+      if p.pos >= p.src.length() {
+        return None
+      }
+      match p.src[p.pos] {
+        'n' => b.write_char('\n')
+        't' => b.write_char('\t')
+        'r' => b.write_char('\r')
+        '"' => b.write_char('"')
+        '\\' => b.write_char('\\')
+        '/' => b.write_char('/')
+        _ => ()
+      }
+      p.pos = p.pos + 1
+    } else {
+      b.write_char(c)
+      p.pos = p.pos + 1
+    }
+  }
+  None
+}
+
+///| Characters allowed inside a JSON number.
+fn is_num_char(c : Char) -> Bool {
+  if c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E' {
+    return true
+  }
+  c.to_int() >= '0'.to_int() && c.to_int() <= '9'.to_int()
+}
+
+///|
+fn jp_number(p : JParser) -> JVal? {
+  let start = p.pos
+  while p.pos < p.src.length() && is_num_char(p.src[p.pos]) {
+    p.pos = p.pos + 1
+  }
+  if p.pos == start {
+    return None
+  }
+  let text = {
+    let b = StringBuilder(size_hint=16)
+    for i = start; i < p.pos; i = i + 1 {
+      b.write_char(p.src[i])
+    }
+    b.to_string()
+  }
+  match parse_number(text) {
+    Some(v) => Some(JNum(v))
+    None => None
+  }
+}
+
+///|
+fn jp_array(p : JParser) -> JVal? {
+  p.pos = p.pos + 1
+  let out : Array[JVal] = []
+  jp_skip_ws(p)
+  if p.pos < p.src.length() && p.src[p.pos] == ']' {
+    p.pos = p.pos + 1
+    return Some(JArr(out))
+  }
+  while p.pos < p.src.length() {
+    match jp_parse(p) {
+      Some(v) => out.push(v)
+      None => return None
+    }
+    jp_skip_ws(p)
+    if p.pos >= p.src.length() {
+      return None
+    }
+    if p.src[p.pos] == ',' {
+      p.pos = p.pos + 1
+    } else if p.src[p.pos] == ']' {
+      p.pos = p.pos + 1
+      return Some(JArr(out))
+    } else {
+      return None
+    }
+  }
+  None
+}
+
+///|
+fn jp_object(p : JParser) -> JVal? {
+  p.pos = p.pos + 1
+  let out : Array[(String, JVal)] = []
+  jp_skip_ws(p)
+  if p.pos < p.src.length() && p.src[p.pos] == '}' {
+    p.pos = p.pos + 1
+    return Some(JObj(out))
+  }
+  while p.pos < p.src.length() {
+    jp_skip_ws(p)
+    let key = match jp_string(p) {
+      Some(k) => k
+      None => return None
+    }
+    jp_skip_ws(p)
+    if p.pos >= p.src.length() || p.src[p.pos] != ':' {
+      return None
+    }
+    p.pos = p.pos + 1
+    let v = match jp_parse(p) {
+      Some(v) => v
+      None => return None
+    }
+    out.push((key, v))
+    jp_skip_ws(p)
+    if p.pos >= p.src.length() {
+      return None
+    }
+    if p.src[p.pos] == ',' {
+      p.pos = p.pos + 1
+    } else if p.src[p.pos] == '}' {
+      p.pos = p.pos + 1
+      return Some(JObj(out))
+    } else {
+      return None
+    }
+  }
+  None
+}
+
+///| Parse a `.moondraw` string without any FFI dependency.
+pub fn parse_json_text(src : String) -> JVal? {
+  let p = JParser::{ src: src.to_array(), pos: 0 }
+  let v = jp_parse(p)
+  jp_skip_ws(p)
+  if p.pos != p.src.length() {
+    return None
+  }
+  v
+}
+
+///|
+fn jobj_get(o : JVal, key : String) -> JVal? {
+  match o {
+    JObj(fields) => {
+      let mut found : JVal? = None
+      for f in fields {
+        if f.0 == key && found is None {
+          found = Some(f.1)
+        }
+      }
+      found
+    }
+    _ => None
+  }
+}
+
+///|
+fn jnum(v : JVal?) -> Double {
+  match v {
+    Some(JNum(n)) => n
+    _ => 0.0
+  }
+}
+
+///|
+fn jstr(v : JVal?) -> String {
+  match v {
+    Some(JStr(s)) => s
+    _ => ""
+  }
+}
+
+///| Build a Scene from parsed `.moondraw` JSON (kernel-only, no FFI).
+pub fn scene_from_json_val(root : JVal) -> Scene {
+  let sc = new_scene()
+  let mut max_id = 0
+  match jobj_get(root, "shapes") {
+    Some(JArr(shapes)) =>
+      for sv in shapes {
+        let kind = kind_from_name(jstr(jobj_get(sv, "kind")))
+        let s = add_shape(
+          sc,
+          kind,
+          jnum(jobj_get(sv, "x")),
+          jnum(jobj_get(sv, "y")),
+          jnum(jobj_get(sv, "w")),
+          jnum(jobj_get(sv, "h")),
+          jstr(jobj_get(sv, "text")),
+        )
+        let id = jnum(jobj_get(sv, "id")).to_int()
+        s.reassign_id(id)
+        let fill = jstr(jobj_get(sv, "fill"))
+        let stroke = jstr(jobj_get(sv, "stroke"))
+        if fill.length() > 0 || stroke.length() > 0 {
+          s.restyle(
+            if fill.length() > 0 { fill } else { s.fill },
+            if stroke.length() > 0 { stroke } else { s.stroke },
+          )
+        }
+        let g = jnum(jobj_get(sv, "group")).to_int()
+        if g > 0 {
+          s.set_group(g)
+        }
+        match jobj_get(sv, "data") {
+          Some(JArr(d)) => {
+            let pts : Array[Double] = []
+            for dv in d {
+              pts.push(jnum(Some(dv)))
+            }
+            s.set_data(pts)
+          }
+          _ => ()
+        }
+        let st = jnum(jobj_get(sv, "start"))
+        let en = jnum(jobj_get(sv, "end"))
+        if st != 0.0 || en != 0.0 {
+          s.set_span(st, en, jnum(jobj_get(sv, "lane")).to_int())
+        }
+        if id > max_id {
+          max_id = id
+        }
+      }
+    _ => ()
+  }
+  match jobj_get(root, "edges") {
+    Some(JArr(edges)) =>
+      for ev in edges {
+        let e = add_edge(
+          sc,
+          jnum(jobj_get(ev, "from")).to_int(),
+          jnum(jobj_get(ev, "to")).to_int(),
+          jstr(jobj_get(ev, "label")),
+        )
+        let id = jnum(jobj_get(ev, "id")).to_int()
+        e.reassign_id(id)
+        if id > max_id {
+          max_id = id
+        }
+      }
+    _ => ()
+  }
+  sc.next_id = max_id + 1
+  sc
 }

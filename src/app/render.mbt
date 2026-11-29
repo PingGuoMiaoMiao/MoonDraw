@@ -217,6 +217,14 @@ pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
       draw_stroke(ctx, v, s)
       return
     }
+    @k.GanttAxis => {
+      ffi_fill_rect(ctx, x, y, 1.0, h)
+      ffi_set_fill(ctx, "#8f8f8f")
+      set_font(ctx, 10.0 * v.zoom, "400")
+      ffi_set_text_align(ctx, "center")
+      ffi_fill_text(ctx, s.text, x, y + h + 9.0)
+      return
+    }
     @k.GanttBar => {
       ffi_set_fill(ctx, s.fill)
       ffi_set_stroke(ctx, s.stroke)

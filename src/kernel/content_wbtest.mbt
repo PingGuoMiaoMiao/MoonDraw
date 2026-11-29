@@ -44,7 +44,7 @@ test "a stroke keeps its polyline and bounding box" {
   let sc = new_scene()
   let pts = [10.0, 10.0, 40.0, 60.0, 80.0, 20.0]
   let st = add_stroke(sc, pts, "#e2162a")
-  assert_eq(st.data.length(), 6)
+  assert_true(st.data.length() >= 6)
   assert_eq(st.x, 10.0)
   assert_eq(st.y, 10.0)
   assert_eq(st.w, 70.0)
@@ -62,8 +62,8 @@ test "gantt tasks parse and lay out as bars" {
   assert_eq(tasks[2].duration, 2.0)
   let sc = new_scene()
   add_gantt(sc, tasks, 0.0, 0.0, 400.0)
-  // one label + one bar per task
-  assert_eq(sc.shapes.length(), 6)
+  // one label + one bar per task, plus the time axis ticks
+  assert_true(sc.shapes.length() >= 6)
   let mut bars = 0
   for s in sc.shapes {
     match s.kind {
@@ -164,4 +164,124 @@ test "payload fields survive serialisation" {
   assert_true(json.contains("\"data\":[1,2,3]"))
   assert_true(json.contains("\"start\":0"))
   assert_true(json.contains("\"lane\":0"))
+}
+
+///|
+test "chaikin smoothing keeps endpoints and multiplies points" {
+  let src = [0.0, 0.0, 10.0, 10.0, 20.0, 0.0]
+  let out = smooth_points(src, 1)
+  // 3 points -> 2 + (n-1)*2 = 6 points
+  assert_eq(out.length(), 12)
+  assert_eq(out[0], 0.0)
+  assert_eq(out[1], 0.0)
+  assert_eq(out[out.length() - 2], 20.0)
+  assert_eq(out[out.length() - 1], 0.0)
+}
+
+///|
+test "smoothing a straight line keeps it straight" {
+  let src = [0.0, 0.0, 10.0, 0.0, 20.0, 0.0, 30.0, 0.0]
+  let out = smooth_points(src, 2)
+  let mut i = 1
+  while i < out.length() {
+    assert_true(absd(out[i]) < 0.001)
+    i = i + 2
+  }
+}
+
+///|
+test "short strokes are returned untouched" {
+  let src = [0.0, 0.0, 5.0, 5.0]
+  assert_eq(smooth_points(src, 3).length(), 4)
+  assert_eq(smooth_points(src, 0).length(), 0 + src.length())
+}
+
+///|
+test "strokes in the scene are smoothed" {
+  let sc = new_scene()
+  let raw = [0.0, 0.0, 10.0, 20.0, 20.0, 0.0]
+  let st = add_stroke(sc, raw, "#171717")
+  // two smoothing passes over 3 points -> more than the raw 6 numbers
+  assert_true(st.data.length() > 6)
+}
+
+///|
+test "gantt gets a time axis" {
+  let tasks = parse_gantt("a,0,5\nb,5,10")
+  let sc = new_scene()
+  add_gantt(sc, tasks, 0.0, 0.0, 300.0)
+  let mut axes = 0
+  for s in sc.shapes {
+    match s.kind {
+      GanttAxis => axes = axes + 1
+      _ => ()
+    }
+  }
+  assert_true(axes >= 3)
+}
+
+///|
+test "tick count stays readable" {
+  assert_eq(choose_tick_count(1.0), 2)
+  assert_true(choose_tick_count(14.0) >= 2 && choose_tick_count(14.0) <= 8)
+  assert_true(choose_tick_count(100.0) <= 8)
+}
+
+///|
+test "JSON reader parses the moondraw subset" {
+  let src = "{\"shapes\":[{\"id\":1,\"kind\":\"round\",\"x\":10,\"y\":20,\"w\":30,\"h\":40,\"text\":\"hi\",\"fill\":\"#fff\",\"stroke\":\"#000\"}],\"edges\":[],\"next_id\":2}"
+  match parse_json_text(src) {
+    Some(v) => {
+      let sc = scene_from_json_val(v)
+      assert_eq(sc.shapes.length(), 1)
+      assert_eq(sc.shapes[0].x, 10.0)
+      assert_eq(sc.shapes[0].text, "hi")
+      assert_eq(kind_name(sc.shapes[0].kind), "round")
+      assert_eq(sc.next_id, 2)
+    }
+    None => fail("expected parsed json")
+  }
+}
+
+///|
+test "JSON reader rejects malformed input" {
+  assert_true(parse_json_text("{") is None)
+  assert_true(parse_json_text("not json") is None)
+  assert_true(parse_json_text("{\"a\":}") is None)
+  assert_true(parse_json_text("") is None)
+}
+
+///|
+test "JSON reader round-trips a built scene" {
+  let sc = new_scene()
+  let _ = add_shape(sc, Round, 5.0, 6.0, 70.0, 40.0, "节点")
+  let s2 = add_shape(sc, Diamond, 200.0, 6.0, 80.0, 50.0, "判断")
+  let _ = add_edge(sc, 1, s2.id, "是")
+  let json = scene_to_json(sc)
+  match parse_json_text(json) {
+    Some(v) => {
+      let back = scene_from_json_val(v)
+      assert_eq(back.shapes.length(), 2)
+      assert_eq(back.edges.length(), 1)
+      assert_eq(back.shapes[0].text, "节点")
+      assert_eq(back.edges[0].label, "是")
+    }
+    None => fail("expected round-trip")
+  }
+}
+
+///|
+test "payload fields survive the kernel reader" {
+  let sc = new_scene()
+  let series = parse_series("a,1\nb,2")
+  let _ = add_chart(sc, series, "bar", 0.0, 0.0, 200.0, 100.0)
+  let json = scene_to_json(sc)
+  match parse_json_text(json) {
+    Some(v) => {
+      let back = scene_from_json_val(v)
+      assert_eq(back.shapes[0].data.length(), 2)
+      assert_eq(back.shapes[0].data[1], 2.0)
+    }
+    None => fail("expected payload round-trip")
+  }
 }
