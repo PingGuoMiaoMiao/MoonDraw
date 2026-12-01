@@ -127,6 +127,31 @@
             <div class="empty-sub">从左侧选一个工具拖拽绘制，或点击 <kbd>示例</kbd></div>
           </div>
           <div id="status" class="toast"></div>
+      <button id="license-btn" class="license-link" title="许可与源码说明">许可</button>
+
+      <dialog id="license-dialog" class="license-dialog">
+        <h3>许可声明</h3>
+        <div class="license-body">
+          <p><strong>MoonDraw</strong> 自身代码采用 <strong>MIT</strong> 许可。<br />
+             Copyright (c) 2026 陈永祺 (PingGuoMiaoMiao)</p>
+
+          <p>本页面内联了以下上游组件：</p>
+          <table>
+            <tr><td>组件</td><td><code>moonbit-community/elk</code> 0.4.2</td></tr>
+            <tr><td>许可</td><td><strong>Eclipse Public License 2.0</strong></td></tr>
+            <tr><td>源码</td><td><a href="https://github.com/moonbit-community/moon_elk" target="_blank" rel="noopener">github.com/moonbit-community/moon_elk</a></td></tr>
+            <tr><td>安装</td><td><code>moon add moonbit-community/elk@0.4.2</code></td></tr>
+            <tr><td>许可全文</td><td><a href="https://www.eclipse.org/legal/epl-2.0/" target="_blank" rel="noopener">eclipse.org/legal/epl-2.0</a></td></tr>
+          </table>
+
+          <p>该项目以目标代码（JavaScript）形式随本页面分发，其完整源码见上方链接。
+             本工程对 ELK 未作修改。</p>
+          <p>完整声明：<a href="LICENSE-DISTRIBUTION.md">LICENSE-DISTRIBUTION.md</a>
+             · <a href="LICENSE">MIT 全文</a>
+             · <a href="LICENSE-EPL-2.0.txt">EPL-2.0 全文</a></p>
+        </div>
+        <form method="dialog"><button>关闭</button></form>
+      </dialog>
         </main>
 
         <aside class="panel" aria-label="属性">
@@ -443,6 +468,11 @@
           insertMenu.classList.remove("open");
         });
       });
+
+      // ---------------------------------------------------------- licence
+      const licenseBtn = document.getElementById("license-btn");
+      const licenseDialog = document.getElementById("license-dialog");
+      licenseBtn.addEventListener("click", () => licenseDialog.showModal());
 
       // ------------------------------------------------------- actions
       const exportRange = () => document.getElementById("export-range").value;

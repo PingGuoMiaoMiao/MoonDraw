@@ -1,6 +1,24 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+<!--
+  MoonDraw — distribution notice
+  ==============================
+  MoonDraw source code: MIT License.
+  Copyright (c) 2026 陈永祺 (PingGuoMiaoMiao)
+
+  This page inlines a compiled copy of the following upstream component:
+    Component : moonbit-community/elk 0.4.2
+    License   : Eclipse Public License 2.0
+    Source    : https://github.com/moonbit-community/moon_elk
+    Install   : moon add moonbit-community/elk@0.4.2
+    Licence   : https://www.eclipse.org/legal/epl-2.0/
+
+  EPL-2.0 section 3.2 requires that recipients of object code are told how to
+  obtain the corresponding source code; the URLs above satisfy that. The
+  component is used unmodified. Full notices: LICENSE, LICENSE-EPL-2.0.txt,
+  LICENSE-DISTRIBUTION.md in this distribution.
+-->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="MoonDraw — 用 MoonBit 写的流程图 / 白板编辑器，纯前端，离线可用。" />
@@ -757,6 +775,88 @@ h4.mt {
   box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
 }
 
+/* ------------------------------------------------------- licence notice */
+.license-link {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--faint);
+  font-family: var(--font);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.license-link:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.license-dialog {
+  max-width: 520px;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12.5px;
+  line-height: 1.6;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+}
+
+.license-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.license-dialog h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.license-dialog table {
+  width: 100%;
+  margin: 8px 0 12px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.license-dialog td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.license-dialog td:first-child {
+  width: 72px;
+  color: var(--faint);
+}
+
+.license-dialog code {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.license-dialog form {
+  margin: 14px 0 0;
+  text-align: right;
+}
+
+.license-dialog button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 </style>
   </head>
   <body data-tool="select">
@@ -880,6 +980,31 @@ h4.mt {
             <div class="empty-sub">从左侧选一个工具拖拽绘制，或点击 <kbd>示例</kbd></div>
           </div>
           <div id="status" class="toast"></div>
+      <button id="license-btn" class="license-link" title="许可与源码说明">许可</button>
+
+      <dialog id="license-dialog" class="license-dialog">
+        <h3>许可声明</h3>
+        <div class="license-body">
+          <p><strong>MoonDraw</strong> 自身代码采用 <strong>MIT</strong> 许可。<br />
+             Copyright (c) 2026 陈永祺 (PingGuoMiaoMiao)</p>
+
+          <p>本页面内联了以下上游组件：</p>
+          <table>
+            <tr><td>组件</td><td><code>moonbit-community/elk</code> 0.4.2</td></tr>
+            <tr><td>许可</td><td><strong>Eclipse Public License 2.0</strong></td></tr>
+            <tr><td>源码</td><td><a href="https://github.com/moonbit-community/moon_elk" target="_blank" rel="noopener">github.com/moonbit-community/moon_elk</a></td></tr>
+            <tr><td>安装</td><td><code>moon add moonbit-community/elk@0.4.2</code></td></tr>
+            <tr><td>许可全文</td><td><a href="https://www.eclipse.org/legal/epl-2.0/" target="_blank" rel="noopener">eclipse.org/legal/epl-2.0</a></td></tr>
+          </table>
+
+          <p>该项目以目标代码（JavaScript）形式随本页面分发，其完整源码见上方链接。
+             本工程对 ELK 未作修改。</p>
+          <p>完整声明：<a href="LICENSE-DISTRIBUTION.md">LICENSE-DISTRIBUTION.md</a>
+             · <a href="LICENSE">MIT 全文</a>
+             · <a href="LICENSE-EPL-2.0.txt">EPL-2.0 全文</a></p>
+        </div>
+        <form method="dialog"><button>关闭</button></form>
+      </dialog>
         </main>
 
         <aside class="panel" aria-label="属性">
@@ -193676,6 +193801,11 @@ h4.mt {
           insertMenu.classList.remove("open");
         });
       });
+
+      // ---------------------------------------------------------- licence
+      const licenseBtn = document.getElementById("license-btn");
+      const licenseDialog = document.getElementById("license-dialog");
+      licenseBtn.addEventListener("click", () => licenseDialog.showModal());
 
       // ------------------------------------------------------- actions
       const exportRange = () => document.getElementById("export-range").value;

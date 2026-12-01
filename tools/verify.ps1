@@ -183,6 +183,42 @@ if ($missing.Count -eq 0) {
 } else {
   Fail ('missing fixtures: ' + ($missing -join ', '))
 }
+# --- distribution licence (EPL-2.0 for the inlined ELK) ---------------------
+Section 'distribution licence'
+$artifact = Join-Path $root 'docs\index.html'
+$required = @(
+  'Eclipse Public License 2.0',
+  'moonbit-community/elk',
+  'github.com/moonbit-community/moon_elk',
+  'eclipse.org/legal/epl-2.0',
+  'LICENSE-DISTRIBUTION.md',
+  'Copyright (c) 2026'
+)
+if (-not (Test-Path $artifact)) {
+  Fail 'docs/index.html missing; run tools/publish-pages.ps1'
+} else {
+  $page = Get-Content -Raw $artifact
+  $miss = @()
+  foreach ($needle in $required) {
+    if (-not $page.Contains($needle)) { $miss += $needle }
+  }
+  if ($miss.Count -eq 0) {
+    Ok ('published page carries ' + $required.Count + ' required licence strings')
+  } else {
+    Fail ('published page is missing: ' + ($miss -join '; '))
+  }
+  # the licence files linked from the dialog must ship alongside the page
+  $sidecars = @('LICENSE', 'LICENSE-EPL-2.0.txt', 'LICENSE-DISTRIBUTION.md')
+  $missingFiles = @()
+  foreach ($n in $sidecars) {
+    if (-not (Test-Path (Join-Path $root ('docs\' + $n)))) { $missingFiles += $n }
+  }
+  if ($missingFiles.Count -eq 0) {
+    Ok ('licence sidecars shipped: ' + ($sidecars -join ', '))
+  } else {
+    Fail ('licence files not published: ' + ($missingFiles -join ', '))
+  }
+}
 # --- end-to-end -------------------------------------------------------------
 if (-not $SkipE2E) {
   Section 'cdp end-to-end'

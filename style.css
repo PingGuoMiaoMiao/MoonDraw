@@ -747,3 +747,85 @@ h4.mt {
   border-color: var(--text);
   box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
 }
+
+/* ------------------------------------------------------- licence notice */
+.license-link {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--faint);
+  font-family: var(--font);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.license-link:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.license-dialog {
+  max-width: 520px;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12.5px;
+  line-height: 1.6;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+}
+
+.license-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.license-dialog h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.license-dialog table {
+  width: 100%;
+  margin: 8px 0 12px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.license-dialog td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.license-dialog td:first-child {
+  width: 72px;
+  color: var(--faint);
+}
+
+.license-dialog code {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.license-dialog form {
+  margin: 14px 0 0;
+  text-align: right;
+}
+
+.license-dialog button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
