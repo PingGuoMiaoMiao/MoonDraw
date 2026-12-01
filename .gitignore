@@ -10,5 +10,7 @@ dist/
 *.txt
 !.msg.txt
 !examples/**/*.txt
+!LICENSE-EPL-2.0.txt
+!docs/LICENSE-EPL-2.0.txt
 *.err
 *.generated.mbti

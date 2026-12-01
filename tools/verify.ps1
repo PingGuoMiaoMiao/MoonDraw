@@ -218,6 +218,19 @@ if (-not (Test-Path $artifact)) {
   } else {
     Fail ('licence files not published: ' + ($missingFiles -join ', '))
   }
+  # Being present locally is not enough: the file must be git-tracked, or Pages
+  # never serves it (this exact bug shipped once via a *.txt ignore rule).
+  $untracked = @()
+  foreach ($n in $sidecars) {
+    $rel = 'docs/' + $n
+    $out = & git -C $root ls-files --error-unmatch $rel 2>&1
+    if ($LASTEXITCODE -ne 0) { $untracked += $rel }
+  }
+  if ($untracked.Count -eq 0) {
+    Ok 'licence sidecars are git-tracked'
+  } else {
+    Fail ('licence files exist but are not git-tracked: ' + ($untracked -join ', '))
+  }
 }
 # --- end-to-end -------------------------------------------------------------
 if (-not $SkipE2E) {
