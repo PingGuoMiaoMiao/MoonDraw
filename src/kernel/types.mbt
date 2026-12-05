@@ -40,6 +40,8 @@ pub(all) struct Shape {
   mut end : Double
   /// Gantt row (0-based), used to stack bars.
   mut lane : Int
+  /// Rotation in degrees, clockwise, about the shape centre. 0 = upright.
+  mut angle : Double
 }
 
 ///| A directed connector between two nodes.

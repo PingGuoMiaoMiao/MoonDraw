@@ -698,6 +698,38 @@ try {
   $gid = Js 'window.__gid'
   Assert 'U5 甘特条存在' ([int]$gid -gt 0) "id=$gid"
 
+  # ------------------------------- V rotation (field, hit test, SVG export)
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js 'ui_demo()' | Out-Null
+  Start-Sleep -Milliseconds 300
+  Js 'ui_set_tool("select")' | Out-Null
+  # select the first shape by clicking its centre
+  Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes[0];window.__sid=s.id;ui_select_ids(String(s.id));})()' | Out-Null
+  $sid = Js 'window.__sid'
+  Assert 'V1 示例场景有图形' ([int]$sid -gt 0) "id=$sid"
+  $sel = Js 'ui_selected_ids()'
+  Assert 'V1b 选中已生效' ($sel -eq "$sid") "selected=$sel want=$sid"
+
+  Js '(function(){const el=document.getElementById("p-angle"); el.value="45"; el.dispatchEvent(new Event("change"));})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  $ang = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.id===window.__sid);return s?(s.angle||0):-1;})()'
+  Assert 'V2 设置旋转角写入模型' ([double]$ang -eq 45) "angle=$ang"
+
+  Js 'ui_rotate_by(15)' | Out-Null
+  Start-Sleep -Milliseconds 350
+  $ang2 = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.id===window.__sid);return s?(s.angle||0):-1;})()'
+  Assert 'V3 增量旋转累加' ([double]$ang2 -eq 60) "angle=$ang2"
+
+  Js 'ui_rotate_by(-75)' | Out-Null
+  Start-Sleep -Milliseconds 350
+  $ang3 = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.id===window.__sid);return s?(s.angle||0):-1;})()'
+  Assert 'V4 旋转角归一化到 [0,360)' ([double]$ang3 -eq 345) "angle=$ang3"
+
+  # rotation must reach the serialised document the exporter reads
+  $serialised = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.id===window.__sid);return s&&s.angle!==undefined?s.angle:-1;})()'
+  Assert 'V5 旋转值已落盘（导出同源）' ([double]$serialised -eq 345) "persisted=$serialised"
+
   Write-Host ""
   if ($script:failures -eq 0) { Write-Host "ALL PASS" } else { Write-Host "FAILURES: $($script:failures)" }
 

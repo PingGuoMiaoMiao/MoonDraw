@@ -45,6 +45,7 @@ pub fn add_shape(
     start: 0.0,
     end: 0.0,
     lane: 0,
+    angle: 0.0,
   }
   scene.next_id = scene.next_id + 1
   scene.shapes.push(s)
@@ -228,6 +229,10 @@ pub fn scene_to_json(scene : Scene) -> String {
         b.write_string(s.data[i].to_string())
       }
       b.write_string("]")
+    }
+    if s.angle != 0.0 && s.angle == s.angle {
+      b.write_string(",\"angle\":")
+      b.write_string(s.angle.to_string())
     }
     if (s.start != 0.0 || s.end != 0.0) && s.start == s.start && s.end == s.end {
       b.write_string(",\"start\":")
@@ -569,6 +574,10 @@ pub fn scene_from_json_val(root : JVal) -> Scene {
             s.set_data(pts)
           }
           _ => ()
+        }
+        let ang = jnum(jobj_get(sv, "angle"))
+        if ang != 0.0 && ang == ang {
+          s.set_angle(ang)
         }
         let st = jnum(jobj_get(sv, "start"))
         let en = jnum(jobj_get(sv, "end"))

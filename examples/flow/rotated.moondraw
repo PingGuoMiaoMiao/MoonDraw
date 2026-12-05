@@ -1,0 +1,9 @@
+{
+  "shapes": [
+    { "id": 1, "kind": "rect", "x": 100, "y": 100, "w": 80, "h": 40, "text": "rotated 30", "fill": "#ffffff", "stroke": "#d4d4d4", "angle": 30 },
+    { "id": 2, "kind": "diamond", "x": 240, "y": 100, "w": 90, "h": 60, "text": "rotated 45", "fill": "#ffffff", "stroke": "#d4d4d4", "angle": 45 },
+    { "id": 3, "kind": "round", "x": 380, "y": 100, "w": 80, "h": 40, "text": "upright", "fill": "#ffffff", "stroke": "#d4d4d4" }
+  ],
+  "edges": [],
+  "next_id": 4
+}

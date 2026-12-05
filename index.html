@@ -167,6 +167,11 @@
                 <label>宽 <input id="p-w" type="number" step="1" min="8" /></label>
                 <label>高 <input id="p-h" type="number" step="1" min="8" /></label>
               </div>
+              <div class="row" style="margin-top:8px">
+                <label style="flex:1">旋转 <input id="p-angle" type="number" step="15" min="0" max="359" value="0" style="width:62px" /></label>
+                <button class="mini" id="p-rot-l" title="逆时针 15°">⟲</button>
+                <button class="mini" id="p-rot-r" title="顺时针 15°">⟳</button>
+              </div>
             </section>
 
             <section class="panel-sec" id="panel-paint">
@@ -339,6 +344,7 @@
         series: document.getElementById("d-series"),
         dStart: document.getElementById("d-start"),
         dDur: document.getElementById("d-dur"),
+        angle: document.getElementById("p-angle"),
         x: document.getElementById("p-x"),
         y: document.getElementById("p-y"),
         w: document.getElementById("p-w"),
@@ -380,6 +386,7 @@
           panel.y.value = data.y;
           panel.w.value = data.w;
           panel.h.value = data.h;
+          panel.angle.value = data.angle || 0;
           panel.fill.value = data.fill || "#ffffff";
           panel.stroke.value = data.stroke || "#d4d4d4";
           panel.label.value = data.text || "";
@@ -420,6 +427,19 @@
       panel.fill.addEventListener("input", () => ui_set_paint("fill", panel.fill.value));
       panel.stroke.addEventListener("input", () => ui_set_paint("stroke", panel.stroke.value));
       panel.label.addEventListener("change", () => ui_set_shape_text(panel.label.value));
+
+      panel.angle.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_angle(parseFloat(panel.angle.value) || 0);
+      });
+      document.getElementById("p-rot-l").addEventListener("click", () => {
+        lastPanelJson = null;
+        ui_rotate_by(-15);
+      });
+      document.getElementById("p-rot-r").addEventListener("click", () => {
+        lastPanelJson = null;
+        ui_rotate_by(15);
+      });
 
       document.getElementById("d-apply").addEventListener("click", () => {
         lastPanelJson = null;

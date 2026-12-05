@@ -68,6 +68,22 @@ extern "js" fn ffi_scale(ctx : Ctx, sx : Double, sy : Double) -> Unit =
   #| (ctx, sx, sy) => ctx.scale(sx, sy)
 
 ///|
+extern "js" fn ffi_save(ctx : Ctx) -> Unit =
+  #| (ctx) => ctx.save()
+
+///|
+extern "js" fn ffi_restore(ctx : Ctx) -> Unit =
+  #| (ctx) => ctx.restore()
+
+///|
+extern "js" fn ffi_rotate(ctx : Ctx, radians : Double) -> Unit =
+  #| (ctx, r) => ctx.rotate(r)
+
+///|
+extern "js" fn ffi_translate(ctx : Ctx, dx : Double, dy : Double) -> Unit =
+  #| (ctx, dx, dy) => ctx.translate(dx, dy)
+
+///|
 extern "js" fn ffi_set_fill(ctx : Ctx, color : String) -> Unit =
   #| (ctx, color) => { ctx.fillStyle = color; }
 

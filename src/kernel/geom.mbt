@@ -47,8 +47,40 @@ pub fn center_y(s : Shape) -> Double {
   s.y + s.h * 0.5
 }
 
-///| Point-in-shape test in world coordinates.
+///| Rotate a point about a centre by `degrees` (clockwise, screen coordinates).
+pub fn rotate_point(
+  px : Double,
+  py : Double,
+  cx : Double,
+  cy : Double,
+  degrees : Double,
+) -> (Double, Double) {
+  if degrees == 0.0 {
+    return (px, py)
+  }
+  let r = degrees * 3.141592653589793 / 180.0
+  let c = @math.cos(r)
+  let s = @math.sin(r)
+  let dx = px - cx
+  let dy = py - cy
+  (cx + dx * c - dy * s, cy + dx * s + dy * c)
+}
+
+///| Map a world point into the shape's unrotated local frame.
+pub fn to_local(s : Shape, x : Double, y : Double) -> (Double, Double) {
+  if s.angle == 0.0 {
+    (x, y)
+  } else {
+    rotate_point(x, y, center_x(s), center_y(s), 0.0 - s.angle)
+  }
+}
+
+///| Point-in-shape test in world coordinates (rotation-aware).
 pub fn hit_shape(s : Shape, x : Double, y : Double) -> Bool {
+  // Undo the rotation first: everything below works on the upright box.
+  let p = to_local(s, x, y)
+  let x = p.0
+  let y = p.1
   let cx = center_x(s)
   let cy = center_y(s)
   let hw = maxd(s.w * 0.5, 1.0)
@@ -68,8 +100,15 @@ pub fn hit_shape(s : Shape, x : Double, y : Double) -> Bool {
   }
 }
 
-///| Corner handle position (0 TL, 1 TR, 2 BL, 3 BR) in world coordinates.
+///| Corner handle position (0 TL, 1 TR, 2 BL, 3 BR) in world coordinates,
+///| rotated with the shape so the handles stay on its corners.
 pub fn handle_pos(s : Shape, i : Int) -> (Double, Double) {
+  let p = handle_pos_local(s, i)
+  rotate_point(p.0, p.1, center_x(s), center_y(s), s.angle)
+}
+
+///| Unrotated corner handle position.
+fn handle_pos_local(s : Shape, i : Int) -> (Double, Double) {
   let left = s.x
   let right = s.x + s.w
   let top = s.y

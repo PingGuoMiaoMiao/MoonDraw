@@ -45,6 +45,8 @@ pub fn selection_panel_json() -> String {
       b.write_string("\",\"text\":\"")
       b.write_string(@k.json_escape(s.text))
       b.write_string("\"")
+      b.write_string(",\"angle\":")
+      b.write_string(s.angle.to_int().to_string())
       // Charts and gantt bars carry editable payloads.
       match s.kind {
         @k.Chart => {
@@ -446,4 +448,90 @@ pub fn ui_set_gantt_span(start : Double, duration : Double) -> Unit {
     }
     None => ffi_status("请先选中一个甘特条")
   }
+}
+
+///| Set the rotation (degrees) of every selected shape.
+pub fn ui_set_angle(degrees : Double) -> Unit {
+  let ids = app_state.sel
+  if ids.length() == 0 {
+    ffi_status("请先选中图形")
+    return
+  }
+  snapshot()
+  for id in ids {
+    match @k.find_shape(app_state.scene, id) {
+      Some(s) => s.set_angle(degrees)
+      None => ()
+    }
+  }
+  persist()
+  ffi_status("旋转 " + degrees.to_int().to_string() + " deg")
+  render_all()
+}
+
+///| Rotate the selection by a delta, handy for +/- buttons.
+pub fn ui_rotate_by(delta : Double) -> Unit {
+  let ids = app_state.sel
+  if ids.length() == 0 {
+    ffi_status("请先选中图形")
+    return
+  }
+  snapshot()
+  for id in ids {
+    match @k.find_shape(app_state.scene, id) {
+      Some(s) => s.rotate_by(delta)
+      None => ()
+    }
+  }
+  persist()
+  render_all()
+}
+
+///| Select shapes by id, comma separated (shell / test facing).
+pub fn ui_select_ids(csv : String) -> Unit {
+  let ids : Array[Int] = []
+  for part in csv.split(",") {
+    let s = part.to_owned().trim().to_owned()
+    if s.length() == 0 {
+      continue
+    }
+    let n = parse_int_text(s)
+    if n >= 0 && @k.find_shape(app_state.scene, n) is Some(_) {
+      ids.push(n)
+    }
+  }
+  app_state.sel = ids
+  app_state.sel_edge = -1
+  render_all()
+}
+
+///|
+fn parse_int_text(s : String) -> Int {
+  let mut v = 0
+  let mut any = false
+  for c in s {
+    if c.to_int() >= '0'.to_int() && c.to_int() <= '9'.to_int() {
+      v = v * 10 + (c.to_int() - '0'.to_int())
+      any = true
+    } else {
+      return -1
+    }
+  }
+  if any {
+    v
+  } else {
+    -1
+  }
+}
+
+///| Read back the current selection, comma separated.
+pub fn ui_selected_ids() -> String {
+  let b = StringBuilder(size_hint=32)
+  for i = 0; i < app_state.sel.length(); i = i + 1 {
+    if i > 0 {
+      b.write_string(",")
+    }
+    b.write_string(app_state.sel[i].to_string())
+  }
+  b.to_string()
 }

@@ -119,6 +119,15 @@ pub fn scene_to_svg_in(
     }
   }
   for s in scene.shapes {
+    if s.angle != 0.0 && s.angle == s.angle {
+      b.write_string("<g transform=\"rotate(")
+      b.write_string(fmt(s.angle))
+      b.write_string(" ")
+      b.write_string(fmt(center_x(s)))
+      b.write_string(" ")
+      b.write_string(fmt(center_y(s)))
+      b.write_string(")\">")
+    }
     match s.kind {
       Round => {
         b.write_string("<rect x=\"")
@@ -468,6 +477,9 @@ pub fn scene_to_svg_in(
       b.write_string("\">")
       b.write_string(xml_escape(s.text))
       b.write_string("</text>")
+    }
+    if s.angle != 0.0 && s.angle == s.angle {
+      b.write_string("</g>")
     }
   }
   b.write_string("</svg>")

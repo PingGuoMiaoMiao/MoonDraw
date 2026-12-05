@@ -277,7 +277,20 @@ pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
 ///|
 pub fn draw_shapes(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
   for s in scene.shapes {
-    draw_shape(ctx, v, s)
+    if s.angle == 0.0 {
+      draw_shape(ctx, v, s)
+    } else {
+      // Rotate the whole shape about its centre, so every kind (including
+      // charts and strokes) follows without touching each draw branch.
+      let cx = @k.sx(v, @k.center_x(s))
+      let cy = @k.sy(v, @k.center_y(s))
+      ffi_save(ctx)
+      ffi_translate(ctx, cx, cy)
+      ffi_rotate(ctx, s.angle * 3.141592653589793 / 180.0)
+      ffi_translate(ctx, 0.0 - cx, 0.0 - cy)
+      draw_shape(ctx, v, s)
+      ffi_restore(ctx)
+    }
   }
 }
 

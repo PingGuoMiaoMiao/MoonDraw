@@ -61,3 +61,20 @@ pub fn Shape::set_span(
   self.end = end_
   self.lane = lane
 }
+
+///| Set the rotation in degrees, normalised to [0, 360).
+pub fn Shape::set_angle(self : Shape, degrees : Double) -> Unit {
+  let mut a = degrees
+  while a < 0.0 {
+    a = a + 360.0
+  }
+  while a >= 360.0 {
+    a = a - 360.0
+  }
+  self.angle = a
+}
+
+///| Rotate by a delta and normalise.
+pub fn Shape::rotate_by(self : Shape, delta : Double) -> Unit {
+  self.set_angle(self.angle + delta)
+}
