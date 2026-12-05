@@ -316,6 +316,29 @@ pub fn scene_to_svg_in(
         b.write_string("\" height=\"")
         b.write_string(fmt(s.h))
         b.write_string("\" fill=\"#ffffff\" stroke=\"#eaeaea\" stroke-width=\"1\"/>")
+        // Y axis: a few horizontal gridlines with numeric labels on the left.
+        if n > 0 && maxv > 0.0 {
+          for gv in chart_ticks(maxv) {
+            let frac = gv / maxv
+            let gy = baseline - frac * s.h * 0.92
+            b.write_string("<line x1=\"")
+            b.write_string(fmt(s.x))
+            b.write_string("\" y1=\"")
+            b.write_string(fmt(gy))
+            b.write_string("\" x2=\"")
+            b.write_string(fmt(s.x + s.w))
+            b.write_string("\" y2=\"")
+            b.write_string(fmt(gy))
+            b.write_string("\" stroke=\"#f0f0f0\" stroke-width=\"1\"/>")
+            b.write_string("<text x=\"")
+            b.write_string(fmt(s.x - 6.0))
+            b.write_string("\" y=\"")
+            b.write_string(fmt(gy + 3.0))
+            b.write_string("\" text-anchor=\"end\" font-family=\"sans-serif\" font-size=\"9\" fill=\"#a3a3a3\">")
+            b.write_string(tick_label(gv))
+            b.write_string("</text>")
+          }
+        }
         if n > 0 {
           if chart_type(s) == "line" {
             b.write_string("<polyline fill=\"none\" stroke=\"")
@@ -495,4 +518,94 @@ pub fn scene_to_svg(scene : Scene) -> String {
     b
   }
   scene_to_svg_in(scene, box, 48.0)
+}
+
+///| Choose a "nice" step (1, 2, 5 x 10^n) so gridline labels are whole numbers.
+fn nice_step(span : Double, target : Int) -> Double {
+  if span <= 0.0 || target <= 0 {
+    return 1.0
+  }
+  let raw = span / target.to_double()
+  let mag = pow10(floor_log10(raw))
+  let norm = raw / mag
+  // Prefer the smallest nice step that is not less than the raw one, so the
+  // axis keeps roughly 	arget lines instead of collapsing to two.
+  let step = if norm <= 1.0 {
+    1.0
+  } else if norm <= 2.0 {
+    2.0
+  } else if norm <= 2.5 {
+    2.5
+  } else if norm <= 5.0 {
+    5.0
+  } else {
+    10.0
+  }
+  step * mag
+}
+
+///|
+fn pow10(exp : Int) -> Double {
+  let mut v = 1.0
+  let mut i = 0
+  if exp >= 0 {
+    while i < exp {
+      v = v * 10.0
+      i = i + 1
+    }
+  } else {
+    while i > exp {
+      v = v / 10.0
+      i = i - 1
+    }
+  }
+  v
+}
+
+///|
+fn floor_log10(x : Double) -> Int {
+  if x <= 0.0 {
+    return 0
+  }
+  let mut e = 0
+  let mut v = x
+  while v >= 10.0 {
+    v = v / 10.0
+    e = e + 1
+  }
+  while v < 1.0 {
+    v = v * 10.0
+    e = e - 1
+  }
+  e
+}
+
+///| Gridline values from `step` up to `maxv`, inclusive of the top when it lands.
+pub fn chart_ticks(maxv : Double) -> Array[Double] {
+  let out : Array[Double] = []
+  if maxv <= 0.0 {
+    return out
+  }
+  let step = nice_step(maxv, 5)
+  if step <= 0.0 {
+    return out
+  }
+  let mut v = step
+  let mut n_ticks = 0
+  while v <= maxv + step * 0.001 && n_ticks < 12 {
+    out.push(v)
+    v = v + step
+    n_ticks = n_ticks + 1
+  }
+  out
+}
+
+///| Gridline label: whole numbers stay whole, no stray decimals.
+fn tick_label(v : Double) -> String {
+  let r = v.round()
+  if absd(v - r) < 0.001 {
+    r.to_int().to_string()
+  } else {
+    (v * 10.0).round().to_int().to_string()
+  }
 }

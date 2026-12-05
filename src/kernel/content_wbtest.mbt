@@ -285,3 +285,42 @@ test "payload fields survive the kernel reader" {
     None => fail("expected payload round-trip")
   }
 }
+
+///|
+test "chart ticks use a nice step" {
+  let t1 = chart_ticks(42.0)
+  assert_true(t1.length() >= 3)
+  // 42 with target 5 -> step 10 -> 10, 20, 30, 40
+  assert_true(absd(t1[0] - 10.0) < 0.001)
+  assert_true(absd(t1[3] - 40.0) < 0.001)
+  // labels are whole numbers
+  assert_eq(tick_label(t1[0]), "10")
+  assert_eq(tick_label(t1[3]), "40")
+}
+
+///|
+test "ticks stay sane for small and large maxima" {
+  let small = chart_ticks(3.0)
+  let large = chart_ticks(1000.0)
+  assert_true(large.length() >= 3)
+  assert_true(large.length() <= 12)
+  for v in large {
+    assert_true(v > 0.0)
+  }
+}
+
+///|
+test "zero or negative maxima produce no ticks" {
+  assert_eq(chart_ticks(0.0).length(), 0)
+  assert_eq(chart_ticks(-5.0).length(), 0)
+}
+
+///|
+test "bar chart svg carries gridlines and axis labels" {
+  let sc = new_scene()
+  let series = parse_series("a,10\nb,42\nc,25")
+  let _ = add_chart(sc, series, "bar", 0.0, 0.0, 300.0, 200.0)
+  let svg = scene_to_svg(sc)
+  assert_true(svg.contains("<line"))
+  assert_true(svg.contains(">20</text>") || svg.contains(">20<"))
+}

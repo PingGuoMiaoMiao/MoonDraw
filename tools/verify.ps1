@@ -125,7 +125,11 @@ if ($LASTEXITCODE -ne 0) {
     } else {
       Fail 'gantt axis missing'
     }
-    if (([regex]::Matches($bar, '<text')).Count -ge 8) {
+    if (([regex]::Matches($bar, '<line')).Count -ge 2) {
+      Ok ('chart Y axis: ' + ([regex]::Matches($bar, '<line')).Count + ' gridlines')
+    } else {
+      Fail 'chart Y axis gridlines missing'
+    }    if (([regex]::Matches($bar, '<text')).Count -ge 8) {
       Ok ('chart labels: ' + ([regex]::Matches($bar, '<text')).Count + ' texts')
     } else {
       Fail 'chart labels missing'
