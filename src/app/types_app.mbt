@@ -45,6 +45,8 @@ pub struct App {
   /// Tabs; `active` indexes the one currently in `scene`.
   mut docs : Array[Doc]
   mut active : Int
+  /// Shapes copied from this or another document.
+  mut clipboard : @k.Clipboard
   undo : Array[String]
   mut undo_len : Int
   redo : Array[String]
@@ -56,3 +58,7 @@ pub fn App::view(self : App) -> @k.View {
   @k.View::{ cam_x: self.cam_x, cam_y: self.cam_y, zoom: self.zoom }
 }
 
+///|
+pub fn App::set_clipboard(self : App, cb : @k.Clipboard) -> Unit {
+  self.clipboard = cb
+}

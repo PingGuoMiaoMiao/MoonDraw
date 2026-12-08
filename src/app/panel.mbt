@@ -535,3 +535,97 @@ pub fn ui_selected_ids() -> String {
   }
   b.to_string()
 }
+
+// ---------------------------------------------------------------------------
+// Clipboard and nudging
+// ---------------------------------------------------------------------------
+
+///| Copy the current selection into the clipboard. Returns how many shapes.
+pub fn ui_copy() -> Unit {
+  let ids = app_state.sel
+  if ids.length() == 0 {
+    ffi_status("没有选中图形")
+    return
+  }
+  app_state.set_clipboard(@k.copy_selection(app_state.scene, ids))
+  ffi_status("已复制 " + ids.length().to_string() + " 个图形")
+}
+
+///| Paste the clipboard with a small offset so the copy is visible.
+pub fn ui_paste() -> Unit {
+  if @k.clipboard_len(app_state.clipboard) == 0 {
+    ffi_status("剪贴板为空")
+    return
+  }
+  snapshot()
+  let ids = @k.paste_clipboard(app_state.scene, app_state.clipboard, 18.0, 18.0)
+  app_state.sel = ids
+  app_state.sel_edge = -1
+  persist()
+  ffi_status("已粘贴 " + ids.length().to_string() + " 个图形")
+  render_all()
+}
+
+///| Cut = copy + delete.
+pub fn ui_cut() -> Unit {
+  let ids = app_state.sel
+  if ids.length() == 0 {
+    ffi_status("没有选中图形")
+    return
+  }
+  app_state.set_clipboard(@k.copy_selection(app_state.scene, ids))
+  snapshot()
+  let keep_shapes : Array[@k.Shape] = []
+  for s in app_state.scene.shapes {
+    if !ids.contains(s.id) {
+      keep_shapes.push(s)
+    }
+  }
+  app_state.scene.shapes = keep_shapes
+  let keep_edges : Array[@k.Edge] = []
+  for e in app_state.scene.edges {
+    if !ids.contains(e.from) && !ids.contains(e.to) {
+      keep_edges.push(e)
+    }
+  }
+  app_state.scene.edges = keep_edges
+  app_state.sel = []
+  app_state.sel_edge = -1
+  persist()
+  ffi_status("已剪切 " + ids.length().to_string() + " 个图形")
+  render_all()
+}
+
+///| Duplicate in place, offset so both are visible.
+pub fn ui_duplicate() -> Unit {
+  let ids = app_state.sel
+  if ids.length() == 0 {
+    ffi_status("没有选中图形")
+    return
+  }
+  snapshot()
+  let cb = @k.copy_selection(app_state.scene, ids)
+  let new_ids = @k.paste_clipboard(app_state.scene, cb, 18.0, 18.0)
+  app_state.sel = new_ids
+  app_state.sel_edge = -1
+  persist()
+  ffi_status("已再制 " + new_ids.length().to_string() + " 个图形")
+  render_all()
+}
+
+///| Move the selection by a delta (arrow keys). `big` doubles the step.
+pub fn ui_nudge(dx : Double, dy : Double) -> Unit {
+  let ids = app_state.sel
+  if ids.length() == 0 {
+    return
+  }
+  snapshot()
+  @k.nudge_shapes(app_state.scene, ids, dx, dy)
+  persist()
+  render_all()
+}
+
+///| True when there is something on the clipboard.
+pub fn ui_clipboard_empty() -> Bool {
+  @k.clipboard_len(app_state.clipboard) == 0
+}

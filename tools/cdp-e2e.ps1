@@ -730,6 +730,60 @@ try {
   $serialised = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.id===window.__sid);return s&&s.angle!==undefined?s.angle:-1;})()'
   Assert 'V5 旋转值已落盘（导出同源）' ([double]$serialised -eq 345) "persisted=$serialised"
 
+  # --------------------------- W clipboard + nudging (real key dispatch)
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 200
+  Js 'ui_demo()' | Out-Null
+  Start-Sleep -Milliseconds 300
+  $baseCount = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].scene.shapes.length;})()'
+  Assert 'W1 示例场景就绪' ([int]$baseCount -gt 0) "shapes=$baseCount"
+
+  Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));ui_select_ids(String(d.docs[d.active].scene.shapes[0].id));})()' | Out-Null
+  Start-Sleep -Milliseconds 200
+
+  # Ctrl+C then Ctrl+V through the real keydown handler
+  Js '(function(){document.dispatchEvent(new KeyboardEvent("keydown",{key:"c",ctrlKey:true,bubbles:true}));})()' | Out-Null
+  Start-Sleep -Milliseconds 200
+  $cbEmpty = Js 'ui_clipboard_empty()'
+  Assert 'W2 Ctrl+C 填充剪贴板' ($cbEmpty -eq $false) "empty=$cbEmpty"
+
+  Js '(function(){document.dispatchEvent(new KeyboardEvent("keydown",{key:"v",ctrlKey:true,bubbles:true}));})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  $afterPaste = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].scene.shapes.length;})()'
+  Assert 'W3 Ctrl+V 新增图形' ([int]$afterPaste -eq ([int]$baseCount + 1)) "before=$baseCount after=$afterPaste"
+
+  # arrow key nudge on the pasted shape (use the id we actually selected)
+  $selId = Js 'ui_selected_ids()'
+  Assert 'W3b 粘贴后自动选中' ($selId -ne "") "selected=$selId"
+  $probe = "(function(){const d=JSON.parse(localStorage.getItem('moondraw_docs_v1'));const s=d.docs[d.active].scene.shapes.find(x=>String(x.id)==='$selId');return s?s.x:-1;})()"
+  $beforeX = Js $probe
+  Assert 'W3c 选中可定位' ([double]$beforeX -ge 0) "x=$beforeX"
+  Js '(function(){document.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));})()' | Out-Null
+  Start-Sleep -Milliseconds 300
+  $afterX = Js $probe
+  Assert 'W4 方向键右移 1px' ([double]$afterX -eq [double]$beforeX + 1) "before=$beforeX after=$afterX"
+
+  # shift+arrow = 10px on Y
+  $probeY = "(function(){const d=JSON.parse(localStorage.getItem('moondraw_docs_v1'));const s=d.docs[d.active].scene.shapes.find(x=>String(x.id)==='$selId');return s?s.y:-1;})()"
+  $beforeY = Js $probeY
+  Js '(function(){document.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",shiftKey:true,bubbles:true}));})()' | Out-Null
+  Start-Sleep -Milliseconds 300
+  $afterY = Js $probeY
+  Assert 'W5 Shift+下移 10px' ([double]$afterY -eq [double]$beforeY + 10) "before=$beforeY after=$afterY"
+
+  # Ctrl+D duplicates
+  $cnt1 = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].scene.shapes.length;})()'
+  Js '(function(){document.dispatchEvent(new KeyboardEvent("keydown",{key:"d",ctrlKey:true,bubbles:true}));})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  $cnt2 = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].scene.shapes.length;})()'
+  Assert 'W6 Ctrl+D 再制' ([int]$cnt2 -eq ([int]$cnt1 + 1)) "before=$cnt1 after=$cnt2"
+
+  # undo restores the count
+  Js 'ui_undo()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  $cnt3 = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].scene.shapes.length;})()'
+  Assert 'W7 撤销回退再制' ([int]$cnt3 -eq [int]$cnt1) "afterUndo=$cnt3 want=$cnt1"
+
   Write-Host ""
   if ($script:failures -eq 0) { Write-Host "ALL PASS" } else { Write-Host "FAILURES: $($script:failures)" }
 

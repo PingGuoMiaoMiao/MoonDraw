@@ -18,6 +18,7 @@ pub let app_state : App = App::{
   guides: [],
   docs: [],
   active: 0,
+  clipboard: @k.empty_clipboard(),
   undo: [],
   undo_len: 0,
   redo: [],

@@ -551,7 +551,7 @@
       };
       window.addEventListener("keydown", (e) => {
         const mod = e.ctrlKey || e.metaKey;
-        if (mod && ["z", "y", "s", "t", "w"].includes(e.key.toLowerCase())) e.preventDefault();
+        if (mod && ["z", "y", "s", "t", "w", "c", "v", "x", "d", "a"].includes(e.key.toLowerCase())) e.preventDefault();
         if (mod) {
           const k = e.key.toLowerCase();
           if (k === "t") {
@@ -561,7 +561,28 @@
             const data = JSON.parse(ui_docs_json());
             ui_close_doc(data.active);
             renderTabs();
+          } else if (k === "c") {
+            ui_copy();
+          } else if (k === "x") {
+            ui_cut();
+          } else if (k === "v") {
+            ui_paste();
+          } else if (k === "d") {
+            ui_duplicate();
           }
+          return;
+        }
+        // arrow keys nudge the selection; shift = 10px steps
+        const nudge = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+        }[e.key];
+        if (nudge) {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          ui_nudge(nudge[0] * step, nudge[1] * step);
           return;
         }
         const k = e.key.toLowerCase();
