@@ -4,6 +4,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'licence.ps1')
 Set-Location $root
 
 Write-Host '[1/4] moon build --target js --release'
@@ -22,9 +23,17 @@ $html = $html.Replace('<script src="_build/js/release/build/app/app.js"></script
 if ($html -match 'src="_build' -or $html -match 'href="style\.css"') {
   throw 'inlining failed: external references remain'
 }
+
+# The single-file build inlines ELK too, so it owes the same EPL-2.0 notice.
+$html = Add-DistributionNotice -Root $root -Html $html
+$n = Assert-DistributionNotice -Root $root -Html $html -Label 'dist/moondraw.html'
+Write-Host ("      licence notice embedded; {0} required strings verified" -f $n)
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'dist') | Out-Null
 $distHtml = Join-Path $root 'dist\moondraw.html'
 [IO.File]::WriteAllText($distHtml, $html, [Text.UTF8Encoding]::new($false))
+# Ship the licence files next to the artefact.
+Copy-LicenceSidecars -Root $root -Destination (Join-Path $root 'dist')
+
 # Tauri expects an index.html entry point; keep a copy for the shell build.
 [IO.File]::WriteAllText((Join-Path $root 'dist\index.html'), $html, [Text.UTF8Encoding]::new($false))
 Write-Host ("      dist/moondraw.html  {0:N0} bytes" -f (Get-Item $distHtml).Length)

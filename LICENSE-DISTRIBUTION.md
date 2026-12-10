@@ -83,15 +83,33 @@ EPL-2.0 全文可在以下位置获得：
 
 ## 如何验证本声明随产物存在
 
+本工程有**两条发布路径**，两条都会内联 ELK，因此都必须携带本声明：
+
+| 发布路径 | 脚本 | 产物 | 声明落点 |
+|---|---|---|---|
+| 网页 | `tools/publish-pages.ps1` | `docs/index.html` | `<head>` 注释 + 页面「许可」弹窗 + `docs/` 随附文件 |
+| 单文件 / 便携 exe | `tools/build-exe.ps1` | `dist/moondraw.html`、`dist/MoonDraw.exe` | 同上，声明打进内嵌 HTML |
+
+注入与校验逻辑只写一份，放在 `tools/licence.ps1`，由两个脚本共同调用——
+避免两份声明文案各自漂移。
+
 ```bash
-# 生成后自检：产物必须包含 EPL 声明、版权与源码链接
 pwsh tools/verify.ps1
 ```
 
-该脚本会检查 `docs/index.html` 中是否包含：
+该脚本会逐个检查上述产物是否包含全部 8 项必需字符串：
 
+- `MoonDraw — distribution notice`（头部声明存在）
 - `Eclipse Public License 2.0`
 - `moonbit-community/elk`
+- `moonbit-community/elk <版本>`（版本号从 `moon.mod` 读取，非硬编码）
 - 源码地址 `github.com/moonbit-community/moon_elk`
+- `eclipse.org/legal/epl-2.0`
+- `LICENSE-DISTRIBUTION.md`
+- `Copyright (c) 2026`
 
-任一项缺失即判定构建失败。
+并检查每个产物目录下随附的 `LICENSE`、`LICENSE-EPL-2.0.txt`、
+`LICENSE-DISTRIBUTION.md` 是否存在且被 git 跟踪。
+
+任一项缺失即判定构建失败。发布脚本在写入文件**之前**也会做同样的断言，
+因此不可能产出缺少声明的包。

@@ -188,53 +188,66 @@ if ($missing.Count -eq 0) {
   Fail ('missing fixtures: ' + ($missing -join ', '))
 }
 # --- distribution licence (EPL-2.0 for the inlined ELK) ---------------------
+# Both release paths inline ELK: docs/ (web) and dist/ (single file + exe).
+# They must each carry the notice, and both are checked here so a regression in
+# either script is caught.
 Section 'distribution licence'
-$artifact = Join-Path $root 'docs\index.html'
-$required = @(
-  'Eclipse Public License 2.0',
-  'moonbit-community/elk',
-  'github.com/moonbit-community/moon_elk',
-  'eclipse.org/legal/epl-2.0',
-  'LICENSE-DISTRIBUTION.md',
-  'Copyright (c) 2026'
+. (Join-Path $PSScriptRoot 'licence.ps1')
+
+$artefacts = @(
+  @{ Label = 'docs/index.html'; Path = (Join-Path $root 'docs\index.html'); Dir = (Join-Path $root 'docs'); Required = $true },
+  @{ Label = 'dist/moondraw.html'; Path = (Join-Path $root 'dist\moondraw.html'); Dir = (Join-Path $root 'dist'); Required = $false }
 )
-if (-not (Test-Path $artifact)) {
-  Fail 'docs/index.html missing; run tools/publish-pages.ps1'
-} else {
-  $page = Get-Content -Raw $artifact
+
+foreach ($a in $artefacts) {
+  if (-not (Test-Path $a.Path)) {
+    if ($a.Required) {
+      Fail ($a.Label + ' missing; run tools/publish-pages.ps1')
+    } else {
+      Ok ($a.Label + ' not built (skipped)')
+    }
+    continue
+  }
+  $html = Get-Content -Raw $a.Path
+  $required = Get-RequiredLicenceStrings -Root $root
   $miss = @()
   foreach ($needle in $required) {
-    if (-not $page.Contains($needle)) { $miss += $needle }
+    if (-not $html.Contains($needle)) { $miss += $needle }
   }
   if ($miss.Count -eq 0) {
-    Ok ('published page carries ' + $required.Count + ' required licence strings')
+    Ok ($a.Label + ' carries all ' + $required.Count + ' licence strings')
   } else {
-    Fail ('published page is missing: ' + ($miss -join '; '))
+    Fail ($a.Label + ' missing: ' + ($miss -join '; '))
   }
-  # the licence files linked from the dialog must ship alongside the page
-  $sidecars = @('LICENSE', 'LICENSE-EPL-2.0.txt', 'LICENSE-DISTRIBUTION.md')
+}
+
+# Licence files must ship next to each artefact that links to them.
+$sidecars = @('LICENSE', 'LICENSE-EPL-2.0.txt', 'LICENSE-DISTRIBUTION.md')
+foreach ($a in $artefacts) {
+  if (-not (Test-Path $a.Dir)) { continue }
   $missingFiles = @()
   foreach ($n in $sidecars) {
-    if (-not (Test-Path (Join-Path $root ('docs\' + $n)))) { $missingFiles += $n }
+    if (-not (Test-Path (Join-Path $a.Dir $n))) { $missingFiles += $n }
   }
   if ($missingFiles.Count -eq 0) {
-    Ok ('licence sidecars shipped: ' + ($sidecars -join ', '))
+    Ok ('sidecars ok in ' + $a.Dir)
   } else {
-    Fail ('licence files not published: ' + ($missingFiles -join ', '))
+    Fail ('sidecars missing in ' + $a.Dir + ': ' + ($missingFiles -join ', '))
   }
-  # Being present locally is not enough: the file must be git-tracked, or Pages
-  # never serves it (this exact bug shipped once via a *.txt ignore rule).
-  $untracked = @()
-  foreach ($n in $sidecars) {
-    $rel = 'docs/' + $n
-    $out = & git -C $root ls-files --error-unmatch $rel 2>&1
-    if ($LASTEXITCODE -ne 0) { $untracked += $rel }
-  }
-  if ($untracked.Count -eq 0) {
-    Ok 'licence sidecars are git-tracked'
-  } else {
-    Fail ('licence files exist but are not git-tracked: ' + ($untracked -join ', '))
-  }
+}
+
+# Being present locally is not enough: the file must be git-tracked, or Pages
+# never serves it (this exact bug shipped once via a *.txt ignore rule).
+$untracked = @()
+foreach ($n in $sidecars) {
+  $rel = 'docs/' + $n
+  & git -C $root ls-files --error-unmatch $rel 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { $untracked += $rel }
+}
+if ($untracked.Count -eq 0) {
+  Ok 'licence sidecars are git-tracked'
+} else {
+  Fail ('licence files exist but are not git-tracked: ' + ($untracked -join ', '))
 }
 # --- end-to-end -------------------------------------------------------------
 if (-not $SkipE2E) {

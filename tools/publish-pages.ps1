@@ -8,6 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'licence.ps1')
 Set-Location $root
 
 Write-Host '[1/3] moon build --target js --release'
@@ -37,50 +38,9 @@ $html = $html.Replace(
 # --- embedded licence notice (EPL-2.0 compliance for the inlined ELK) -------
 Write-Host '[2.5/3] embed licence notice'
 
-$eplVersion = (Select-String -Path (Join-Path $root 'moon.mod') -Pattern 'moonbit-community/elk@([\d.]+)').Matches.Groups[1].Value
-if (-not $eplVersion) { $eplVersion = '0.4.2' }
-
-$notice = @"
-<!--
-  MoonDraw — distribution notice
-  ==============================
-  MoonDraw source code: MIT License.
-  Copyright (c) 2026 陈永祺 (PingGuoMiaoMiao)
-
-  This page inlines a compiled copy of the following upstream component:
-    Component : moonbit-community/elk $eplVersion
-    License   : Eclipse Public License 2.0
-    Source    : https://github.com/moonbit-community/moon_elk
-    Install   : moon add moonbit-community/elk@$eplVersion
-    Licence   : https://www.eclipse.org/legal/epl-2.0/
-
-  EPL-2.0 section 3.2 requires that recipients of object code are told how to
-  obtain the corresponding source code; the URLs above satisfy that. The
-  component is used unmodified. Full notices: LICENSE, LICENSE-EPL-2.0.txt,
-  LICENSE-DISTRIBUTION.md in this distribution.
--->
-"@
-
-if ($html -notmatch 'MoonDraw — distribution notice') {
-    $html = $html.Replace('<head>', "<head>`n$notice")
-}
-
-# --- hard gate: refuse to ship a page without the notice -------------------
-$required = @(
-  'Eclipse Public License 2.0',
-  'moonbit-community/elk',
-  'github.com/moonbit-community/moon_elk',
-  'eclipse.org/legal/epl-2.0',
-  'LICENSE-DISTRIBUTION.md'
-)
-$missing = @()
-foreach ($needle in $required) {
-  if (-not $html.Contains($needle)) { $missing += $needle }
-}
-if ($missing.Count -gt 0) {
-  throw ("distribution is missing required licence material: " + ($missing -join '; '))
-}
-Write-Host ("      licence notice embedded; {0} required strings verified" -f $required.Count)
+$html = Add-DistributionNotice -Root $root -Html $html
+$n = Assert-DistributionNotice -Root $root -Html $html -Label 'docs/index.html'
+Write-Host ("      licence notice embedded; {0} required strings verified" -f $n)
 
 $outDir = Join-Path $root $OutDir
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
@@ -88,10 +48,7 @@ $outFile = Join-Path $outDir 'index.html'
 [IO.File]::WriteAllText($outFile, $html, [Text.UTF8Encoding]::new($false))
 
 # Ship the licence files next to the page so the links in the dialog resolve.
-foreach ($name in 'LICENSE', 'LICENSE-EPL-2.0.txt', 'LICENSE-DISTRIBUTION.md', 'THIRD_PARTY.md') {
-  $src = Join-Path $root $name
-  if (Test-Path $src) { Copy-Item $src (Join-Path $outDir $name) -Force }
-}
+Copy-LicenceSidecars -Root $root -Destination $outDir
 
 Write-Host '[3/3] verify'
 if ($html -notmatch 'globalThis\.boot') { throw 'bundle does not export boot()' }
