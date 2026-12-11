@@ -10,7 +10,10 @@ dist/
 *.txt
 !.msg.txt
 !examples/**/*.txt
-!LICENSE-EPL-2.0.txt
-!docs/LICENSE-EPL-2.0.txt
+# licence material must always be trackable, whatever its extension
+!LICENSE*
+!NOTICE*
+!docs/LICENSE*
+!docs/NOTICE*
 *.err
 *.generated.mbti

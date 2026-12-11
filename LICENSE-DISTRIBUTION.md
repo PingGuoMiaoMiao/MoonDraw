@@ -1,13 +1,19 @@
 # MoonDraw 分发包许可声明
 
-本文件是**分发包（网页 / 单文件 HTML / 便携 exe）自带的许可声明**。
-它随每一份构建产物一起生成，不是只在仓库里放着。
+本文件是**分发包自带的许可清单**。
+
+MoonDraw 是编译后的 MoonBit 程序，任何一个发布物里都同时含有**三种不同许可**的代码。
+本工程的 MIT 许可**不能替代**其中任何一个。三种义务各自独立履行，缺一即为分发缺陷。
+
+| 组件 | 许可 | 义务 | 本文对应材料 |
+|---|---|---|---|
+| MoonDraw 自身代码 | **MIT** | 附版权与许可文本 | `LICENSE` |
+| `moonbitlang/core` 标准库 | **Apache-2.0** | §4(a) 附许可副本；§4(d) 附 NOTICE | `LICENSE-APACHE-2.0.txt`、`NOTICE-APACHE-2.0-moonbit-core.txt` |
+| `moonbit-community/elk` 布局引擎 | **EPL-2.0** | §3.2 告知源码获取方式 | 本文「三、」节 + `LICENSE-EPL-2.0.txt` |
 
 ---
 
-## 本工程的许可
-
-MoonDraw 自身代码（`src/`、`shell/`、`tools/`、编辑器前端）采用 **MIT**。
+## 一、本工程自身：MIT
 
 ```
 MIT License
@@ -35,9 +41,36 @@ SOFTWARE.
 
 ---
 
-## 包含的上游组件
+## 二、MoonBit 标准库：Apache License 2.0
 
-本分发包内联了一个采用 **Eclipse Public License 2.0** 的组件：
+任何 MoonBit 程序在编译后都会包含工具链标准库中实际被调用的部分
+（`String`、`Array`、`StringBuilder`、数值运算等）。本工程没有直接 `import`
+`moonbitlang/core` 的顶层包，但编译器仍会把用到的标准库实现内联进产物，
+因此分发物中包含 Apache-2.0 代码。
+
+| 项 | 内容 |
+|---|---|
+| 组件 | `moonbitlang/core`（MoonBit 工具链标准库） |
+| 当前工具链版本 | 0.1.20261104 |
+| 版权 | International Digital Economy Academy（<https://www.idea.edu.cn/>） |
+| 许可 | **Apache License, Version 2.0** |
+| 许可副本 | [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt) —— 满足 §4(a) |
+| 归属声明 | [`NOTICE-APACHE-2.0-moonbit-core.txt`](NOTICE-APACHE-2.0-moonbit-core.txt) —— 满足 §4(d) |
+| 源码 | <https://github.com/moonbitlang/core> |
+
+### 为什么必须附 NOTICE
+
+标准库自带 `NOTICE` 文件，其中除 IDEA 的归属声明外，还注明了部分实现改编自
+v8 / fdlibm（Sun Microsystems）并保留了其许可声明。Apache-2.0 §4(d) 要求
+衍生作品在分发时**一并提供该 NOTICE 的可读副本**，因此本工程原样附带，未作修改。
+
+### 本工程对标准库的改动
+
+无。未修改任何标准库源码，也未打补丁。
+
+---
+
+## 三、ELK 布局引擎移植：Eclipse Public License 2.0
 
 | 项 | 内容 |
 |---|---|
@@ -45,9 +78,10 @@ SOFTWARE.
 | 版本 | **0.4.2** |
 | 来源 | <https://github.com/moonbit-community/moon_elk> |
 | 包页面 | <https://mooncakes.io/docs/moonbit-community/elk> |
-| 上游项目 | Eclipse Layout Kernel (ELK)，<https://github.com/eclipse-elk/elk> |
-| 许可 | **Eclipse Public License 2.0**（EPL-2.0） |
-| 形态 | 编译为 JavaScript 后内联进本页面的 `<script>` 中 |
+| 上游项目 | Eclipse Layout Kernel（ELK），<https://github.com/eclipse-elk/elk> |
+| 许可 | **Eclipse Public License 2.0** |
+| 许可全文 | [`LICENSE-EPL-2.0.txt`](LICENSE-EPL-2.0.txt) · <https://www.eclipse.org/legal/epl-2.0/> |
+| 形态 | 编译为 JavaScript 后内联进页面 |
 
 版权归其贡献者所有（Eclipse Foundation 及 moonbit-community 维护者）。
 
@@ -55,61 +89,56 @@ SOFTWARE.
 
 该组件以**目标代码形式**随本分发物提供，其**完整源码**可通过以下任一方式获取：
 
-1. **上游仓库**：<https://github.com/moonbit-community/moon_elk>（版本 0.4.2 对应的提交）
-2. **包管理器**：执行 `moon add moonbit-community/elk@0.4.2` 后，源码位于 `.mooncakes/moonbit-community/elk/`
-3. **本工程仓库内的副本**：<https://github.com/PingGuoMiaoMiao/MoonDraw> 中的 `.mooncakes/` 目录（如存在）或构建说明 `docs/THIRD-PARTY-SOURCE.md`
+1. **上游仓库**：<https://github.com/moonbit-community/moon_elk>（0.4.2 对应提交）
+2. **包管理器**：执行 `moon add moonbit-community/elk@0.4.2`，
+   源码位于 `.mooncakes/moonbit-community/elk/`
+3. **本工程仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 
-本项目对 ELK **未作任何修改**，是直接的、未经补丁的依赖。
-
-### 许可全文
-
-EPL-2.0 全文可在以下位置获得：
-
-- <https://www.eclipse.org/legal/epl-2.0/>
-- 本仓库 `LICENSE-EPL-2.0.txt`
-- 上游仓库 `LICENSE` 文件：<https://github.com/moonbit-community/moon_elk/blob/main/LICENSE>
+本工程对 ELK **未作任何修改**，是直接的、未经补丁的依赖。
 
 ---
 
-## 其它第三方
+## 四、不在分发物中的依赖
 
-| 组件 | 许可 | 用途 |
+| 组件 | 许可 | 为何不在分发物里 |
 |---|---|---|
-| 无 | — | Rust 便携壳只用标准库与 Win32 API |
+| `moonbitlang/async` 0.22.7 | Apache-2.0 | 只被 `src/cli` 使用，而该包 `supported_targets = "+native"`，不进入网页产物 |
 
-参考产品的界面、图标、文件格式（ioDraw / draw.io）**未**被复制进本工程或其产物。
+若将来把 CLI 编译为可分发二进制，则该二进制同样需要附上 async 的许可与 NOTICE。
 
 ---
 
-## 如何验证本声明随产物存在
+## 五、两条发布路径与声明落点
 
-本工程有**两条发布路径**，两条都会内联 ELK，因此都必须携带本声明：
+两条路径都会内联标准库与 ELK，因此都必须携带上述全部材料：
 
 | 发布路径 | 脚本 | 产物 | 声明落点 |
 |---|---|---|---|
-| 网页 | `tools/publish-pages.ps1` | `docs/index.html` | `<head>` 注释 + 页面「许可」弹窗 + `docs/` 随附文件 |
+| 网页 | `tools/publish-pages.ps1` | `docs/index.html` | `<head>` 注释 + 页面「许可」弹窗 + 随附文件 |
 | 单文件 / 便携 exe | `tools/build-exe.ps1` | `dist/moondraw.html`、`dist/MoonDraw.exe` | 同上，声明打进内嵌 HTML |
 
-注入与校验逻辑只写一份，放在 `tools/licence.ps1`，由两个脚本共同调用——
-避免两份声明文案各自漂移。
+注入与校验逻辑只写一份，位于 `tools/licence.ps1`，两个脚本共同调用。
+
+---
+
+## 六、如何验证
 
 ```bash
 pwsh tools/verify.ps1
 ```
 
-该脚本会逐个检查上述产物是否包含全部 8 项必需字符串：
+脚本对每个产物检查 14 项必需字符串，其中包括：
 
 - `MoonDraw — distribution notice`（头部声明存在）
-- `Eclipse Public License 2.0`
-- `moonbit-community/elk`
-- `moonbit-community/elk <版本>`（版本号从 `moon.mod` 读取，非硬编码）
-- 源码地址 `github.com/moonbit-community/moon_elk`
-- `eclipse.org/legal/epl-2.0`
-- `LICENSE-DISTRIBUTION.md`
-- `Copyright (c) 2026`
+- `Apache License` / `Version 2.0` / `International Digital Economy Academy`
+- `LICENSE-APACHE-2.0.txt` / `NOTICE-APACHE-2.0-moonbit-core.txt`
+- `Eclipse Public License 2.0` / `moonbit-community/elk <版本>` /
+  `github.com/moonbit-community/moon_elk` / `eclipse.org/legal/epl-2.0`
+- `Copyright (c) 2026` / `LICENSE-DISTRIBUTION.md`
 
-并检查每个产物目录下随附的 `LICENSE`、`LICENSE-EPL-2.0.txt`、
-`LICENSE-DISTRIBUTION.md` 是否存在且被 git 跟踪。
+并检查每个产物目录下随附的 6 个许可文件是否存在且被 git 跟踪。
 
-任一项缺失即判定构建失败。发布脚本在写入文件**之前**也会做同样的断言，
+任一项缺失即判定失败。**发布脚本在写入文件之前**同样做断言，
 因此不可能产出缺少声明的包。
+
+反向验证：删除任一必需字符串后 `verify.ps1` 立即以非零码退出并指出缺失项。

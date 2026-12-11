@@ -222,7 +222,7 @@ foreach ($a in $artefacts) {
 }
 
 # Licence files must ship next to each artefact that links to them.
-$sidecars = @('LICENSE', 'LICENSE-EPL-2.0.txt', 'LICENSE-DISTRIBUTION.md')
+$sidecars = Get-LicenceSidecars
 foreach ($a in $artefacts) {
   if (-not (Test-Path $a.Dir)) { continue }
   $missingFiles = @()

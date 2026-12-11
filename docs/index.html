@@ -7,17 +7,32 @@
   MoonDraw source code: MIT License.
   Copyright (c) 2026 陈永祺 (PingGuoMiaoMiao)
 
-  This artefact inlines a compiled copy of the following upstream component:
-    Component : moonbit-community/elk 0.4.2
-    License   : Eclipse Public License 2.0
-    Source    : https://github.com/moonbit-community/moon_elk
-    Install   : moon add moonbit-community/elk@0.4.2
-    Licence   : https://www.eclipse.org/legal/epl-2.0/
+  This artefact is a compiled MoonBit program. It therefore contains code from
+  the following components, each under its own licence. The project's own MIT
+  licence does not replace any of them.
 
-  EPL-2.0 section 3.2 requires that recipients of object code are told how to
-  obtain the corresponding source code; the URLs above satisfy that. The
-  component is used unmodified. Full notices: LICENSE, LICENSE-EPL-2.0.txt,
-  LICENSE-DISTRIBUTION.md in this distribution.
+  1) MoonBit core library — Apache License 2.0
+       Component : moonbitlang/core (toolchain standard library)
+       Copyright : International Digital Economy Academy (https://www.idea.edu.cn/)
+       Licence   : Apache License, Version 2.0
+       Copy       : LICENSE-APACHE-2.0.txt (shipped alongside this artefact)
+       Notice     : NOTICE-APACHE-2.0-moonbit-core.txt (Apache-2.0 section 4(d))
+       Source     : https://github.com/moonbitlang/core
+
+  2) ELK layout engine port — Eclipse Public License 2.0
+       Component : moonbit-community/elk 0.4.2
+       Licence   : Eclipse Public License 2.0
+       Source    : https://github.com/moonbit-community/moon_elk
+       Install   : moon add moonbit-community/elk@0.4.2
+       Licence   : https://www.eclipse.org/legal/epl-2.0/
+
+     EPL-2.0 section 3.2 requires that recipients of object code are told how to
+     obtain the corresponding source code; the URL above satisfies that. The
+     component is used unmodified.
+
+  Full notices: LICENSE, LICENSE-DISTRIBUTION.md, LICENSE-EPL-2.0.txt,
+  LICENSE-APACHE-2.0.txt, NOTICE-APACHE-2.0-moonbit-core.txt —
+  all shipped alongside this artefact.
 -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -988,19 +1003,34 @@ h4.mt {
           <p><strong>MoonDraw</strong> 自身代码采用 <strong>MIT</strong> 许可。<br />
              Copyright (c) 2026 陈永祺 (PingGuoMiaoMiao)</p>
 
-          <p>本页面内联了以下上游组件：</p>
+          <p>本页面是编译后的 MoonBit 程序，其中包含下列组件，各自适用其自己的许可。
+             本工程的 MIT 许可不能替代其中任何一个。</p>
+
+          <p><strong>1. MoonBit 标准库 — Apache License 2.0</strong></p>
+          <table>
+            <tr><td>组件</td><td><code>moonbitlang/core</code>（工具链标准库）</td></tr>
+            <tr><td>版权</td><td>International Digital Economy Academy</td></tr>
+            <tr><td>许可</td><td><strong>Apache License, Version 2.0</strong></td></tr>
+            <tr><td>许可副本</td><td><a href="LICENSE-APACHE-2.0.txt">LICENSE-APACHE-2.0.txt</a>（§4(a)）</td></tr>
+            <tr><td>NOTICE</td><td><a href="NOTICE-APACHE-2.0-moonbit-core.txt">NOTICE-APACHE-2.0-moonbit-core.txt</a>（§4(d)）</td></tr>
+            <tr><td>源码</td><td><a href="https://github.com/moonbitlang/core" target="_blank" rel="noopener">github.com/moonbitlang/core</a></td></tr>
+          </table>
+
+          <p><strong>2. ELK 布局引擎移植 — Eclipse Public License 2.0</strong></p>
           <table>
             <tr><td>组件</td><td><code>moonbit-community/elk</code> 0.4.2</td></tr>
             <tr><td>许可</td><td><strong>Eclipse Public License 2.0</strong></td></tr>
             <tr><td>源码</td><td><a href="https://github.com/moonbit-community/moon_elk" target="_blank" rel="noopener">github.com/moonbit-community/moon_elk</a></td></tr>
             <tr><td>安装</td><td><code>moon add moonbit-community/elk@0.4.2</code></td></tr>
-            <tr><td>许可全文</td><td><a href="https://www.eclipse.org/legal/epl-2.0/" target="_blank" rel="noopener">eclipse.org/legal/epl-2.0</a></td></tr>
+            <tr><td>许可全文</td><td><a href="LICENSE-EPL-2.0.txt">LICENSE-EPL-2.0.txt</a> · <a href="https://www.eclipse.org/legal/epl-2.0/" target="_blank" rel="noopener">eclipse.org/legal/epl-2.0</a></td></tr>
           </table>
 
-          <p>该项目以目标代码（JavaScript）形式随本页面分发，其完整源码见上方链接。
-             本工程对 ELK 未作修改。</p>
+          <p>以上组件均以目标代码（JavaScript）形式随本页面分发，完整源码见上方链接，
+             本工程对它们未作修改。ELK 的源码获取方式符合 EPL-2.0 §3.2。</p>
           <p>完整声明：<a href="LICENSE-DISTRIBUTION.md">LICENSE-DISTRIBUTION.md</a>
              · <a href="LICENSE">MIT 全文</a>
+             · <a href="LICENSE-APACHE-2.0.txt">Apache-2.0 全文</a>
+             · <a href="NOTICE-APACHE-2.0-moonbit-core.txt">标准库 NOTICE</a>
              · <a href="LICENSE-EPL-2.0.txt">EPL-2.0 全文</a></p>
         </div>
         <form method="dialog"><button>关闭</button></form>
