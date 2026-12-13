@@ -5,6 +5,9 @@ import {
 
 supported_targets = "+js"
 
+// A library whose exports the iife link step publishes to the page.
+pkgtype(kind: "library")
+
 options(
   targets: { "ffi.mbt": [ "js" ] },
   link: {
