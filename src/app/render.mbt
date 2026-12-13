@@ -594,7 +594,7 @@ pub fn export_png_range(r : ExportRange, scale : Double) -> Unit {
   }
   draw_scene(ctx, v, scene, out_w, out_h, false)
   ffi_download_png(canvas, "moondraw-" + range_slug(r) + ".png")
-  let msg = StringBuilder(size_hint=64)
+  let msg = StringBuilder(capacity=64)
   msg.write_string("已导出")
   msg.write_string(range_name(r))
   msg.write_string(" PNG · ")

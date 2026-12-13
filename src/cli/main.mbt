@@ -153,7 +153,7 @@ async fn module_name(root : String) -> String {
 ///|
 /// Graph sanity report: cycles, dangling edges, isolated nodes.
 fn check_graph(scene : @k.Scene) -> StringBuilder {
-  let b = StringBuilder(size_hint=256)
+  let b = StringBuilder(capacity=256)
   let n = scene.shapes.length()
   let e = scene.edges.length()
   let indeg : Array[Int32] = []

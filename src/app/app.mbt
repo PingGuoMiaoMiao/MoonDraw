@@ -840,7 +840,7 @@ fn import_text(text : String, name : String) -> Unit {
     }
     replace_scene(sc, true)
     rename_doc(app_state.active, name)
-    let msg = StringBuilder(size_hint=64)
+    let msg = StringBuilder(capacity=64)
     msg.write_string("已导入 Mermaid · 节点 ")
     msg.write_string(doc.nodes.length().to_string())
     msg.write_string(" · 连线 ")

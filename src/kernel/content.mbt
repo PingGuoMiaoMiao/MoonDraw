@@ -49,7 +49,7 @@ pub fn parse_series(src : String) -> Series {
 ///|
 fn substr_range(s : String, start : Int32, end_ : Int32) -> String {
   let cs = s.to_array()
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   let mut i = start
   while i < end_ && i < cs.length() {
     b.write_char(cs[i])
@@ -118,7 +118,7 @@ pub fn add_chart(
   }
   // text = "<type>|label|label|..." so the scene JSON stays flat while
   // carrying both the chart type and the category labels.
-  let b = StringBuilder(size_hint=64)
+  let b = StringBuilder(capacity=64)
   b.write_string(kind)
   for label in s.labels {
     b.write_string("|")

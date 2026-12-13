@@ -80,7 +80,7 @@ pub fn first_quote(line : String) -> Int32 {
 /// Text between `start` and the next `"`.
 pub fn substr_until_quote(line : String, start : Int32) -> String {
   let cs = line.to_array()
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   let mut i = start
   while i < cs.length() && cs[i] != '"' {
     b.write_char(cs[i])
@@ -108,7 +108,7 @@ pub fn short_pkg_name(path : String) -> String {
 ///|
 fn substr_from(s : String, start : Int32) -> String {
   let cs = s.to_array()
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   let mut i = start
   while i < cs.length() {
     b.write_char(cs[i])

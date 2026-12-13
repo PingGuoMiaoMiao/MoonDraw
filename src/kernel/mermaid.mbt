@@ -49,7 +49,7 @@ fn chars_of(s : String) -> Array[Char] {
 
 ///|
 fn slice_str(cs : Array[Char], start : Int32, stop : Int32) -> String {
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   let mut i = start
   while i < stop && i < cs.length() {
     b.write_char(cs[i])

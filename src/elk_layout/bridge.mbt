@@ -33,7 +33,7 @@ pub fn scene_to_elk_json(
   algorithm : String,
   direction : String,
 ) -> String {
-  let b = StringBuilder(size_hint=2048)
+  let b = StringBuilder(capacity=2048)
   b.write_string("{\"id\":\"root\",\"layoutOptions\":{\"elk.algorithm\":\"")
   b.write_string(algorithm)
   b.write_string("\",\"elk.direction\":\"")

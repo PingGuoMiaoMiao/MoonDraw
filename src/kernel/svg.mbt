@@ -32,7 +32,7 @@ pub fn scene_to_svg_in(
   let max_y = box.3 + pad
   let vw = maxd(max_x - min_x, 1.0)
   let vh = maxd(max_y - min_y, 1.0)
-  let b = StringBuilder(size_hint=4096)
+  let b = StringBuilder(capacity=4096)
   b.write_string("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"")
   b.write_string(vw.to_int().to_string())
   b.write_string("\" height=\"")

@@ -27,7 +27,7 @@ pub fn kernel_bench(count : Int32, now : () -> Double) -> Unit {
   let t1 = now()
   let svg = scene_to_svg(sc)
   let t2 = now()
-  let b = StringBuilder(size_hint=96)
+  let b = StringBuilder(capacity=96)
   b.write_string(count.to_string())
   b.write_string(" 节点 · JSON ")
   b.write_string((t1 - t0).to_string())

@@ -174,7 +174,7 @@ pub fn rename_doc(i : Int32, name : String) -> Unit {
 /// Serialize every tab (scene embedded as an object, not a string).
 pub fn docs_to_json() -> String {
   stash_active()
-  let b = StringBuilder(size_hint=4096)
+  let b = StringBuilder(capacity=4096)
   b.write_string("{\"active\":")
   b.write_string(app_state.active.to_string())
   b.write_string(",\"docs\":[")
@@ -251,7 +251,7 @@ pub fn docs_from_json(text : String) -> Bool {
 /// What the tab bar renders. Small JSON so the shell stays dumb.
 pub fn docs_summary_json() -> String {
   stash_active()
-  let b = StringBuilder(size_hint=256)
+  let b = StringBuilder(capacity=256)
   b.write_string("{\"active\":")
   b.write_string(app_state.active.to_string())
   b.write_string(",\"docs\":[")

@@ -201,7 +201,7 @@ pub fn kind_from_name(name : String) -> ShapeKind {
 
 ///|
 pub fn scene_to_json(scene : Scene) -> String {
-  let b = StringBuilder(size_hint=2048)
+  let b = StringBuilder(capacity=2048)
   b.write_string("{\"shapes\":[")
   let mut first = true
   for s in scene.shapes {
@@ -358,7 +358,7 @@ fn jp_string(p : JParser) -> String? {
     return None
   }
   p.pos = p.pos + 1
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   while p.pos < p.src.length() {
     let c = p.src[p.pos]
     if c == '"' {
@@ -407,7 +407,7 @@ fn jp_number(p : JParser) -> JVal? {
     return None
   }
   let text = {
-    let b = StringBuilder(size_hint=16)
+    let b = StringBuilder(capacity=16)
     for i = start; i < p.pos; i = i + 1 {
       b.write_char(p.src[i])
     }

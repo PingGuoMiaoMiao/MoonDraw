@@ -4,7 +4,7 @@
 ///|
 /// Compact description of the current selection for the panel.
 pub fn selection_panel_json() -> String {
-  let b = StringBuilder(size_hint=192)
+  let b = StringBuilder(capacity=192)
   let ids = app_state.sel
   if ids.length() == 0 || app_state.sel_edge >= 0 {
     // No shape (or a connector) selected.
@@ -256,7 +256,7 @@ pub fn ui_elk_layout(algorithm : String) -> Unit {
 ///|
 /// Which algorithms the bundled ELK engine reports.
 pub fn ui_elk_algorithms() -> String {
-  let b = StringBuilder(size_hint=128)
+  let b = StringBuilder(capacity=128)
   b.write_string("[")
   let known = @elk_layout.known_algorithms()
   for i = 0; i < known.length(); i = i + 1 {
@@ -420,7 +420,7 @@ pub fn ui_set_chart_data(text : String) -> Unit {
           for v in series.values {
             s.data.push(v)
           }
-          let b = StringBuilder(size_hint=64)
+          let b = StringBuilder(capacity=64)
           b.write_string(@k.chart_type(s))
           for label in series.labels {
             b.write_string("|")
@@ -450,7 +450,7 @@ pub fn ui_set_chart_type(kind : String) -> Unit {
         @k.Chart => {
           snapshot()
           let labels = @k.chart_labels(s)
-          let b = StringBuilder(size_hint=64)
+          let b = StringBuilder(capacity=64)
           b.write_string(kind)
           for label in labels {
             b.write_string("|")
@@ -567,7 +567,7 @@ fn parse_int_text(s : String) -> Int32 {
 ///|
 /// Read back the current selection, comma separated.
 pub fn ui_selected_ids() -> String {
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   for i = 0; i < app_state.sel.length(); i = i + 1 {
     if i > 0 {
       b.write_string(",")

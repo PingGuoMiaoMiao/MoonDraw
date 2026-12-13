@@ -1,7 +1,6 @@
 import {
   "PingGuoMiaoMiao/moondraw/kernel" @k,
   "PingGuoMiaoMiao/moondraw/elk_layout",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/core/env",
 }

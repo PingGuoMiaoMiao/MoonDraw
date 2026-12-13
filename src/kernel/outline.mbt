@@ -49,7 +49,7 @@ fn outline_text(line : String) -> String {
   while i < n && (cs[i] == ' ' || cs[i] == '\t') {
     i = i + 1
   }
-  let b = StringBuilder(size_hint=32)
+  let b = StringBuilder(capacity=32)
   let mut k = i
   while k < n {
     b.write_char(cs[k])
