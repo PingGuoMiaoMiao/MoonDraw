@@ -54,6 +54,12 @@ jobs:
       - name: Format is clean
         run: moon fmt --check
 
+      - name: Proposal metrics match the tree
+        # The document is generated from tools/metrics.ps1; editing the numbers
+        # by hand must fail here, not on a reviewer's desk. (Linux runners ship
+        # pwsh and git, which is all this needs.)
+        run: pwsh -NoProfile -File tools/sync-metrics.ps1 -Check
+
       - name: Check (warnings are errors) - js
         run: moon check --deny-warn --target js
 
@@ -80,12 +86,19 @@ jobs:
 
       - name: Engine-only demo (no editor, no DOM)
         run: |
-          # The same package on both backends: the core does not need the page.
+          # The same package on both backends must produce the same bytes.
+          # native uses the platform newline (CRLF on Windows), so normalise
+          # before comparing; that difference is line endings, not output.
           moon run src/kernel_demo --target native > /tmp/demo-native.txt
-          moon run src/kernel_demo --target js > /tmp/demo-js.txt
+          moon run src/kernel_demo --target js     > /tmp/demo-js.txt
+          test -s /tmp/demo-native.txt
+          test -s /tmp/demo-js.txt
           grep -q 'layered/DOWN' /tmp/demo-native.txt
           grep -q 'layered/DOWN' /tmp/demo-js.txt
-          test -s /tmp/demo-native.txt
+          tr -d '\r' < /tmp/demo-native.txt > /tmp/n.txt
+          tr -d '\r' < /tmp/demo-js.txt     > /tmp/j.txt
+          cmp /tmp/n.txt /tmp/j.txt
+          echo "both backends produced identical output ($(wc -c < /tmp/n.txt) bytes)"
 
   licence:
     # Separate job so a licence regression is unmistakable in the run summary.
