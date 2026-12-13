@@ -1,6 +1,6 @@
 import {
   "PingGuoMiaoMiao/moondraw/kernel" @k,
-  "PingGuoMiaoMiao/moondraw/elk_layout" @elk_layout,
+  "PingGuoMiaoMiao/moondraw/elk_layout",
 }
 
 // NOTE: this package is a **browser artefact, not a reusable library**.
@@ -16,13 +16,10 @@ import {
 // native CLI with no browser in sight.
 
 supported_targets = "+js"
+
 pkgtype(kind: "foreign_library")
 
 options(
   targets: { "ffi.mbt": [ "js" ] },
-  link: {
-    "js": {
-      "format": "iife",
-    },
-  },
+  link: { "js": { "format": "iife" } },
 )

@@ -5,7 +5,8 @@
 // runs on the js and native backends. It exists to show that the diagram engine
 // is usable on its own — the editor is one consumer, not a requirement.
 
-///| Sample input, kept inline so the demo needs no file IO on either backend.
+///|
+/// Sample input, kept inline so the demo needs no file IO on either backend.
 const SAMPLE : String =
   #|flowchart TD
   #|  A[收到工单] --> B{是否 P1}
@@ -18,7 +19,10 @@ const SAMPLE : String =
 
 ///|
 fn describe(scene : @k.Scene) -> String {
-  "nodes=" + scene.shapes.length().to_string() + " edges=" + scene.edges.length().to_string()
+  "nodes=" +
+  scene.shapes.length().to_string() +
+  " edges=" +
+  scene.edges.length().to_string()
 }
 
 ///|
@@ -35,7 +39,11 @@ fn main {
     println("layout   : layered/DOWN")
     for s in scene.shapes {
       println(
-        "  " + s.text + " @" + s.x.to_int().to_string() + "," +
+        "  " +
+        s.text +
+        " @" +
+        s.x.to_int().to_string() +
+        "," +
         s.y.to_int().to_string(),
       )
     }
