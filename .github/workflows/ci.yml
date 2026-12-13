@@ -34,7 +34,9 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon version --all
-          installed="$(moonc --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+          # `moonc --version` prints nothing parseable; the combined output is
+          # the reliable source (e.g. "moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)").
+          installed="$(moon version --all | awk '/^moonc/ {print $2}' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
           echo "moonc=$installed floor=$MIN_MOONC"
           if [ -z "$installed" ]; then
             echo "::error::could not determine moonc version"
