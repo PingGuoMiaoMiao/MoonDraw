@@ -1,19 +1,33 @@
+# Build output and package caches
 _build/
 .mooncakes/
-_dom*.txt
-_chrome*.txt
-_shot*.png
 dist/
+
+# Debug symbols
 *.pdb
-.acceptance.txt
-.docx-check.txt
-*.txt
-!.msg.txt
-!examples/**/*.txt
-# licence material must always be trackable, whatever its extension
-!LICENSE*
-!NOTICE*
-!docs/LICENSE*
-!docs/NOTICE*
 *.err
 *.generated.mbti
+
+# Local scratch from the verification scripts. Listed one by one on purpose:
+# a blanket `*.txt` rule has silently swallowed licence files and example
+# fixtures three times, so text files are whitelisted rather than blacklisted.
+/.msg
+/.e.txt
+/.t.txt
+/.v.txt
+/.e2e.txt
+/.kexports.txt
+/.acceptance.txt
+/.docx-check.txt
+/_dom*.txt
+/_chrome*.txt
+/_shot*.png
+.testtmp/
+/tools/_*.py
+/tools/_*.ps1
+
+# Local probe checkouts
+/_vercheck/
+/_fresh/
+/_fresh2/
+/_final/

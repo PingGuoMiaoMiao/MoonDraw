@@ -45,11 +45,14 @@ extern "js" fn ffi_origin_y(c : Canvas) -> Double =
   #| (c) => c.getBoundingClientRect().top
 
 ///|
-///| Monotonic milliseconds; passed into the kernel benchmark.
+
+///|
+/// Monotonic milliseconds; passed into the kernel benchmark.
 pub extern "js" fn ffi_now() -> Double =
   #| () => performance.now()
 
-///| Size the backing store to `css size * dpr` and keep it in sync.
+///|
+/// Size the backing store to `css size * dpr` and keep it in sync.
 extern "js" fn ffi_ensure_size(c : Canvas, w : Double, h : Double) -> Unit =
   #| (c, w, h) => {
   #|   const dpr = window.devicePixelRatio || 1;
@@ -190,10 +193,11 @@ extern "js" fn ffi_set_text_align(ctx : Ctx, align : String) -> Unit =
   #|   ctx.textBaseline = "middle";
   #| }
 
-///| Wire pointer / keyboard / resize events into MoonBit callbacks.
+///|
+/// Wire pointer / keyboard / resize events into MoonBit callbacks.
 extern "js" fn ffi_attach(
   c : Canvas,
-  on_down : (Double, Double, Int, Bool) -> Unit,
+  on_down : (Double, Double, Int32, Bool) -> Unit,
   on_move : (Double, Double) -> Unit,
   on_up : (Double, Double) -> Unit,
   on_dbl : (Double, Double) -> Unit,
@@ -237,7 +241,9 @@ extern "js" fn ffi_attach(
   #| }
 
 ///| A real DOM textarea floats above the canvas so Chinese IME composition
-///| works exactly as in a native input (canvas has no IME support).
+
+///|
+/// works exactly as in a native input (canvas has no IME support).
 extern "js" fn ffi_open_editor(
   left : Double,
   top : Double,
@@ -294,7 +300,8 @@ extern "js" fn ffi_editor_open() -> Bool =
   #|   return !!el && el.style.display === "block";
   #| }
 
-///| Offscreen canvas used for whole-diagram export.
+///|
+/// Offscreen canvas used for whole-diagram export.
 extern "js" fn ffi_new_canvas(w : Double, h : Double) -> Canvas =
   #| (w, h) => {
   #|   const c = document.createElement("canvas");
@@ -315,7 +322,8 @@ extern "js" fn ffi_set_canvas_size(
   #|   c.height = Math.max(1, Math.round(h * factor));
   #| }
 
-///| Open a local file and hand its text to MoonBit.
+///|
+/// Open a local file and hand its text to MoonBit.
 extern "js" fn ffi_open_file(
   accept : String,
   on_text : (String, String) -> Unit,
@@ -342,13 +350,16 @@ extern "js" fn ffi_open_file(
   #| }
 
 ///|
-///| Push the selection description into the properties panel.
+
+///|
+/// Push the selection description into the properties panel.
 extern "js" fn ffi_panel(json : String) -> Unit =
   #| (json) => {
   #|   if (typeof window.applyPanel === "function") window.applyPanel(json);
   #| }
 
-///| Canvas chrome lives in the DOM: hints, zoom, and the empty state.
+///|
+/// Canvas chrome lives in the DOM: hints, zoom, and the empty state.
 extern "js" fn ffi_hud(hint : String, zoom : String, empty : Bool) -> Unit =
   #| (hint, zoom, empty) => {
   #|   const h = document.getElementById("hud-hint");
@@ -359,6 +370,7 @@ extern "js" fn ffi_hud(hint : String, zoom : String, empty : Bool) -> Unit =
   #|   if (e) e.style.display = empty ? "grid" : "none";
   #| }
 
+///|
 extern "js" fn ffi_status(s : String) -> Unit =
   #| (s) => {
   #|   const el = document.getElementById("status");
@@ -425,11 +437,11 @@ extern "js" fn ffi_get(v : JsValue, key : String) -> JsValue =
   #| (v, key) => v[key]
 
 ///|
-extern "js" fn ffi_index(v : JsValue, i : Int) -> JsValue =
+extern "js" fn ffi_index(v : JsValue, i : Int32) -> JsValue =
   #| (v, i) => v[i]
 
 ///|
-extern "js" fn ffi_len(v : JsValue) -> Int =
+extern "js" fn ffi_len(v : JsValue) -> Int32 =
   #| (v) => (v && v.length) ? v.length : 0
 
 ///|

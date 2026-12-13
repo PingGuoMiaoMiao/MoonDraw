@@ -25,7 +25,8 @@ pub fn maxd(a : Double, b : Double) -> Double {
   }
 }
 
-///| Newton iteration, keeps the core free of math imports.
+///|
+/// Newton iteration, keeps the core free of math imports.
 pub fn sqrt_d(x : Double) -> Double {
   if x <= 0.0 {
     return 0.0
@@ -47,7 +48,8 @@ pub fn center_y(s : Shape) -> Double {
   s.y + s.h * 0.5
 }
 
-///| Rotate a point about a centre by `degrees` (clockwise, screen coordinates).
+///|
+/// Rotate a point about a centre by `degrees` (clockwise, screen coordinates).
 pub fn rotate_point(
   px : Double,
   py : Double,
@@ -66,7 +68,8 @@ pub fn rotate_point(
   (cx + dx * c - dy * s, cy + dx * s + dy * c)
 }
 
-///| Map a world point into the shape's unrotated local frame.
+///|
+/// Map a world point into the shape's unrotated local frame.
 pub fn to_local(s : Shape, x : Double, y : Double) -> (Double, Double) {
   if s.angle == 0.0 {
     (x, y)
@@ -75,7 +78,8 @@ pub fn to_local(s : Shape, x : Double, y : Double) -> (Double, Double) {
   }
 }
 
-///| Point-in-shape test in world coordinates (rotation-aware).
+///|
+/// Point-in-shape test in world coordinates (rotation-aware).
 pub fn hit_shape(s : Shape, x : Double, y : Double) -> Bool {
   // Undo the rotation first: everything below works on the upright box.
   let p = to_local(s, x, y)
@@ -101,14 +105,17 @@ pub fn hit_shape(s : Shape, x : Double, y : Double) -> Bool {
 }
 
 ///| Corner handle position (0 TL, 1 TR, 2 BL, 3 BR) in world coordinates,
-///| rotated with the shape so the handles stay on its corners.
-pub fn handle_pos(s : Shape, i : Int) -> (Double, Double) {
+
+///|
+/// rotated with the shape so the handles stay on its corners.
+pub fn handle_pos(s : Shape, i : Int32) -> (Double, Double) {
   let p = handle_pos_local(s, i)
   rotate_point(p.0, p.1, center_x(s), center_y(s), s.angle)
 }
 
-///| Unrotated corner handle position.
-fn handle_pos_local(s : Shape, i : Int) -> (Double, Double) {
+///|
+/// Unrotated corner handle position.
+fn handle_pos_local(s : Shape, i : Int32) -> (Double, Double) {
   let left = s.x
   let right = s.x + s.w
   let top = s.y
@@ -121,7 +128,8 @@ fn handle_pos_local(s : Shape, i : Int) -> (Double, Double) {
   }
 }
 
-///| Orthogonal connector route between two shapes, in world coordinates.
+///|
+/// Orthogonal connector route between two shapes, in world coordinates.
 pub fn route(a : Shape, b : Shape) -> Array[(Double, Double)] {
   let acx = center_x(a)
   let acy = center_y(a)
@@ -141,21 +149,18 @@ pub fn route(a : Shape, b : Shape) -> Array[(Double, Double)] {
       let mx = (sx + ex) * 0.5
       [(sx, acy), (mx, acy), (mx, bcy), (ex, bcy)]
     }
+  } else if dy >= 0.0 {
+    let sy = a.y + a.h
+    let ey = b.y
+    let my = (sy + ey) * 0.5
+    [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
   } else {
-    if dy >= 0.0 {
-      let sy = a.y + a.h
-      let ey = b.y
-      let my = (sy + ey) * 0.5
-      [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
-    } else {
-      let sy = a.y
-      let ey = b.y + b.h
-      let my = (sy + ey) * 0.5
-      [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
-    }
+    let sy = a.y
+    let ey = b.y + b.h
+    let my = (sy + ey) * 0.5
+    [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
   }
 }
-
 
 // ---------------------------------------------------------------------------
 // Obstacle-aware routing
@@ -168,7 +173,9 @@ pub fn route(a : Shape, b : Shape) -> Array[(Double, Double)] {
 // ---------------------------------------------------------------------------
 
 ///| Does an axis-aligned box strictly overlap the open segment a->b?
-///| Rectangles that merely touch the endpoints are ignored.
+
+///|
+/// Rectangles that merely touch the endpoints are ignored.
 fn segment_hits_box(
   ax : Double,
   ay : Double,
@@ -206,11 +213,7 @@ fn segment_hits_box(
 }
 
 ///|
-fn point_in(x : Double, y : Double, s : Shape) -> Bool {
-  x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h
-}
-
-///| True when any interior point of the polyline falls inside `box`.
+/// True when any interior point of the polyline falls inside `box`.
 fn polyline_hits(pts : Array[(Double, Double)], box : Shape) -> Bool {
   for i = 0; i + 1 < pts.length(); i = i + 1 {
     let a = pts[i]
@@ -222,7 +225,8 @@ fn polyline_hits(pts : Array[(Double, Double)], box : Shape) -> Bool {
   false
 }
 
-///| Route a -> b while avoiding unrelated shapes.
+///|
+/// Route a -> b while avoiding unrelated shapes.
 ///
 /// Strategy, cheapest first:
 /// 1. the plain orthogonal route, if it is clear;
@@ -290,7 +294,8 @@ pub fn route_avoiding(
   [(sx, sy), (lane, sy), (lane, ey), (ex, ey)]
 }
 
-///| Squared distance from a point to a segment.
+///|
+/// Squared distance from a point to a segment.
 pub fn seg_dist2(
   px : Double,
   py : Double,
@@ -321,7 +326,8 @@ pub fn seg_dist2(
   dx * dx + dy * dy
 }
 
-///| Returns the topmost shape under a world point, or None.
+///|
+/// Returns the topmost shape under a world point, or None.
 pub fn shape_at(scene : Scene, x : Double, y : Double) -> Shape? {
   let mut i = scene.shapes.length() - 1
   while i >= 0 {
@@ -334,8 +340,13 @@ pub fn shape_at(scene : Scene, x : Double, y : Double) -> Shape? {
   None
 }
 
-///| Whether a world point is close enough to an edge polyline.
-pub fn hit_polyline(pts : Array[(Double, Double)], x : Double, y : Double) -> Bool {
+///|
+/// Whether a world point is close enough to an edge polyline.
+pub fn hit_polyline(
+  pts : Array[(Double, Double)],
+  x : Double,
+  y : Double,
+) -> Bool {
   let tol2 = 64.0
   let n = pts.length()
   for i = 0; i < n - 1; i = i + 1 {

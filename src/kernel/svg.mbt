@@ -1,9 +1,10 @@
 ///|
 pub fn xml_escape(s : String) -> String {
-  s.replace_all(old="&", new="&amp;")
-    .replace_all(old="<", new="&lt;")
-    .replace_all(old=">", new="&gt;")
-    .replace_all(old="\"", new="&quot;")
+  s
+  .replace_all(old="&", new="&amp;")
+  .replace_all(old="<", new="&lt;")
+  .replace_all(old=">", new="&gt;")
+  .replace_all(old="\"", new="&quot;")
 }
 
 ///|
@@ -17,7 +18,9 @@ pub fn text_width_approx(s : String, size : Double) -> Double {
 }
 
 ///| Render the document as SVG, cropped to `box` (world coordinates) with the
-///| given padding.
+
+///|
+/// given padding.
 pub fn scene_to_svg_in(
   scene : Scene,
   box : (Double, Double, Double, Double),
@@ -58,7 +61,9 @@ pub fn scene_to_svg_in(
     match (a, bnode) {
       (Some(sa), Some(sb)) => {
         let pts = route_avoiding(scene, sa, sb)
-        b.write_string("<polyline fill=\"none\" stroke=\"#a3a3a3\" stroke-width=\"1.6\" points=\"")
+        b.write_string(
+          "<polyline fill=\"none\" stroke=\"#a3a3a3\" stroke-width=\"1.6\" points=\"",
+        )
         for p in pts {
           b.write_string(fmt(p.0))
           b.write_string(",")
@@ -110,7 +115,9 @@ pub fn scene_to_svg_in(
           b.write_string(fmt(lx))
           b.write_string("\" y=\"")
           b.write_string(fmt(ly))
-          b.write_string("\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#475569\">")
+          b.write_string(
+            "\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#475569\">",
+          )
           b.write_string(xml_escape(e.label))
           b.write_string("</text>")
         }
@@ -315,7 +322,9 @@ pub fn scene_to_svg_in(
         b.write_string(fmt(s.w))
         b.write_string("\" height=\"")
         b.write_string(fmt(s.h))
-        b.write_string("\" fill=\"#ffffff\" stroke=\"#eaeaea\" stroke-width=\"1\"/>")
+        b.write_string(
+          "\" fill=\"#ffffff\" stroke=\"#eaeaea\" stroke-width=\"1\"/>",
+        )
         // Y axis: a few horizontal gridlines with numeric labels on the left.
         if n > 0 && maxv > 0.0 {
           for gv in chart_ticks(maxv) {
@@ -334,7 +343,9 @@ pub fn scene_to_svg_in(
             b.write_string(fmt(s.x - 6.0))
             b.write_string("\" y=\"")
             b.write_string(fmt(gy + 3.0))
-            b.write_string("\" text-anchor=\"end\" font-family=\"sans-serif\" font-size=\"9\" fill=\"#a3a3a3\">")
+            b.write_string(
+              "\" text-anchor=\"end\" font-family=\"sans-serif\" font-size=\"9\" fill=\"#a3a3a3\">",
+            )
             b.write_string(tick_label(gv))
             b.write_string("</text>")
           }
@@ -368,7 +379,9 @@ pub fn scene_to_svg_in(
               b.write_string(fmt(px2))
               b.write_string("\" y=\"")
               b.write_string(fmt(py2 - 6.0))
-              b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">")
+              b.write_string(
+                "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">",
+              )
               b.write_string(fmt(s.data[i]))
               b.write_string("</text>")
             }
@@ -394,7 +407,9 @@ pub fn scene_to_svg_in(
               b.write_string(fmt(bx + bw * 0.5))
               b.write_string("\" y=\"")
               b.write_string(fmt(baseline - bh - 5.0))
-              b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">")
+              b.write_string(
+                "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">",
+              )
               b.write_string(fmt(s.data[i]))
               b.write_string("</text>")
             }
@@ -406,7 +421,9 @@ pub fn scene_to_svg_in(
               b.write_string(fmt(cx2))
               b.write_string("\" y=\"")
               b.write_string(fmt(baseline + 14.0))
-              b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">")
+              b.write_string(
+                "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">",
+              )
               b.write_string(xml_escape(labels[i]))
               b.write_string("</text>")
             }
@@ -444,7 +461,9 @@ pub fn scene_to_svg_in(
         b.write_string(fmt(s.x))
         b.write_string("\" y=\"")
         b.write_string(fmt(s.y + s.h + 9.0))
-        b.write_string("\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">")
+        b.write_string(
+          "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">",
+        )
         b.write_string(xml_escape(s.text))
         b.write_string("</text>")
       }
@@ -492,7 +511,9 @@ pub fn scene_to_svg_in(
       b.write_string(fmt(center_x(s)))
       b.write_string("\" y=\"")
       b.write_string(fmt(center_y(s)))
-      b.write_string("\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"'Microsoft YaHei', 'PingFang SC', sans-serif\" font-size=\"13\" fill=\"")
+      b.write_string(
+        "\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"'Microsoft YaHei', 'PingFang SC', sans-serif\" font-size=\"13\" fill=\"",
+      )
       match s.kind {
         Text => b.write_string("#0070f3")
         _ => b.write_string("#171717")
@@ -509,7 +530,8 @@ pub fn scene_to_svg_in(
   b.to_string()
 }
 
-///| Whole-document export (kept for compatibility with the unit tests).
+///|
+/// Whole-document export (kept for compatibility with the unit tests).
 pub fn scene_to_svg(scene : Scene) -> String {
   let b = scene_bounds(scene)
   let box = if b.2 - b.0 < 1.0 || b.3 - b.1 < 1.0 {
@@ -520,8 +542,9 @@ pub fn scene_to_svg(scene : Scene) -> String {
   scene_to_svg_in(scene, box, 48.0)
 }
 
-///| Choose a "nice" step (1, 2, 5 x 10^n) so gridline labels are whole numbers.
-fn nice_step(span : Double, target : Int) -> Double {
+///|
+/// Choose a "nice" step (1, 2, 5 x 10^n) so gridline labels are whole numbers.
+fn nice_step(span : Double, target : Int32) -> Double {
   if span <= 0.0 || target <= 0 {
     return 1.0
   }
@@ -545,7 +568,7 @@ fn nice_step(span : Double, target : Int) -> Double {
 }
 
 ///|
-fn pow10(exp : Int) -> Double {
+fn pow10(exp : Int32) -> Double {
   let mut v = 1.0
   let mut i = 0
   if exp >= 0 {
@@ -563,7 +586,7 @@ fn pow10(exp : Int) -> Double {
 }
 
 ///|
-fn floor_log10(x : Double) -> Int {
+fn floor_log10(x : Double) -> Int32 {
   if x <= 0.0 {
     return 0
   }
@@ -580,7 +603,8 @@ fn floor_log10(x : Double) -> Int {
   e
 }
 
-///| Gridline values from `step` up to `maxv`, inclusive of the top when it lands.
+///|
+/// Gridline values from `step` up to `maxv`, inclusive of the top when it lands.
 pub fn chart_ticks(maxv : Double) -> Array[Double] {
   let out : Array[Double] = []
   if maxv <= 0.0 {
@@ -600,7 +624,8 @@ pub fn chart_ticks(maxv : Double) -> Array[Double] {
   out
 }
 
-///| Gridline label: whole numbers stay whole, no stray decimals.
+///|
+/// Gridline label: whole numbers stay whole, no stray decimals.
 fn tick_label(v : Double) -> String {
   let r = v.round()
   if absd(v - r) < 0.001 {

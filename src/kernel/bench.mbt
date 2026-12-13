@@ -1,8 +1,9 @@
 // Kernel benchmark: builds a 1000-node document and serialises it.
 // Uses a monotonic clock when the backend has one, otherwise reports 0.
 
-///| Serialize a 1000-node document end to end (kernel cost only, no canvas).
-pub fn kernel_bench(count : Int, now : () -> Double) -> Unit {
+///|
+/// Serialize a 1000-node document end to end (kernel cost only, no canvas).
+pub fn kernel_bench(count : Int32, now : () -> Double) -> Unit {
   let sc = new_scene()
   let cols = 40
   for i = 0; i < count; i = i + 1 {

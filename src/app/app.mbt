@@ -1,8 +1,11 @@
 ///|
 let storage_key : String = "moondraw_docs_v1"
+
+///|
 let legacy_key : String = "moondraw_scene_v1"
 
-///| Global editor state. One document, one viewport.
+///|
+/// Global editor state. One document, one viewport.
 pub let app_state : App = App::{
   scene: @k.demo_scene(),
   cam_x: 90.0,
@@ -142,11 +145,13 @@ fn editor_font() -> String {
   if size < 11 {
     size = 11
   }
-  "400 " + size.to_string() + "px 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif"
+  "400 " +
+  size.to_string() +
+  "px 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif"
 }
 
 ///|
-fn open_editor_for(shape_id : Int) -> Unit {
+fn open_editor_for(shape_id : Int32) -> Unit {
   if ffi_editor_open() {
     return
   }
@@ -176,13 +181,14 @@ fn open_editor_for(shape_id : Int) -> Unit {
 }
 
 ///|
-fn open_editor_for_edge(edge_id : Int) -> Unit {
+fn open_editor_for_edge(edge_id : Int32) -> Unit {
   if ffi_editor_open() {
     return
   }
   for e in app_state.scene.edges {
     if e.id == edge_id {
-      match (
+      match
+        (
           @k.find_shape(app_state.scene, e.from),
           @k.find_shape(app_state.scene, e.to),
         ) {
@@ -195,21 +201,15 @@ fn open_editor_for_edge(edge_id : Int) -> Unit {
           let c = ffi_dom_canvas("board")
           let left = ffi_origin_x(c) + @k.sx(app_state.view(), wx) - 60.0
           let top = ffi_origin_y(c) + @k.sy(app_state.view(), wy) - 17.0
-          ffi_open_editor(
-            left,
-            top,
-            120.0,
-            34.0,
-            e.label,
-            editor_font(),
-            fn(v) {
-              snapshot()
-              e.set_label(v)
-              persist()
-              render_all()
-              ffi_status("连线标签已更新")
-            },
-          )
+          ffi_open_editor(left, top, 120.0, 34.0, e.label, editor_font(), fn(
+            v,
+          ) {
+            snapshot()
+            e.set_label(v)
+            persist()
+            render_all()
+            ffi_status("连线标签已更新")
+          })
         }
         _ => ()
       }
@@ -225,32 +225,25 @@ fn open_editor_at(wx : Double, wy : Double) -> Unit {
   let c = ffi_dom_canvas("board")
   let left = ffi_origin_x(c) + @k.sx(app_state.view(), wx)
   let top = ffi_origin_y(c) + @k.sy(app_state.view(), wy)
-  ffi_open_editor(
-    left,
-    top,
-    180.0,
-    34.0,
-    "",
-    editor_font(),
-    fn(v) {
-      if v.length() > 0 {
-        snapshot()
-        let s = @k.add_shape(app_state.scene, @k.Text, wx, wy, 160.0, 36.0, v)
-        sel_only(app_state, s.id)
-        persist()
-        render_all()
-        ffi_status("已插入文字")
-      }
-    },
-  )
+  ffi_open_editor(left, top, 180.0, 34.0, "", editor_font(), fn(v) {
+    if v.length() > 0 {
+      snapshot()
+      let s = @k.add_shape(app_state.scene, @k.Text, wx, wy, 160.0, 36.0, v)
+      sel_only(app_state, s.id)
+      persist()
+      render_all()
+      ffi_status("已插入文字")
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------
 // Pointer gestures
 // ---------------------------------------------------------------------------
 
-///| Resize handle under the pointer, for the single-selected shape.
-fn handle_at(x : Double, y : Double) -> Int {
+///|
+/// Resize handle under the pointer, for the single-selected shape.
+fn handle_at(x : Double, y : Double) -> Int32 {
   let id = primary_id(app_state)
   if id < 0 {
     return -1
@@ -274,7 +267,7 @@ fn handle_at(x : Double, y : Double) -> Int {
 
 ///|
 fn begin_move(grab_x : Double, grab_y : Double) -> Unit {
-  let from : Array[(Int, Double, Double)] = []
+  let from : Array[(Int32, Double, Double)] = []
   for id in app_state.sel {
     match @k.find_shape(app_state.scene, id) {
       Some(s) => from.push((id, s.x, s.y))
@@ -286,7 +279,7 @@ fn begin_move(grab_x : Double, grab_y : Double) -> Unit {
 }
 
 ///|
-fn on_down(x : Double, y : Double, button : Int, shift : Bool) -> Unit {
+fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
   app_state.mx = x
   app_state.my = y
   app_state.guides = []
@@ -317,7 +310,9 @@ fn on_down(x : Double, y : Double, button : Int, shift : Bool) -> Unit {
             snapshot()
             begin_move(wx, wy)
           }
-          ffi_status("选中 " + sel_count(app_state).to_string() + " 个图形")
+          ffi_status(
+            "选中 " + sel_count(app_state).to_string() + " 个图形",
+          )
         }
         None =>
           match edge_at(app_state.scene, wx, wy) {
@@ -368,7 +363,7 @@ fn on_down(x : Double, y : Double, button : Int, shift : Bool) -> Unit {
 }
 
 ///|
-fn apply_resize(s : @k.Shape, corner : Int, wx : Double, wy : Double) -> Unit {
+fn apply_resize(s : @k.Shape, corner : Int32, wx : Double, wy : Double) -> Unit {
   let snap = snap_point(app_state, wx, wy)
   let px = snap.0
   let py = snap.1
@@ -424,12 +419,7 @@ fn on_move(x : Double, y : Double) -> Unit {
         dy = target.1 - b.1
       }
       let b2 = selection_bounds(app_state)
-      let moved = (
-        b2.0 + dx,
-        b2.1 + dy,
-        b2.2 + dx,
-        b2.3 + dy,
-      )
+      let moved = (b2.0 + dx, b2.1 + dy, b2.2 + dx, b2.3 + dy)
       let tol = 6.0 / app_state.zoom
       let (adx, ady, guides) = align_box(app_state, moved, tol)
       app_state.guides = guides
@@ -502,7 +492,10 @@ fn on_up(x : Double, y : Double) -> Unit {
       }
     Band(_, _) =>
       ffi_status("已框选 " + sel_count(app_state).to_string() + " 个图形")
-    Move(_, _) => ffi_status("位置已更新 · " + sel_count(app_state).to_string() + " 个图形")
+    Move(_, _) =>
+      ffi_status(
+        "位置已更新 · " + sel_count(app_state).to_string() + " 个图形",
+      )
     Resize(_, _) => ffi_status("尺寸已更新")
     _ => ()
   }
@@ -574,7 +567,7 @@ fn delete_selected() -> Unit {
 
 ///|
 fn select_all() -> Unit {
-  let all : Array[Int] = []
+  let all : Array[Int32] = []
   for s in app_state.scene.shapes {
     all.push(s.id)
   }
@@ -588,12 +581,7 @@ fn select_all() -> Unit {
 fn on_key(key : String, ctrl : Bool, shift : Bool) -> Unit {
   if ctrl {
     match key {
-      "z" | "Z" =>
-        if shift {
-          redo()
-        } else {
-          undo()
-        }
+      "z" | "Z" => if shift { redo() } else { undo() }
       "y" | "Y" => redo()
       "s" | "S" => ui_save()
       "a" | "A" => select_all()
@@ -624,11 +612,7 @@ fn on_key(key : String, ctrl : Bool, shift : Bool) -> Unit {
 ///|
 pub fn boot() -> Unit {
   let saved = ffi_local_get(storage_key)
-  let restored = if saved.length() > 0 {
-    docs_from_json(saved)
-  } else {
-    false
-  }
+  let restored = if saved.length() > 0 { docs_from_json(saved) } else { false }
   if !restored {
     // Migrate a pre-tabs build (or start fresh) into a single tab.
     let legacy = ffi_local_get(legacy_key)
@@ -667,12 +651,12 @@ pub fn ui_new_doc() -> Unit {
 }
 
 ///|
-pub fn ui_switch_doc(i : Int) -> Unit {
+pub fn ui_switch_doc(i : Int32) -> Unit {
   switch_doc(i)
 }
 
 ///|
-pub fn ui_close_doc(i : Int) -> Unit {
+pub fn ui_close_doc(i : Int32) -> Unit {
   close_doc(i)
 }
 
@@ -702,7 +686,8 @@ pub fn ui_save() -> Unit {
   ffi_status("已保存到浏览器本地存储")
 }
 
-///| Export SVG for the requested range ("all" / "selection" / "viewport").
+///|
+/// Export SVG for the requested range ("all" / "selection" / "viewport").
 pub fn ui_export_svg(mode : String) -> Unit {
   let r = range_from_name(mode)
   let pad = match r {
@@ -710,15 +695,12 @@ pub fn ui_export_svg(mode : String) -> Unit {
     _ => 48.0
   }
   let svg = @k.scene_to_svg_in(app_state.scene, export_bounds(r), pad)
-  ffi_download_text(
-    "moondraw-" + mode + ".svg",
-    svg,
-    "image/svg+xml",
-  )
+  ffi_download_text("moondraw-" + mode + ".svg", svg, "image/svg+xml")
   ffi_status("已导出" + range_name(r) + " SVG")
 }
 
-///| Export PNG at 2x for the requested range.
+///|
+/// Export PNG at 2x for the requested range.
 pub fn ui_export_png(mode : String) -> Unit {
   export_png_range(range_from_name(mode), 2.0)
 }
@@ -731,6 +713,16 @@ pub fn ui_clear() -> Unit {
   persist()
   ffi_status("画布已清空")
   render_all()
+}
+
+///|
+/// Push the current scene onto the undo stack.
+///
+/// Shells use this before mutating the document outside the editor's own
+/// gestures (file import, scripted edits), so one undo returns to the state the
+/// user saw rather than to a half-applied paste.
+pub fn ui_snapshot() -> Unit {
+  snapshot()
 }
 
 ///|
@@ -751,7 +743,8 @@ pub fn ui_delete() -> Unit {
   delete_selected()
 }
 
-///| Snapshot *before* mutating, so undo restores the pre-arrange layout.
+///|
+/// Snapshot *before* mutating, so undo restores the pre-arrange layout.
 fn begin_arrange() -> Bool {
   if sel_count(app_state) < 3 {
     ffi_status("请先选中至少 3 个图形")
@@ -761,7 +754,8 @@ fn begin_arrange() -> Bool {
   true
 }
 
-///| Equal horizontal spacing across the selection.
+///|
+/// Equal horizontal spacing across the selection.
 pub fn ui_distribute_h() -> Unit {
   if !begin_arrange() {
     return
@@ -772,7 +766,8 @@ pub fn ui_distribute_h() -> Unit {
   render_all()
 }
 
-///| Equal vertical spacing across the selection.
+///|
+/// Equal vertical spacing across the selection.
 pub fn ui_distribute_v() -> Unit {
   if !begin_arrange() {
     return
@@ -783,7 +778,8 @@ pub fn ui_distribute_v() -> Unit {
   render_all()
 }
 
-///| Fit all shapes into the viewport.
+///|
+/// Fit all shapes into the viewport.
 pub fn ui_fit() -> Unit {
   let c = ffi_dom_canvas("board")
   let w = ffi_client_width(c)
@@ -807,6 +803,7 @@ pub fn ui_fit() -> Unit {
   }
 }
 
+///|
 fn replace_scene(sc : @k.Scene, fit : Bool) -> Unit {
   snapshot()
   app_state.scene = sc
@@ -824,7 +821,9 @@ fn import_text(text : String, name : String) -> Unit {
   let lower = name.to_lower()
   let head = text.trim().to_lower()
   let mut looks_mermaid = lower.contains(".mmd")
-  if lower.contains(".mermaid") || head.has_prefix("flowchart") || head.has_prefix("graph") {
+  if lower.contains(".mermaid") ||
+    head.has_prefix("flowchart") ||
+    head.has_prefix("graph") {
     looks_mermaid = true
   }
   if looks_mermaid {
@@ -856,7 +855,9 @@ fn import_text(text : String, name : String) -> Unit {
   }
   let js = ffi_parse_json(text)
   if ffi_is_null(js) {
-    ffi_status("打开失败：不是有效的 .moondraw / JSON / Mermaid 文件")
+    ffi_status(
+      "打开失败：不是有效的 .moondraw / JSON / Mermaid 文件",
+    )
     return
   }
   app_state.scene = scene_from_json(js)
@@ -869,12 +870,14 @@ fn import_text(text : String, name : String) -> Unit {
   ffi_status("已打开 " + name)
 }
 
-///| Open a `.moondraw` (JSON) or `.mmd` / Mermaid file from disk.
+///|
+/// Open a `.moondraw` (JSON) or `.mmd` / Mermaid file from disk.
 pub fn ui_open_file() -> Unit {
   ffi_open_file(".moondraw,.json,.mmd,.mermaid,.txt,.md", import_text)
 }
 
-///| Save the document as a `.moondraw` file (JSON on disk).
+///|
+/// Save the document as a `.moondraw` file (JSON on disk).
 pub fn ui_save_file() -> Unit {
   ffi_download_text(
     "moondraw.moondraw",
@@ -884,7 +887,8 @@ pub fn ui_save_file() -> Unit {
   ffi_status("已保存 moondraw.moondraw")
 }
 
-///| Import Mermaid source supplied by the page (used by the test harness).
+///|
+/// Import Mermaid source supplied by the page (used by the test harness).
 pub fn ui_import_mermaid(text : String) -> Unit {
   import_text(text, "inline.mmd")
 }

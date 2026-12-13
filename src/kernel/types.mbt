@@ -1,4 +1,5 @@
-///| Shape kinds supported by the editor.
+///|
+/// Shape kinds supported by the editor.
 pub(all) enum ShapeKind {
   Rect
   Round
@@ -21,9 +22,10 @@ pub(all) enum ShapeKind {
   GanttAxis
 }
 
-///| A diagram node.
+///|
+/// A diagram node.
 pub(all) struct Shape {
-  mut id : Int
+  mut id : Int32
   kind : ShapeKind
   mut x : Double
   mut y : Double
@@ -32,34 +34,37 @@ pub(all) struct Shape {
   mut text : String
   mut fill : String
   mut stroke : String
-  mut group : Int
+  mut group : Int32
   /// Chart series, stroke polyline, or empty. Interpreted by `kind`.
   mut data : Array[Double]
   /// Gantt start/end in abstract time units (0..100), unused otherwise.
   mut start : Double
   mut end : Double
   /// Gantt row (0-based), used to stack bars.
-  mut lane : Int
+  mut lane : Int32
   /// Rotation in degrees, clockwise, about the shape centre. 0 = upright.
   mut angle : Double
 }
 
-///| A directed connector between two nodes.
+///|
+/// A directed connector between two nodes.
 pub(all) struct Edge {
-  mut id : Int
-  from : Int
-  to : Int
+  mut id : Int32
+  from : Int32
+  to : Int32
   mut label : String
 }
 
-///| The document.
+///|
+/// The document.
 pub(all) struct Scene {
   mut shapes : Array[Shape]
   mut edges : Array[Edge]
-  mut next_id : Int
+  mut next_id : Int32
 }
 
-///| A camera: world -> screen is `world * zoom + cam`.
+///|
+/// A camera: world -> screen is `world * zoom + cam`.
 pub(all) struct View {
   cam_x : Double
   cam_y : Double

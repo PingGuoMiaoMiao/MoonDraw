@@ -1,6 +1,6 @@
 name = "PingGuoMiaoMiao/moondraw"
 
-version = "0.11.0"
+version = "0.12.1"
 
 source = "src"
 
@@ -12,7 +12,7 @@ repository = "https://github.com/PingGuoMiaoMiao/MoonDraw"
 
 license = "MIT"
 
-keywords = ["diagram", "graph", "layout", "mermaid", "svg", "elk"]
+keywords = [ "diagram", "graph", "layout", "mermaid", "svg", "elk" ]
 
 description = "Structured diagram engine in MoonBit: diagrams, outlines, deps, charts, gantt, strokes -> SVG."
 

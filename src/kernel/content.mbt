@@ -14,7 +14,8 @@ pub struct Series {
   values : Array[Double]
 }
 
-///| Parse `label,value` lines (also accepts `label: value`).
+///|
+/// Parse `label,value` lines (also accepts `label: value`).
 pub fn parse_series(src : String) -> Series {
   let labels : Array[String] = []
   let values : Array[Double] = []
@@ -42,11 +43,11 @@ pub fn parse_series(src : String) -> Series {
       values.push(n)
     }
   }
-  Series::{ labels: labels, values: values }
+  Series::{ labels, values, }
 }
 
 ///|
-fn substr_range(s : String, start : Int, end_ : Int) -> String {
+fn substr_range(s : String, start : Int32, end_ : Int32) -> String {
   let cs = s.to_array()
   let b = StringBuilder(size_hint=32)
   let mut i = start
@@ -57,7 +58,8 @@ fn substr_range(s : String, start : Int, end_ : Int) -> String {
   b.to_string()
 }
 
-///| Minimal float parser: optional sign, digits, one dot.
+///|
+/// Minimal float parser: optional sign, digits, one dot.
 pub fn parse_number(s : String) -> Double? {
   let cs = s.to_array()
   if cs.length() == 0 {
@@ -73,7 +75,9 @@ pub fn parse_number(s : String) -> Double? {
   }
   let mut int_part = 0.0
   let mut any = false
-  while i < cs.length() && cs[i].to_int() >= '0'.to_int() && cs[i].to_int() <= '9'.to_int() {
+  while i < cs.length() &&
+        cs[i].to_int() >= '0'.to_int() &&
+        cs[i].to_int() <= '9'.to_int() {
     int_part = int_part * 10.0 + (cs[i].to_int() - '0'.to_int()).to_double()
     i = i + 1
     any = true
@@ -82,7 +86,9 @@ pub fn parse_number(s : String) -> Double? {
   let mut scale = 1.0
   if i < cs.length() && cs[i] == '.' {
     i = i + 1
-    while i < cs.length() && cs[i].to_int() >= '0'.to_int() && cs[i].to_int() <= '9'.to_int() {
+    while i < cs.length() &&
+          cs[i].to_int() >= '0'.to_int() &&
+          cs[i].to_int() <= '9'.to_int() {
       frac = frac * 10.0 + (cs[i].to_int() - '0'.to_int()).to_double()
       scale = scale * 10.0
       i = i + 1
@@ -95,7 +101,8 @@ pub fn parse_number(s : String) -> Double? {
   Some(sign * (int_part + frac / scale))
 }
 
-///| Bar or line chart as one Chart shape sized `w` x `h` at (x, y).
+///|
+/// Bar or line chart as one Chart shape sized `w` x `h` at (x, y).
 pub fn add_chart(
   scene : Scene,
   s : Series,
@@ -135,7 +142,8 @@ pub fn chart_labels(s : Shape) -> Array[String] {
   out
 }
 
-///| The chart type stored in the first text segment ("bar" or "line").
+///|
+/// The chart type stored in the first text segment ("bar" or "line").
 pub fn chart_type(s : Shape) -> String {
   for part in s.text.split("|") {
     return part.to_owned()
@@ -158,8 +166,13 @@ pub fn chart_max(s : Shape) -> Double {
 // Whiteboard: freehand strokes
 // ---------------------------------------------------------------------------
 
-///| A stroke is a flat [x0, y0, x1, y1, ...] polyline stored in `data`.
-pub fn add_stroke(scene : Scene, points : Array[Double], stroke : String) -> Shape {
+///|
+/// A stroke is a flat [x0, y0, x1, y1, ...] polyline stored in `data`.
+pub fn add_stroke(
+  scene : Scene,
+  points : Array[Double],
+  stroke : String,
+) -> Shape {
   let mut min_x = 0.0
   let mut min_y = 0.0
   let mut max_x = 0.0
@@ -205,14 +218,16 @@ pub fn add_stroke(scene : Scene, points : Array[Double], stroke : String) -> Sha
 // Gantt: bars on a shared timeline
 // ---------------------------------------------------------------------------
 
-///| A gantt task: text, start, duration (in abstract units).
+///|
+/// A gantt task: text, start, duration (in abstract units).
 pub struct GanttTask {
   name : String
   start : Double
   duration : Double
 }
 
-///| Parse `task,start,duration` lines.
+///|
+/// Parse `task,start,duration` lines.
 pub fn parse_gantt(src : String) -> Array[GanttTask] {
   let out : Array[GanttTask] = []
   for part in src.split("\n") {
@@ -221,7 +236,7 @@ pub fn parse_gantt(src : String) -> Array[GanttTask] {
       continue
     }
     let cs = line.to_array()
-    let cuts : Array[Int] = []
+    let cuts : Array[Int32] = []
     for i = 0; i < cs.length(); i = i + 1 {
       if cs[i] == ',' {
         cuts.push(i)
@@ -240,7 +255,7 @@ pub fn parse_gantt(src : String) -> Array[GanttTask] {
     match (st, du) {
       (Some(s), Some(d)) =>
         if name.length() > 0 && d > 0.0 {
-          out.push(GanttTask::{ name: name, start: s, duration: d })
+          out.push(GanttTask::{ name, start: s, duration: d, })
         }
       _ => ()
     }
@@ -248,7 +263,8 @@ pub fn parse_gantt(src : String) -> Array[GanttTask] {
   out
 }
 
-///| Lay the tasks out as rows; one bar per task, plus a label shape.
+///|
+/// Lay the tasks out as rows; one bar per task, plus a label shape.
 pub fn add_gantt(
   scene : Scene,
   tasks : Array[GanttTask],
@@ -275,7 +291,15 @@ pub fn add_gantt(
   for k = 0; k <= ticks; k = k + 1 {
     let unit = total * k.to_double() / ticks.to_double()
     let tx = x + label_w + unit / total * width
-    let tick = add_shape(scene, GanttAxis, tx, axis_y, 1.0, 10.0, unit.to_int().to_string())
+    let tick = add_shape(
+      scene,
+      GanttAxis,
+      tx,
+      axis_y,
+      1.0,
+      10.0,
+      unit.to_int().to_string(),
+    )
     tick.start = unit
     tick.restyle("#d4d4d4", "#d4d4d4")
   }
@@ -300,7 +324,9 @@ pub fn add_gantt(
 // ---------------------------------------------------------------------------
 
 ///| Create an artboard frame of the given print size (in points) at 1 units/px.
-///| The frame is stored as a plain rectangle so it can be moved like anything.
+
+///|
+/// The frame is stored as a plain rectangle so it can be moved like anything.
 pub fn add_artboard(
   scene : Scene,
   label : String,
@@ -312,7 +338,8 @@ pub fn add_artboard(
   frame
 }
 
-///| Bounding box of the artboard frame: the largest plain rectangle.
+///|
+/// Bounding box of the artboard frame: the largest plain rectangle.
 pub fn artboard_bounds(scene : Scene) -> (Double, Double, Double, Double)? {
   let mut best : Shape? = None
   for s in scene.shapes {
@@ -320,10 +347,7 @@ pub fn artboard_bounds(scene : Scene) -> (Double, Double, Double, Double)? {
       Rect =>
         match best {
           None => best = Some(s)
-          Some(b) =>
-            if s.w * s.h > b.w * b.h {
-              best = Some(s)
-            }
+          Some(b) => if s.w * s.h > b.w * b.h { best = Some(s) }
         }
       _ => ()
     }
@@ -335,7 +359,9 @@ pub fn artboard_bounds(scene : Scene) -> (Double, Double, Double, Double)? {
 }
 
 ///| Parse a whiteboard file: one stroke per line, x,y x,y x,y.
-///| Lines starting with # are comments.
+
+///|
+/// Lines starting with # are comments.
 pub fn parse_strokes(src : String) -> Array[Array[Double]] {
   let out : Array[Array[Double]] = []
   for part in src.split("\n") {
@@ -377,8 +403,12 @@ pub fn parse_strokes(src : String) -> Array[Array[Double]] {
   out
 }
 
-///| Build a whiteboard scene from parsed strokes.
-pub fn scene_from_strokes(strokes : Array[Array[Double]], color : String) -> Scene {
+///|
+/// Build a whiteboard scene from parsed strokes.
+pub fn scene_from_strokes(
+  strokes : Array[Array[Double]],
+  color : String,
+) -> Scene {
   let sc = new_scene()
   for s in strokes {
     let _ = add_stroke(sc, s, color)
@@ -386,8 +416,9 @@ pub fn scene_from_strokes(strokes : Array[Array[Double]], color : String) -> Sce
   sc
 }
 
-///| Pick a tick count that yields a readable axis: 4..8 ticks.
-fn choose_tick_count(total : Double) -> Int {
+///|
+/// Pick a tick count that yields a readable axis: 4..8 ticks.
+fn choose_tick_count(total : Double) -> Int32 {
   let ideal = total / 5.0
   let step = if ideal <= 1.0 {
     1
@@ -411,8 +442,13 @@ fn choose_tick_count(total : Double) -> Int {
 }
 
 ///| Chaikin corner cutting: smooths a polyline while keeping the endpoints.
-///| One iteration roughly halves the corner angles; two is visually enough.
-pub fn smooth_points(points : Array[Double], iterations : Int) -> Array[Double] {
+
+///|
+/// One iteration roughly halves the corner angles; two is visually enough.
+pub fn smooth_points(
+  points : Array[Double],
+  iterations : Int32,
+) -> Array[Double] {
   if points.length() < 6 || iterations <= 0 {
     return points
   }

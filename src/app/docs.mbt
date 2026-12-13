@@ -3,16 +3,18 @@
 // outgoing one and parses the incoming one.
 
 ///|
-pub fn doc_count() -> Int {
+pub fn doc_count() -> Int32 {
   app_state.docs.length()
 }
 
-///| The active tab. Callers must make sure at least one tab exists.
+///|
+/// The active tab. Callers must make sure at least one tab exists.
 pub fn active_doc() -> Doc {
   app_state.docs[app_state.active]
 }
 
-///| Copy the live editor state into the active tab record.
+///|
+/// Copy the live editor state into the active tab record.
 pub fn stash_active() -> Unit {
   if app_state.docs.length() == 0 {
     return
@@ -26,15 +28,16 @@ pub fn stash_active() -> Unit {
 
 ///|
 fn make_doc(name : String, scene_json : String) -> Doc {
-  Doc::{ name: name, json: scene_json, cam_x: 90.0, cam_y: 70.0, zoom: 1.0 }
+  Doc::{ name, json: scene_json, cam_x: 90.0, cam_y: 70.0, zoom: 1.0, }
 }
 
 ///|
-pub fn default_name(index : Int) -> String {
+pub fn default_name(index : Int32) -> String {
   "文档 " + (index + 1).to_string()
 }
 
-///| Replace the live scene/viewport with a stored tab.
+///|
+/// Replace the live scene/viewport with a stored tab.
 fn load_doc(d : Doc) -> Unit {
   let js = ffi_parse_json(d.json)
   if ffi_is_null(js) {
@@ -54,8 +57,9 @@ fn load_doc(d : Doc) -> Unit {
   app_state.redo_len = 0
 }
 
-///| State-only switch, no rendering. Used by tests.
-pub fn switch_doc_state(i : Int) -> Bool {
+///|
+/// State-only switch, no rendering. Used by tests.
+pub fn switch_doc_state(i : Int32) -> Bool {
   if i < 0 || i >= app_state.docs.length() || i == app_state.active {
     return false
   }
@@ -66,15 +70,17 @@ pub fn switch_doc_state(i : Int) -> Bool {
   true
 }
 
-///| Switch to tab `i` (no-op when out of range or already active).
-pub fn switch_doc(i : Int) -> Unit {
+///|
+/// Switch to tab `i` (no-op when out of range or already active).
+pub fn switch_doc(i : Int32) -> Unit {
   if switch_doc_state(i) {
     ffi_status("切换到 " + app_state.docs[i].name)
     render_all()
   }
 }
 
-///| Create an empty tab and activate it. State only, no rendering.
+///|
+/// Create an empty tab and activate it. State only, no rendering.
 pub fn new_doc_state() -> Unit {
   stash_active()
   let name = default_name(app_state.docs.length())
@@ -91,7 +97,8 @@ pub fn new_doc_state() -> Unit {
   persist()
 }
 
-///| Create an empty tab and activate it.
+///|
+/// Create an empty tab and activate it.
 pub fn new_doc() -> Unit {
   new_doc_state()
   ffi_status("已新建 " + app_state.docs[app_state.active].name)
@@ -99,14 +106,19 @@ pub fn new_doc() -> Unit {
 }
 
 ///| Close tab `i`. The last tab is never removed, it is emptied instead.
-///| State only, no rendering.
-pub fn close_doc_state(i : Int) -> Unit {
+
+///|
+/// State only, no rendering.
+pub fn close_doc_state(i : Int32) -> Unit {
   if i < 0 || i >= app_state.docs.length() {
     return
   }
   if app_state.docs.length() == 1 {
     app_state.scene = @k.new_scene()
-    app_state.docs[0] = make_doc(default_name(0), @k.scene_to_json(@k.new_scene()))
+    app_state.docs[0] = make_doc(
+      default_name(0),
+      @k.scene_to_json(@k.new_scene()),
+    )
     app_state.active = 0
     sel_clear(app_state)
     app_state.undo_len = 0
@@ -132,15 +144,17 @@ pub fn close_doc_state(i : Int) -> Unit {
   persist()
 }
 
-///| Close tab `i`. The last tab is never removed, it is emptied instead.
-pub fn close_doc(i : Int) -> Unit {
+///|
+/// Close tab `i`. The last tab is never removed, it is emptied instead.
+pub fn close_doc(i : Int32) -> Unit {
   close_doc_state(i)
   ffi_status("已关闭文档")
   render_all()
 }
 
-///| Rename a tab. State only, no rendering.
-pub fn rename_doc_state(i : Int, name : String) -> Bool {
+///|
+/// Rename a tab. State only, no rendering.
+pub fn rename_doc_state(i : Int32, name : String) -> Bool {
   if i >= 0 && i < app_state.docs.length() && name.length() > 0 {
     app_state.docs[i].name = name
     persist()
@@ -150,13 +164,14 @@ pub fn rename_doc_state(i : Int, name : String) -> Bool {
 }
 
 ///|
-pub fn rename_doc(i : Int, name : String) -> Unit {
+pub fn rename_doc(i : Int32, name : String) -> Unit {
   if rename_doc_state(i, name) {
     render_all()
   }
 }
 
-///| Serialize every tab (scene embedded as an object, not a string).
+///|
+/// Serialize every tab (scene embedded as an object, not a string).
 pub fn docs_to_json() -> String {
   stash_active()
   let b = StringBuilder(size_hint=4096)
@@ -184,7 +199,8 @@ pub fn docs_to_json() -> String {
   b.to_string()
 }
 
-///| Restore all tabs from disk. Returns false when the payload is unusable.
+///|
+/// Restore all tabs from disk. Returns false when the payload is unusable.
 pub fn docs_from_json(text : String) -> Bool {
   let root = ffi_parse_json(text)
   if ffi_is_null(root) {
@@ -200,10 +216,18 @@ pub fn docs_from_json(text : String) -> Bool {
     let o = ffi_index(arr, i)
     let name = ffi_str(ffi_get(o, "name"))
     let js = ffi_get(o, "scene")
-    let json = if ffi_is_null(js) { @k.scene_to_json(@k.new_scene()) } else { ffi_stringify(js) }
+    let json = if ffi_is_null(js) {
+      @k.scene_to_json(@k.new_scene())
+    } else {
+      ffi_stringify(js)
+    }
     docs.push(Doc::{
-      name: if name.length() > 0 { name } else { default_name(i) },
-      json: json,
+      name: if name.length() > 0 {
+        name
+      } else {
+        default_name(i)
+      },
+      json,
       cam_x: ffi_num(ffi_get(o, "cam_x")),
       cam_y: ffi_num(ffi_get(o, "cam_y")),
       zoom: {
@@ -223,7 +247,8 @@ pub fn docs_from_json(text : String) -> Bool {
   true
 }
 
-///| What the tab bar renders. Small JSON so the shell stays dumb.
+///|
+/// What the tab bar renders. Small JSON so the shell stays dumb.
 pub fn docs_summary_json() -> String {
   stash_active()
   let b = StringBuilder(size_hint=256)

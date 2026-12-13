@@ -1,6 +1,7 @@
 // Distribute (equal spacing) tests.
 
-///| Build a selection of rects and return the app.
+///|
+/// Build a selection of rects and return the app.
 fn arrange_app(widths : Array[Double], xs : Array[Double]) -> App {
   let app = mk_app(1.0)
   for i = 0; i < widths.length(); i = i + 1 {
@@ -37,7 +38,15 @@ test "distribution reorders by position, not selection order" {
 test "vertical distribution equalises vertical gaps" {
   let app = mk_app(1.0)
   for i = 0; i < 3; i = i + 1 {
-    let s = @k.add_shape(app.scene, @k.Rect, 0.0, i.to_double() * 200.0, 80.0, [40.0, 60.0, 30.0][i], "")
+    let s = @k.add_shape(
+      app.scene,
+      @k.Rect,
+      0.0,
+      i.to_double() * 200.0,
+      80.0,
+      [40.0, 60.0, 30.0][i],
+      "",
+    )
     sel_add(app, s.id)
   }
   assert_true(distribute_v(app))

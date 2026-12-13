@@ -301,6 +301,8 @@ test "chart ticks use a nice step" {
 ///|
 test "ticks stay sane for small and large maxima" {
   let small = chart_ticks(3.0)
+  assert_true(small.length() >= 2)
+  assert_true(small[0] > 0.0 && small[0] <= 3.0)
   let large = chart_ticks(1000.0)
   assert_true(large.length() >= 3)
   assert_true(large.length() <= 12)

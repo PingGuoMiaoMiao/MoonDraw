@@ -1,6 +1,7 @@
 // Copy / paste / nudge behaviour.
 
-///| Build a small scene: two connected shapes plus one loose shape.
+///|
+/// Build a small scene: two connected shapes plus one loose shape.
 fn cb_scene() -> Scene {
   let sc = new_scene()
   let a = add_shape(sc, Round, 10.0, 10.0, 80.0, 40.0, "A")

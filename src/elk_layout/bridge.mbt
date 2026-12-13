@@ -5,12 +5,12 @@
 // Keeping it JSON-shaped means the bridge never mirrors ELK's internal types.
 
 ///|
-fn elk_id(shape_id : Int) -> String {
+fn elk_id(shape_id : Int32) -> String {
   "n" + shape_id.to_string()
 }
 
 ///|
-fn id_of_elk(elk : String) -> Int {
+fn id_of_elk(elk : String) -> Int32 {
   let cs = elk.to_array()
   if cs.length() < 2 || cs[0] != 'n' {
     return -1
@@ -26,8 +26,13 @@ fn id_of_elk(elk : String) -> Int {
   v
 }
 
-///| Serialise the scene into the subset of ElkGraph JSON the engine reads.
-pub fn scene_to_elk_json(scene : @k.Scene, algorithm : String, direction : String) -> String {
+///|
+/// Serialise the scene into the subset of ElkGraph JSON the engine reads.
+pub fn scene_to_elk_json(
+  scene : @k.Scene,
+  algorithm : String,
+  direction : String,
+) -> String {
   let b = StringBuilder(size_hint=2048)
   b.write_string("{\"id\":\"root\",\"layoutOptions\":{\"elk.algorithm\":\"")
   b.write_string(algorithm)
@@ -70,7 +75,8 @@ pub fn scene_to_elk_json(scene : @k.Scene, algorithm : String, direction : Strin
   b.to_string()
 }
 
-///| Read a field that may be absent.
+///|
+/// Read a field that may be absent.
 fn json_field(obj : @json.Json, key : String) -> @json.Json? {
   if obj is Object(map) {
     map.get(key)
@@ -82,12 +88,7 @@ fn json_field(obj : @json.Json, key : String) -> @json.Json? {
 ///|
 fn number_at(obj : @json.Json, key : String) -> Double? {
   match json_field(obj, key) {
-    Some(v) =>
-      if v is Number(n, ..) {
-        Some(n)
-      } else {
-        None
-      }
+    Some(v) => if v is Number(n, ..) { Some(n) } else { None }
     None => None
   }
 }
@@ -95,25 +96,16 @@ fn number_at(obj : @json.Json, key : String) -> Double? {
 ///|
 fn string_field(obj : @json.Json, key : String) -> String {
   match json_field(obj, key) {
-    Some(v) =>
-      if v is String(s) {
-        s
-      } else {
-        ""
-      }
+    Some(v) => if v is String(s) { s } else { "" }
     None => ""
   }
 }
 
-///| Copy node positions from the layout result back onto the shapes.
-fn apply_positions(scene : @k.Scene, out : @json.Json) -> Int {
+///|
+/// Copy node positions from the layout result back onto the shapes.
+fn apply_positions(scene : @k.Scene, out : @json.Json) -> Int32 {
   let children = match json_field(out, "children") {
-    Some(c) =>
-      if c is Array(a) {
-        a
-      } else {
-        return 0
-      }
+    Some(c) => if c is Array(a) { a } else { return 0 }
     None => return 0
   }
   let mut applied = 0
@@ -143,7 +135,9 @@ fn apply_positions(scene : @k.Scene, out : @json.Json) -> Int {
 }
 
 ///| Run ELK over the scene. Returns an empty string on success, otherwise the
-///| reason nothing moved.
+
+///|
+/// reason nothing moved.
 pub fn layout_with_elk(
   scene : @k.Scene,
   algorithm : String,
@@ -167,7 +161,8 @@ pub fn layout_with_elk(
   ""
 }
 
-///| Algorithms the bundled engine actually registers.
+///|
+/// Algorithms the bundled engine actually registers.
 pub fn known_algorithms() -> Array[String] {
   @elk.new_elk_engine().known_layout_algorithms()
 }

@@ -11,7 +11,8 @@ pub(all) enum Direction {
   LeftRight
 }
 
-///| Stable name, used by tests and debugging output.
+///|
+/// Stable name, used by tests and debugging output.
 pub fn dir_name(d : Direction) -> String {
   match d {
     TopDown => "TD"
@@ -47,7 +48,7 @@ fn chars_of(s : String) -> Array[Char] {
 }
 
 ///|
-fn slice_str(cs : Array[Char], start : Int, stop : Int) -> String {
+fn slice_str(cs : Array[Char], start : Int32, stop : Int32) -> String {
   let b = StringBuilder(size_hint=32)
   let mut i = start
   while i < stop && i < cs.length() {
@@ -57,18 +58,21 @@ fn slice_str(cs : Array[Char], start : Int, stop : Int) -> String {
   b.to_string()
 }
 
-///| Strip a `|label|` that follows a link operator.
+///|
+/// Strip a `|label|` that follows a link operator.
 priv enum SegKind {
   SegNode
   SegOp
   SegLabel
 }
 
+///|
 priv struct Seg {
   kind : SegKind
   text : String
 }
 
+///|
 priv struct LinkSplit {
   tokens : Array[String]
   labels : Array[String]
@@ -84,12 +88,14 @@ fn is_bracket_close(c : Char) -> Bool {
   c == ']' || c == ')' || c == '}'
 }
 
-///| Characters that can appear inside a link operator (`-->`, `-.->`, `===`).
+///|
+/// Characters that can appear inside a link operator (`-->`, `-.->`, `===`).
 fn is_op_char(c : Char) -> Bool {
   c == '-' || c == '=' || c == '.' || c == '>'
 }
 
-///| Split a line into node / operator / label segments.
+///|
+/// Split a line into node / operator / label segments.
 fn tokenize_line(line : String) -> Array[Seg] {
   let cs = chars_of(line)
   let n = cs.length()
@@ -121,10 +127,13 @@ fn tokenize_line(line : String) -> Array[Seg] {
         i = i + 1
       }
       if cur.length() > 0 {
-        segs.push(Seg::{ kind: SegNode, text: chars_to_string(cur).trim().to_owned() })
+        segs.push(Seg::{
+          kind: SegNode,
+          text: chars_to_string(cur).trim().to_owned(),
+        })
         cur = []
       }
-      segs.push(Seg::{ kind: SegOp, text: slice_str(cs, start, i) })
+      segs.push(Seg::{ kind: SegOp, text: slice_str(cs, start, i), })
       // Optional |label| straight after the operator.
       let mut k = i
       while k < n && cs[k] == ' ' {
@@ -135,7 +144,10 @@ fn tokenize_line(line : String) -> Array[Seg] {
         while e < n && cs[e] != '|' {
           e = e + 1
         }
-        segs.push(Seg::{ kind: SegLabel, text: slice_str(cs, k + 1, e).trim().to_owned() })
+        segs.push(Seg::{
+          kind: SegLabel,
+          text: slice_str(cs, k + 1, e).trim().to_owned(),
+        })
         i = if e < n { e + 1 } else { e }
       }
       continue
@@ -144,13 +156,18 @@ fn tokenize_line(line : String) -> Array[Seg] {
     i = i + 1
   }
   if cur.length() > 0 {
-    segs.push(Seg::{ kind: SegNode, text: chars_to_string(cur).trim().to_owned() })
+    segs.push(Seg::{
+      kind: SegNode,
+      text: chars_to_string(cur).trim().to_owned(),
+    })
   }
   segs
 }
 
 ///| Split `A[x] -->|yes| B(y)` and `A -- text --> B` into node tokens plus
-///| the label belonging to each consecutive pair.
+
+///|
+/// the label belonging to each consecutive pair.
 fn split_links(line : String) -> LinkSplit {
   let segs = tokenize_line(line)
   let tokens : Array[String] = []
@@ -160,9 +177,7 @@ fn split_links(line : String) -> LinkSplit {
     let seg = segs[idx]
     match seg.kind {
       SegOp => ()
-      SegLabel => {
-        pending = seg.text
-      }
+      SegLabel => pending = seg.text
       SegNode => {
         // `A -- text --> B`: a node sandwiched between two operators is a label,
         // but only when the leading operator carries no arrow head (otherwise
@@ -189,14 +204,16 @@ fn split_links(line : String) -> LinkSplit {
       }
     }
   }
-  LinkSplit::{ tokens: tokens, labels: labels }
+  LinkSplit::{ tokens, labels, }
 }
 
 ///|
 fn chars_to_string(cs : Array[Char]) -> String {
   slice_str(cs, 0, cs.length())
 }
-///| Parse `A`, `A[Text]`, `B(Round)`, `B((Ellipse))`, `C{Diamond}`.
+
+///|
+/// Parse `A`, `A[Text]`, `B(Round)`, `B((Ellipse))`, `C{Diamond}`.
 fn parse_node_token(tok : String) -> (String, String, ShapeKind) {
   let cs = chars_of(tok)
   let n = cs.length()
@@ -224,9 +241,7 @@ fn parse_node_token(tok : String) -> (String, String, ShapeKind) {
   }
   let mut start = open + 1
   match kind {
-    Ellipse => if start < n && cs[start] == '(' {
-      start = start + 1
-    }
+    Ellipse => if start < n && cs[start] == '(' { start = start + 1 }
     _ => ()
   }
   let mut stop = n
@@ -262,7 +277,8 @@ fn contains_node(nodes : Array[ParsedNode], key : String) -> Bool {
   false
 }
 
-///| Lines that carry presentation or grouping only.
+///|
+/// Lines that carry presentation or grouping only.
 fn should_skip(lower : String) -> Bool {
   if lower == "end" || lower.has_prefix("subgraph") {
     return true
@@ -325,12 +341,20 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
         continue
       }
       let (key0, text, kind) = parse_node_token(tok)
-      let key = if key0.length() > 0 { key0 } else { "n" + nodes.length().to_string() }
+      let key = if key0.length() > 0 {
+        key0
+      } else {
+        "n" + nodes.length().to_string()
+      }
       if !contains_node(nodes, key) {
         nodes.push(ParsedNode::{
-          key: key,
-          text: if text.length() > 0 { text } else { key },
-          kind: kind,
+          key,
+          text: if text.length() > 0 {
+            text
+          } else {
+            key
+          },
+          kind,
         })
       } else if text.length() > 0 {
         for n in nodes {
@@ -345,10 +369,14 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
         } else {
           ""
         }
-        edges.push(ParsedEdge::{ from: prev_key, to: key, label: unquote(label) })
+        edges.push(ParsedEdge::{
+          from: prev_key,
+          to: key,
+          label: unquote(label),
+        })
       }
       prev_key = key
     }
   }
-  MermaidDoc::{ direction: direction, nodes: nodes, edges: edges, warnings: warnings }
+  MermaidDoc::{ direction, nodes, edges, warnings, }
 }

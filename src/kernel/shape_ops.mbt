@@ -26,7 +26,7 @@ pub fn Shape::restyle(self : Shape, fill : String, stroke : String) -> Unit {
 }
 
 ///|
-pub fn Shape::reassign_id(self : Shape, id : Int) -> Unit {
+pub fn Shape::reassign_id(self : Shape, id : Int32) -> Unit {
   self.id = id
 }
 
@@ -36,12 +36,12 @@ pub fn Edge::set_label(self : Edge, label : String) -> Unit {
 }
 
 ///|
-pub fn Edge::reassign_id(self : Edge, id : Int) -> Unit {
+pub fn Edge::reassign_id(self : Edge, id : Int32) -> Unit {
   self.id = id
 }
 
 ///|
-pub fn Shape::set_group(self : Shape, group : Int) -> Unit {
+pub fn Shape::set_group(self : Shape, group : Int32) -> Unit {
   self.group = group
 }
 
@@ -55,14 +55,15 @@ pub fn Shape::set_span(
   self : Shape,
   start : Double,
   end_ : Double,
-  lane : Int,
+  lane : Int32,
 ) -> Unit {
   self.start = start
   self.end = end_
   self.lane = lane
 }
 
-///| Set the rotation in degrees, normalised to [0, 360).
+///|
+/// Set the rotation in degrees, normalised to [0, 360).
 pub fn Shape::set_angle(self : Shape, degrees : Double) -> Unit {
   let mut a = degrees
   while a < 0.0 {
@@ -74,7 +75,8 @@ pub fn Shape::set_angle(self : Shape, degrees : Double) -> Unit {
   self.angle = a
 }
 
-///| Rotate by a delta and normalise.
+///|
+/// Rotate by a delta and normalise.
 pub fn Shape::rotate_by(self : Shape, delta : Double) -> Unit {
   self.set_angle(self.angle + delta)
 }

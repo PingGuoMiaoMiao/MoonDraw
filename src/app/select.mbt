@@ -5,12 +5,12 @@
 // ---------------------------------------------------------------------------
 
 ///|
-pub fn sel_count(app : App) -> Int {
+pub fn sel_count(app : App) -> Int32 {
   app.sel.length()
 }
 
 ///|
-pub fn is_selected(app : App, id : Int) -> Bool {
+pub fn is_selected(app : App, id : Int32) -> Bool {
   for v in app.sel {
     if v == id {
       return true
@@ -26,13 +26,13 @@ pub fn sel_clear(app : App) -> Unit {
 }
 
 ///|
-pub fn sel_only(app : App, id : Int) -> Unit {
+pub fn sel_only(app : App, id : Int32) -> Unit {
   app.sel = [id]
   app.sel_edge = -1
 }
 
 ///|
-pub fn sel_add(app : App, id : Int) -> Unit {
+pub fn sel_add(app : App, id : Int32) -> Unit {
   if !is_selected(app, id) {
     app.sel.push(id)
   }
@@ -40,9 +40,9 @@ pub fn sel_add(app : App, id : Int) -> Unit {
 }
 
 ///|
-pub fn sel_toggle(app : App, id : Int) -> Unit {
+pub fn sel_toggle(app : App, id : Int32) -> Unit {
   if is_selected(app, id) {
-    let next : Array[Int] = []
+    let next : Array[Int32] = []
     for v in app.sel {
       if v != id {
         next.push(v)
@@ -55,8 +55,9 @@ pub fn sel_toggle(app : App, id : Int) -> Unit {
   app.sel_edge = -1
 }
 
-///| The shape that owns the resize handles: only meaningful with one selection.
-pub fn primary_id(app : App) -> Int {
+///|
+/// The shape that owns the resize handles: only meaningful with one selection.
+pub fn primary_id(app : App) -> Int32 {
   if app.sel.length() == 1 {
     app.sel[0]
   } else {
@@ -64,7 +65,8 @@ pub fn primary_id(app : App) -> Int {
   }
 }
 
-///| Move every selected shape by (dx, dy) relative to its drag-start position.
+///|
+/// Move every selected shape by (dx, dy) relative to its drag-start position.
 pub fn move_selection(app : App, dx : Double, dy : Double) -> Unit {
   for item in app.drag_from {
     let (id, x0, y0) = item
@@ -78,7 +80,8 @@ pub fn move_selection(app : App, dx : Double, dy : Double) -> Unit {
   }
 }
 
-///| Bounding box of the selected shapes, or zeroes when nothing is selected.
+///|
+/// Bounding box of the selected shapes, or zeroes when nothing is selected.
 pub fn selection_bounds(app : App) -> (Double, Double, Double, Double) {
   if app.sel.length() == 0 {
     return (0.0, 0.0, 0.0, 0.0)
@@ -109,19 +112,20 @@ pub fn selection_bounds(app : App) -> (Double, Double, Double, Double) {
   (min_x, min_y, max_x, max_y)
 }
 
-///| Shapes fully inside a world-space rectangle (rubber band).
+///|
+/// Shapes fully inside a world-space rectangle (rubber band).
 pub fn shapes_in_rect(
   scene : @k.Scene,
   x1 : Double,
   y1 : Double,
   x2 : Double,
   y2 : Double,
-) -> Array[Int] {
+) -> Array[Int32] {
   let lx = @k.mind(x1, x2)
   let ly = @k.mind(y1, y2)
   let hx = @k.maxd(x1, x2)
   let hy = @k.maxd(y1, y2)
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   for s in scene.shapes {
     if s.x >= lx && s.y >= ly && s.x + s.w <= hx && s.y + s.h <= hy {
       out.push(s.id)
@@ -130,7 +134,8 @@ pub fn shapes_in_rect(
   out
 }
 
-///| Topmost connector under a world point.
+///|
+/// Topmost connector under a world point.
 pub fn edge_at(scene : @k.Scene, x : Double, y : Double) -> @k.Edge? {
   let mut i = scene.edges.length() - 1
   while i >= 0 {
@@ -147,8 +152,9 @@ pub fn edge_at(scene : @k.Scene, x : Double, y : Double) -> @k.Edge? {
   None
 }
 
-///| Remove a connector by id.
-pub fn remove_edge(scene : @k.Scene, id : Int) -> Unit {
+///|
+/// Remove a connector by id.
+pub fn remove_edge(scene : @k.Scene, id : Int32) -> Unit {
   let kept : Array[@k.Edge] = []
   for e in scene.edges {
     if e.id != id {
@@ -158,7 +164,8 @@ pub fn remove_edge(scene : @k.Scene, id : Int) -> Unit {
   scene.edges = kept
 }
 
-///| Delete the current selection (shapes and/or connector).
+///|
+/// Delete the current selection (shapes and/or connector).
 pub fn delete_selection(app : App) -> Bool {
   if app.sel.length() == 0 && app.sel_edge < 0 {
     return false
@@ -188,14 +195,17 @@ pub fn snap_to(v : Double, step : Double) -> Double {
   (v / step).round() * step
 }
 
-///| Snap a world point to the grid (grid step is 8 world units by default).
+///|
+/// Snap a world point to the grid (grid step is 8 world units by default).
 pub fn snap_point(app : App, x : Double, y : Double) -> (Double, Double) {
   let step = if app.zoom < 0.6 { 0.0 } else { 8.0 }
   (snap_to(x, step), snap_to(y, step))
 }
 
 ///| Snap a moving box to nearby shape edges and centers, returning the
-///| adjustment plus the guide lines to draw.
+
+///|
+/// adjustment plus the guide lines to draw.
 pub fn align_box(
   app : App,
   box : (Double, Double, Double, Double),
@@ -266,8 +276,9 @@ pub fn align_box(
 // Grouping: shapes sharing a non-zero group id select and move together.
 // ---------------------------------------------------------------------------
 
-///| Highest group id in the document (0 when nothing is grouped).
-pub fn max_group(scene : @k.Scene) -> Int {
+///|
+/// Highest group id in the document (0 when nothing is grouped).
+pub fn max_group(scene : @k.Scene) -> Int32 {
   let mut top = 0
   for s in scene.shapes {
     if s.group > top {
@@ -277,8 +288,9 @@ pub fn max_group(scene : @k.Scene) -> Int {
   top
 }
 
-///| Select every shape that belongs to the same group as id.
-pub fn expand_to_group(app : App, id : Int) -> Unit {
+///|
+/// Select every shape that belongs to the same group as id.
+pub fn expand_to_group(app : App, id : Int32) -> Unit {
   match @k.find_shape(app.scene, id) {
     Some(s) =>
       if s.group != 0 {
@@ -292,7 +304,8 @@ pub fn expand_to_group(app : App, id : Int) -> Unit {
   }
 }
 
-///| Put the current selection into a new group.
+///|
+/// Put the current selection into a new group.
 pub fn group_selection(app : App) -> Bool {
   if app.sel.length() < 2 {
     return false
@@ -306,7 +319,8 @@ pub fn group_selection(app : App) -> Bool {
   true
 }
 
-///| Remove the selection from its groups.
+///|
+/// Remove the selection from its groups.
 pub fn ungroup_selection(app : App) -> Bool {
   let mut changed = false
   for s in app.scene.shapes {
@@ -318,8 +332,12 @@ pub fn ungroup_selection(app : App) -> Bool {
   changed
 }
 
-///| Bounding box of one group, or None when the id is unknown.
-pub fn group_bounds(app : App, gid : Int) -> (Double, Double, Double, Double)? {
+///|
+/// Bounding box of one group, or None when the id is unknown.
+pub fn group_bounds(
+  app : App,
+  gid : Int32,
+) -> (Double, Double, Double, Double)? {
   if gid == 0 {
     return None
   }

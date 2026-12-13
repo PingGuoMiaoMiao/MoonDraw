@@ -1,13 +1,18 @@
 ///|
 pub fn new_scene() -> Scene {
-  Scene::{ shapes: [], edges: [], next_id: 1 }
+  Scene::{ shapes: [], edges: [], next_id: 1, }
 }
 
 ///|
 pub fn fill_for(kind : ShapeKind) -> String {
   match kind {
-    Diamond | Ellipse | Parallelogram | Hexagon | Cylinder | Document | Circle =>
-      "#fafafa"
+    Diamond
+    | Ellipse
+    | Parallelogram
+    | Hexagon
+    | Cylinder
+    | Document
+    | Circle => "#fafafa"
     _ => "#ffffff"
   }
 }
@@ -32,12 +37,12 @@ pub fn add_shape(
 ) -> Shape {
   let s = Shape::{
     id: scene.next_id,
-    kind: kind,
-    x: x,
-    y: y,
-    w: w,
-    h: h,
-    text: text,
+    kind,
+    x,
+    y,
+    w,
+    h,
+    text,
     fill: fill_for(kind),
     stroke: stroke_for(kind),
     group: 0,
@@ -53,15 +58,20 @@ pub fn add_shape(
 }
 
 ///|
-pub fn add_edge(scene : Scene, from : Int, to : Int, label : String) -> Edge {
-  let e = Edge::{ id: scene.next_id, from: from, to: to, label: label }
+pub fn add_edge(
+  scene : Scene,
+  from : Int32,
+  to : Int32,
+  label : String,
+) -> Edge {
+  let e = Edge::{ id: scene.next_id, from, to, label, }
   scene.next_id = scene.next_id + 1
   scene.edges.push(e)
   e
 }
 
 ///|
-pub fn find_shape(scene : Scene, id : Int) -> Shape? {
+pub fn find_shape(scene : Scene, id : Int32) -> Shape? {
   for s in scene.shapes {
     if s.id == id {
       return Some(s)
@@ -71,7 +81,7 @@ pub fn find_shape(scene : Scene, id : Int) -> Shape? {
 }
 
 ///|
-pub fn remove_shape(scene : Scene, id : Int) -> Unit {
+pub fn remove_shape(scene : Scene, id : Int32) -> Unit {
   let shapes : Array[Shape] = []
   for s in scene.shapes {
     if s.id != id {
@@ -108,7 +118,8 @@ pub fn demo_scene() -> Scene {
   sc
 }
 
-///| Bounding box of all shapes as (min_x, min_y, max_x, max_y).
+///|
+/// Bounding box of all shapes as (min_x, min_y, max_x, max_y).
 pub fn scene_bounds(scene : Scene) -> (Double, Double, Double, Double) {
   if scene.shapes.length() == 0 {
     return (0.0, 0.0, 0.0, 0.0)
@@ -129,9 +140,10 @@ pub fn scene_bounds(scene : Scene) -> (Double, Double, Double, Double) {
 
 ///|
 pub fn json_escape(s : String) -> String {
-  s.replace_all(old="\\", new="\\\\")
-    .replace_all(old="\"", new="\\\"")
-    .replace_all(old="\n", new="\\n")
+  s
+  .replace_all(old="\\", new="\\\\")
+  .replace_all(old="\"", new="\\\"")
+  .replace_all(old="\n", new="\\n")
 }
 
 ///|
@@ -287,9 +299,9 @@ pub(all) enum JVal {
 }
 
 ///|
-struct JParser {
+priv struct JParser {
   src : Array[Char]
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
@@ -313,28 +325,14 @@ fn jp_parse(p : JParser) -> JVal? {
   match p.src[p.pos] {
     '{' => jp_object(p)
     '[' => jp_array(p)
-    '"' => match jp_string(p) {
-      Some(s) => Some(JStr(s))
-      None => None
-    }
-    't' =>
-      if jp_lit(p, "true") {
-        Some(JBool(true))
-      } else {
-        None
+    '"' =>
+      match jp_string(p) {
+        Some(s) => Some(JStr(s))
+        None => None
       }
-    'f' =>
-      if jp_lit(p, "false") {
-        Some(JBool(false))
-      } else {
-        None
-      }
-    'n' =>
-      if jp_lit(p, "null") {
-        Some(JNull)
-      } else {
-        None
-      }
+    't' => if jp_lit(p, "true") { Some(JBool(true)) } else { None }
+    'f' => if jp_lit(p, "false") { Some(JBool(false)) } else { None }
+    'n' => if jp_lit(p, "null") { Some(JNull) } else { None }
     _ => jp_number(p)
   }
 }
@@ -390,7 +388,8 @@ fn jp_string(p : JParser) -> String? {
   None
 }
 
-///| Characters allowed inside a JSON number.
+///|
+/// Characters allowed inside a JSON number.
 fn is_num_char(c : Char) -> Bool {
   if c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E' {
     return true
@@ -491,9 +490,10 @@ fn jp_object(p : JParser) -> JVal? {
   None
 }
 
-///| Parse a `.moondraw` string without any FFI dependency.
+///|
+/// Parse a `.moondraw` string without any FFI dependency.
 pub fn parse_json_text(src : String) -> JVal? {
-  let p = JParser::{ src: src.to_array(), pos: 0 }
+  let p = JParser::{ src: src.to_array(), pos: 0, }
   let v = jp_parse(p)
   jp_skip_ws(p)
   if p.pos != p.src.length() {
@@ -534,7 +534,8 @@ fn jstr(v : JVal?) -> String {
   }
 }
 
-///| Build a Scene from parsed `.moondraw` JSON (kernel-only, no FFI).
+///|
+/// Build a Scene from parsed `.moondraw` JSON (kernel-only, no FFI).
 pub fn scene_from_json_val(root : JVal) -> Scene {
   let sc = new_scene()
   let mut max_id = 0
@@ -557,8 +558,16 @@ pub fn scene_from_json_val(root : JVal) -> Scene {
         let stroke = jstr(jobj_get(sv, "stroke"))
         if fill.length() > 0 || stroke.length() > 0 {
           s.restyle(
-            if fill.length() > 0 { fill } else { s.fill },
-            if stroke.length() > 0 { stroke } else { s.stroke },
+            if fill.length() > 0 {
+              fill
+            } else {
+              s.fill
+            },
+            if stroke.length() > 0 {
+              stroke
+            } else {
+              s.stroke
+            },
           )
         }
         let g = jnum(jobj_get(sv, "group")).to_int()

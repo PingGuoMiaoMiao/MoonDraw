@@ -13,7 +13,8 @@ fn collect_selected(app : App) -> Array[@k.Shape] {
   out
 }
 
-///| Stable insertion sort of shapes by a key.
+///|
+/// Stable insertion sort of shapes by a key.
 fn sort_by(shapes : Array[@k.Shape], horiz : Bool) -> Array[@k.Shape] {
   let out : Array[@k.Shape] = []
   for s in shapes {
@@ -65,17 +66,20 @@ fn distribute_axis(app : App, horiz : Bool) -> Bool {
   true
 }
 
-///| Equal horizontal gaps between the selected shapes (needs 3+).
+///|
+/// Equal horizontal gaps between the selected shapes (needs 3+).
 pub fn distribute_h(app : App) -> Bool {
   distribute_axis(app, true)
 }
 
-///| Equal vertical gaps between the selected shapes (needs 3+).
+///|
+/// Equal vertical gaps between the selected shapes (needs 3+).
 pub fn distribute_v(app : App) -> Bool {
   distribute_axis(app, false)
 }
 
-///| Gaps between consecutive shapes, used by tests and status messages.
+///|
+/// Gaps between consecutive shapes, used by tests and status messages.
 pub fn gaps_h(app : App) -> Array[Double] {
   let sorted = sort_by(collect_selected(app), true)
   let out : Array[Double] = []
@@ -104,7 +108,9 @@ pub fn gaps_v(app : App) -> Array[Double] {
 // ---------------------------------------------------------------------------
 
 ///| Align every selected shape to the selection box edge or centre.
-///| mode: left | hcenter | right | top | vcenter | bottom
+
+///|
+/// mode: left | hcenter | right | top | vcenter | bottom
 pub fn align_selection(app : App, mode : String) -> Bool {
   let picked = collect_selected(app)
   if picked.length() < 2 {
@@ -146,7 +152,9 @@ pub fn align_selection(app : App, mode : String) -> Bool {
 }
 
 ///| Reorder the selection in the stacking order.
-///| op: front | back | forward | backward
+
+///|
+/// op: front | back | forward | backward
 pub fn layer_op(app : App, op : String) -> Bool {
   if app.sel.length() == 0 {
     return false
@@ -196,7 +204,8 @@ pub fn layer_op(app : App, op : String) -> Bool {
       let mut i = n - 2
       while i >= 0 {
         let cur = app.scene.shapes[i]
-        if is_selected(app, cur.id) && !is_selected(app, app.scene.shapes[i + 1].id) {
+        if is_selected(app, cur.id) &&
+          !is_selected(app, app.scene.shapes[i + 1].id) {
           let top = app.scene.shapes[i + 1]
           app.scene.shapes[i + 1] = cur
           app.scene.shapes[i] = top
@@ -208,7 +217,8 @@ pub fn layer_op(app : App, op : String) -> Bool {
       let mut i = 1
       while i < n {
         let cur = app.scene.shapes[i]
-        if is_selected(app, cur.id) && !is_selected(app, app.scene.shapes[i - 1].id) {
+        if is_selected(app, cur.id) &&
+          !is_selected(app, app.scene.shapes[i - 1].id) {
           let below = app.scene.shapes[i - 1]
           app.scene.shapes[i - 1] = cur
           app.scene.shapes[i] = below

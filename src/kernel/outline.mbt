@@ -5,15 +5,8 @@
 // export all work unchanged.
 
 ///|
-priv struct OutlineNode {
-  text : String
-  depth : Int
-  parent : Int
-  index : Int
-}
-
-///| Count leading spaces; a tab counts as four.
-fn indent_width(line : String) -> Int {
+/// Count leading spaces; a tab counts as four.
+fn indent_width(line : String) -> Int32 {
   let mut w = 0
   for c in line {
     if c == ' ' {
@@ -27,7 +20,8 @@ fn indent_width(line : String) -> Int {
   w
 }
 
-///| Strip list markers (`-`, `*`, `+`, `1.`) and surrounding blank space.
+///|
+/// Strip list markers (`-`, `*`, `+`, `1.`) and surrounding blank space.
 fn outline_text(line : String) -> String {
   let cs = line.to_array()
   let n = cs.length()
@@ -42,7 +36,9 @@ fn outline_text(line : String) -> String {
   } else {
     // ordered marker: digits followed by `.` or `)`
     let mut j = i
-    while j < n && cs[j].to_int() >= '0'.to_int() && cs[j].to_int() <= '9'.to_int() {
+    while j < n &&
+          cs[j].to_int() >= '0'.to_int() &&
+          cs[j].to_int() <= '9'.to_int() {
       j = j + 1
     }
     if j > i && j < n && (cs[j] == '.' || cs[j] == ')') {
@@ -67,19 +63,20 @@ pub struct MindMap {
   /// Node texts, in document order.
   texts : Array[String]
   /// Parent index for each node (-1 for roots).
-  parents : Array[Int]
+  parents : Array[Int32]
   /// Indent depth of each node (0 for roots).
-  depths : Array[Int]
+  depths : Array[Int32]
 }
 
-///| Parse an indented outline. Blank lines and `#` headings are skipped.
+///|
+/// Parse an indented outline. Blank lines and `#` headings are skipped.
 pub fn parse_outline(src : String) -> MindMap {
   let texts : Array[String] = []
-  let parents : Array[Int] = []
-  let depths : Array[Int] = []
+  let parents : Array[Int32] = []
+  let depths : Array[Int32] = []
   // (depth, index) of the most recent node at each level
-  let stack_depth : Array[Int] = []
-  let stack_index : Array[Int] = []
+  let stack_depth : Array[Int32] = []
+  let stack_index : Array[Int32] = []
   for part in src.split("\n") {
     let raw = part.to_owned()
     let line = raw.trim().to_owned()
@@ -95,7 +92,8 @@ pub fn parse_outline(src : String) -> MindMap {
       continue
     }
     // pop levels that are not deeper than this one
-    while stack_depth.length() > 0 && stack_depth[stack_depth.length() - 1] >= indent {
+    while stack_depth.length() > 0 &&
+          stack_depth[stack_depth.length() - 1] >= indent {
       let _ = stack_depth.pop()
       let _ = stack_index.pop()
     }
@@ -111,13 +109,14 @@ pub fn parse_outline(src : String) -> MindMap {
     stack_depth.push(indent)
     stack_index.push(idx)
   }
-  MindMap::{ texts: texts, parents: parents, depths: depths }
+  MindMap::{ texts, parents, depths, }
 }
 
-///| Build an editable scene: one node per outline line, one edge per parent.
+///|
+/// Build an editable scene: one node per outline line, one edge per parent.
 pub fn scene_from_outline(mm : MindMap) -> Scene {
   let sc = new_scene()
-  let ids : Array[Int] = []
+  let ids : Array[Int32] = []
   let max_depth = {
     let mut m = 0
     for d in mm.depths {

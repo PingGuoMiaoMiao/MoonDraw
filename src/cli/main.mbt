@@ -72,7 +72,9 @@ fn positional(args : Array[String]) -> Array[String] {
 }
 
 ///| Walk a module tree and collect (package path, moon.pkg text) pairs.
-///| Package identity comes from the package directory relative to `root`.
+
+///|
+/// Package identity comes from the package directory relative to `root`.
 async fn scan_packages(root : String) -> Array[(String, String)] {
   let out : Array[(String, String)] = []
   let mod = module_name(root)
@@ -82,7 +84,10 @@ async fn scan_packages(root : String) -> Array[(String, String)] {
     let dir = stack.pop().unwrap()
     let entries = @fs.readdir(dir) catch { _ => [] }
     for name in entries {
-      if name == ".mooncakes" || name == "_build" || name == ".git" || name == "target" {
+      if name == ".mooncakes" ||
+        name == "_build" ||
+        name == ".git" ||
+        name == "target" {
         continue
       }
       let full = dir + "/" + name
@@ -102,19 +107,21 @@ async fn scan_packages(root : String) -> Array[(String, String)] {
 }
 
 ///| Build the module-qualified package id that `moon.pkg` imports use:
-///| `root/src/kernel` -> `<module-name>/kernel`.
+
+///|
+/// `root/src/kernel` -> `<module-name>/kernel`.
 fn pkg_id(module_name : String, root : String, dir : String) -> String {
   let r = root.replace_all(old="\\", new="/")
   let d = dir.replace_all(old="\\", new="/")
   let mut s = d
   if s.has_prefix(r) {
-    s = s.substring(start=r.length(), end=s.length())
+    s = s[r.length():].to_owned()
   }
   while s.has_prefix("/") {
-    s = s.substring(start=1, end=s.length())
+    s = s[1:].to_owned()
   }
   if s.has_prefix("src/") {
-    s = s.substring(start=4, end=s.length())
+    s = s[4:].to_owned()
   }
   if s.length() == 0 {
     module_name
@@ -123,7 +130,8 @@ fn pkg_id(module_name : String, root : String, dir : String) -> String {
   }
 }
 
-///| Read `name = "..."` from a moon.mod, falling back to the directory name.
+///|
+/// Read `name = "..."` from a moon.mod, falling back to the directory name.
 async fn module_name(root : String) -> String {
   let path = root + "/moon.mod"
   let text = @fs.read_file(path).text() catch { _ => "" }
@@ -142,18 +150,19 @@ async fn module_name(root : String) -> String {
   "module"
 }
 
-///| Graph sanity report: cycles, dangling edges, isolated nodes.
+///|
+/// Graph sanity report: cycles, dangling edges, isolated nodes.
 fn check_graph(scene : @k.Scene) -> StringBuilder {
   let b = StringBuilder(size_hint=256)
   let n = scene.shapes.length()
   let e = scene.edges.length()
-  let indeg : Array[Int] = []
-  let outdeg : Array[Int] = []
+  let indeg : Array[Int32] = []
+  let outdeg : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     indeg.push(0)
     outdeg.push(0)
   }
-  let ids : Array[Int] = []
+  let ids : Array[Int32] = []
   for s in scene.shapes {
     ids.push(s.id)
   }
@@ -195,7 +204,7 @@ fn check_graph(scene : @k.Scene) -> StringBuilder {
 }
 
 ///|
-fn index_of(ids : Array[Int], id : Int) -> Int {
+fn index_of(ids : Array[Int32], id : Int32) -> Int32 {
   let mut found = -1
   for i = 0; i < ids.length(); i = i + 1 {
     if ids[i] == id {
@@ -205,14 +214,15 @@ fn index_of(ids : Array[Int], id : Int) -> Int {
   found
 }
 
-///| Depth-first cycle detection over the edge set.
+///|
+/// Depth-first cycle detection over the edge set.
 fn has_cycle(scene : @k.Scene) -> Bool {
-  let ids : Array[Int] = []
+  let ids : Array[Int32] = []
   for s in scene.shapes {
     ids.push(s.id)
   }
   let n = ids.length()
-  let state : Array[Int] = []
+  let state : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     state.push(0)
   }
@@ -225,7 +235,12 @@ fn has_cycle(scene : @k.Scene) -> Bool {
 }
 
 ///|
-fn visit(scene : @k.Scene, ids : Array[Int], state : Array[Int], at : Int) -> Bool {
+fn visit(
+  scene : @k.Scene,
+  ids : Array[Int32],
+  state : Array[Int32],
+  at : Int32,
+) -> Bool {
   state[at] = 1
   for e in scene.edges {
     let fi = index_of(ids, e.from)
@@ -248,22 +263,39 @@ fn usage() -> Unit {
   println("moondraw — MoonBit structured diagram engine")
   println("")
   println("用法:")
-  println("  moondraw render <in.mmd> <out.svg> [--algorithm layered] [--direction DOWN]")
-  println("  moondraw layout <in.mmd> [--algorithm layered] [--direction RIGHT]")
+  println(
+    "  moondraw render <in.mmd> <out.svg> [--algorithm layered] [--direction DOWN]",
+  )
+  println(
+    "  moondraw layout <in.mmd> [--algorithm layered] [--direction RIGHT]",
+  )
   println("  moondraw check  <in.mmd>")
-  println("  moondraw mindmap <in.md> <out.svg>      # 缩进大纲 -> 思维导图")
-  println("  moondraw deps <moon.mod 所在目录> <out.svg>   # MoonBit 包依赖图")
-  println("  moondraw chart  <series.csv> <out.svg> [--type bar|line]  # 柱状/折线图")
-  println("  moondraw gantt  <tasks.csv>  <out.svg>                  # 甘特图")
-  println("  moondraw poster <out.svg> [--size A4|A3|16:9]           # 海报画板")
-  println("  moondraw whiteboard <strokes.txt> <out.svg>              # 白板笔迹")
+  println(
+    "  moondraw mindmap <in.md> <out.svg>      # 缩进大纲 -> 思维导图",
+  )
+  println(
+    "  moondraw deps <moon.mod 所在目录> <out.svg>   # MoonBit 包依赖图",
+  )
+  println(
+    "  moondraw chart  <series.csv> <out.svg> [--type bar|line]  # 柱状/折线图",
+  )
+  println(
+    "  moondraw gantt  <tasks.csv>  <out.svg>                  # 甘特图",
+  )
+  println(
+    "  moondraw poster <out.svg> [--size A4|A3|16:9]           # 海报画板",
+  )
+  println(
+    "  moondraw whiteboard <strokes.txt> <out.svg>              # 白板笔迹",
+  )
   println("")
   println("算法: layered / force / stress / mrtree / radial / rectpacking")
   println("mindmap 默认使用 mrtree + RIGHT（树形横向展开）")
   println("方向: DOWN / RIGHT / UP / LEFT")
 }
 
-///| Commands this CLI understands.
+///|
+/// Commands this CLI understands.
 fn is_known_command(cmd : String) -> Bool {
   let names = [
     "render", "layout", "check", "mindmap", "deps", "chart", "gantt", "poster", "whiteboard",
@@ -302,8 +334,16 @@ async fn run(args : Array[String]) -> Unit {
   let given = parse_options(rest)
   let opts = if cmd == "mindmap" {
     Options::{
-      algorithm: if given.has_algorithm { given.algorithm } else { "mrtree" },
-      direction: if given.has_direction { given.direction } else { "RIGHT" },
+      algorithm: if given.has_algorithm {
+        given.algorithm
+      } else {
+        "mrtree"
+      },
+      direction: if given.has_direction {
+        given.direction
+      } else {
+        "RIGHT"
+      },
       has_algorithm: given.has_algorithm,
       has_direction: given.has_direction,
     }
@@ -325,7 +365,10 @@ async fn run(args : Array[String]) -> Unit {
     let scene = @k.scene_from_strokes(strokes, color)
     @fs.write_file(pos[2], @k.scene_to_svg(scene))
     println(
-      "白板 · " + strokes.length().to_string() + " 条笔迹 · 已写入 " + pos[2],
+      "白板 · " +
+      strokes.length().to_string() +
+      " 条笔迹 · 已写入 " +
+      pos[2],
     )
     return
   }
@@ -340,7 +383,11 @@ async fn run(args : Array[String]) -> Unit {
     if pos.length() >= 2 {
       @fs.write_file(pos[1], @k.scene_to_svg(scene))
       println(
-        "已写入 " + pos[1] + " · 画板 " + size.0.to_int().to_string() + "×" +
+        "已写入 " +
+        pos[1] +
+        " · 画板 " +
+        size.0.to_int().to_string() +
+        "×" +
         size.1.to_int().to_string(),
       )
     } else {
@@ -364,7 +411,11 @@ async fn run(args : Array[String]) -> Unit {
       let kind = if given.algorithm == "line" { "line" } else { "bar" }
       let _ = @k.add_chart(scene, series, kind, 0.0, 0.0, 460.0, 260.0)
       println(
-        "图表 " + kind + " · " + series.values.length().to_string() + " 个数据点",
+        "图表 " +
+        kind +
+        " · " +
+        series.values.length().to_string() +
+        " 个数据点",
       )
     } else {
       let tasks = @k.parse_gantt(text)
@@ -388,8 +439,14 @@ async fn run(args : Array[String]) -> Unit {
     }
     let (edges, max_in, max_out) = @k.graph_degrees(pg)
     println(
-      "包 " + pg.packages.length().to_string() + " · 依赖 " + edges.to_string() +
-      " · 最大入度 " + max_in.to_string() + " · 最大出度 " + max_out.to_string(),
+      "包 " +
+      pg.packages.length().to_string() +
+      " · 依赖 " +
+      edges.to_string() +
+      " · 最大入度 " +
+      max_in.to_string() +
+      " · 最大出度 " +
+      max_out.to_string(),
     )
     let scene = @k.scene_from_project(pg)
     let err = @elk_layout.layout_with_elk(scene, "layered", "DOWN")
@@ -402,7 +459,15 @@ async fn run(args : Array[String]) -> Unit {
       println("已写入 " + pos[2])
     } else {
       for s in scene.shapes {
-        println("  " + s.text + "  @(" + s.x.to_int().to_string() + "," + s.y.to_int().to_string() + ")")
+        println(
+          "  " +
+          s.text +
+          "  @(" +
+          s.x.to_int().to_string() +
+          "," +
+          s.y.to_int().to_string() +
+          ")",
+        )
       }
     }
     return
@@ -417,7 +482,9 @@ async fn run(args : Array[String]) -> Unit {
         return
       }
     }
-  } else if cmd == "mindmap" || input.has_suffix(".md") || input.has_suffix(".txt") {
+  } else if cmd == "mindmap" ||
+    input.has_suffix(".md") ||
+    input.has_suffix(".txt") {
     let mm = @k.parse_outline(src)
     if mm.texts.length() == 0 {
       println("解析失败：大纲为空")
@@ -427,25 +494,34 @@ async fn run(args : Array[String]) -> Unit {
   } else {
     let doc = @k.parse_mermaid(src)
     if doc.nodes.length() == 0 {
-      println("解析失败：没有识别到节点（支持 Mermaid flowchart 与缩进大纲）")
+      println(
+        "解析失败：没有识别到节点（支持 Mermaid flowchart 与缩进大纲）",
+      )
       return
     }
     @k.scene_from_mermaid(doc)
   }
-  let elk_err = @elk_layout.layout_with_elk(scene, opts.algorithm, opts.direction)
+  let elk_err = @elk_layout.layout_with_elk(
+    scene,
+    opts.algorithm,
+    opts.direction,
+  )
   if elk_err.length() > 0 {
     println("ELK 布局: " + elk_err + "（已回退到内置分层布局）")
   }
   match cmd {
-    "check" => {
-      println(check_graph(scene).to_string())
-    }
+    "check" => println(check_graph(scene).to_string())
     "layout" => {
       println(check_graph(scene).to_string())
       for s in scene.shapes {
         println(
-          "  " + s.text + "  @(" + s.x.to_int().to_string() + "," +
-          s.y.to_int().to_string() + ")",
+          "  " +
+          s.text +
+          "  @(" +
+          s.x.to_int().to_string() +
+          "," +
+          s.y.to_int().to_string() +
+          ")",
         )
       }
     }
@@ -456,9 +532,7 @@ async fn run(args : Array[String]) -> Unit {
       }
       let svg = @k.scene_to_svg(scene)
       @fs.write_file(pos[2], svg)
-      println(
-        "已写入 " + pos[2] + " · " + check_graph(scene).to_string(),
-      )
+      println("已写入 " + pos[2] + " · " + check_graph(scene).to_string())
     }
   }
 }

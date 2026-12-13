@@ -25,13 +25,14 @@ pub fn clampd(v : Double, lo : Double, hi : Double) -> Double {
   r
 }
 
-///| Shortest-path depth from the roots of a directed graph.
+///|
+/// Shortest-path depth from the roots of a directed graph.
 fn compute_depths(
   keys : Array[String],
-  edges : Array[(Int, Int)],
-) -> Array[Int] {
+  edges : Array[(Int32, Int32)],
+) -> Array[Int32] {
   let n = keys.length()
-  let depths : Array[Int] = []
+  let depths : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     depths.push(-1)
   }
@@ -43,7 +44,7 @@ fn compute_depths(
     has_in[e.1] = true
   }
   // BFS from every node that has no incoming edge (or node 0 if cyclic).
-  let queue : Array[Int] = []
+  let queue : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     if !has_in[i] {
       depths[i] = 0
@@ -77,7 +78,8 @@ fn compute_depths(
   depths
 }
 
-///| Build an editable Scene from a parsed Mermaid document.
+///|
+/// Build an editable Scene from a parsed Mermaid document.
 pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
   let sc = new_scene()
   let n = doc.nodes.length()
@@ -89,7 +91,7 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
   for i = 0; i < n; i = i + 1 {
     keys.push(doc.nodes[i].key)
   }
-  let edges : Array[(Int, Int)] = []
+  let edges : Array[(Int32, Int32)] = []
   for e in doc.edges {
     let mut a = -1
     let mut b = -1
@@ -113,7 +115,7 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
       max_depth = d
     }
   }
-  let buckets : Array[Array[Int]] = []
+  let buckets : Array[Array[Int32]] = []
   for d = 0; d <= max_depth; d = d + 1 {
     buckets.push([])
   }
@@ -123,7 +125,7 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
   let gap_x = 90.0
   let gap_y = 110.0
   let mut row_height = 70.0
-  let shape_id : Array[Int] = []
+  let shape_id : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     shape_id.push(-1)
   }

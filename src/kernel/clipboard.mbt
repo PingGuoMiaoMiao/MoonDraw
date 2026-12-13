@@ -9,85 +9,72 @@ pub struct Clipboard {
   edges : Array[Edge]
 }
 
-///| A fresh, empty clipboard.
+///|
+/// A fresh, empty clipboard.
 pub fn empty_clipboard() -> Clipboard {
-  Clipboard::{ shapes: [], edges: [] }
+  Clipboard::{ shapes: [], edges: [], }
 }
 
 ///|
-pub fn clipboard_len(cb : Clipboard) -> Int {
+pub fn clipboard_len(cb : Clipboard) -> Int32 {
   cb.shapes.length()
 }
 
-///| Deep-copy the given shapes plus any edge whose both ends are also copied.
+///|
+/// Deep-copy the given shapes plus any edge whose both ends are also copied.
 ///
 /// The copies keep their own ids (they are not inserted anywhere yet); the
 /// caller reassigns ids when pasting.
-pub fn copy_selection(scene : Scene, ids : Array[Int]) -> Clipboard {
+pub fn copy_selection(scene : Scene, ids : Array[Int32]) -> Clipboard {
   let shapes : Array[Shape] = []
   let edges : Array[Edge] = []
   for id in ids {
     match find_shape(scene, id) {
       Some(s) =>
-        shapes.push(
-          Shape::{
-            id: s.id,
-            kind: s.kind,
-            x: s.x,
-            y: s.y,
-            w: s.w,
-            h: s.h,
-            text: s.text,
-            fill: s.fill,
-            stroke: s.stroke,
-            group: s.group,
-            data: s.data.copy(),
-            start: s.start,
-            end: s.end,
-            lane: s.lane,
-            angle: s.angle,
-          },
-        )
+        shapes.push(Shape::{
+          id: s.id,
+          kind: s.kind,
+          x: s.x,
+          y: s.y,
+          w: s.w,
+          h: s.h,
+          text: s.text,
+          fill: s.fill,
+          stroke: s.stroke,
+          group: s.group,
+          data: s.data.copy(),
+          start: s.start,
+          end: s.end,
+          lane: s.lane,
+          angle: s.angle,
+        })
       None => ()
     }
   }
   for e in scene.edges {
     if ids.contains(e.from) && ids.contains(e.to) {
-      edges.push(
-        Edge::{
-          id: e.id,
-          from: e.from,
-          to: e.to,
-          label: e.label,
-        },
-      )
+      edges.push(Edge::{ id: e.id, from: e.from, to: e.to, label: e.label, })
     }
   }
-  Clipboard::{ shapes: shapes, edges: edges }
+  Clipboard::{ shapes, edges, }
 }
 
 ///| Paste a clipboard into `scene` at an offset, returning the new shape ids.
-///| Groups are remapped so a copied group stays internally grouped.
+
+///|
+/// Groups are remapped so a copied group stays internally grouped.
 pub fn paste_clipboard(
   scene : Scene,
   cb : Clipboard,
   dx : Double,
   dy : Double,
-) -> Array[Int] {
-  let id_map : Array[(Int, Int)] = []
-  let group_map : Array[(Int, Int)] = []
-  let new_ids : Array[Int] = []
+) -> Array[Int32] {
+  let id_map : Array[(Int32, Int32)] = []
+  let group_map : Array[(Int32, Int32)] = []
+  let new_ids : Array[Int32] = []
   for s in cb.shapes {
     let kind = s.kind
-    let ns = add_shape(
-      scene,
-      kind,
-      s.x + dx,
-      s.y + dy,
-      s.w,
-      s.h,
-      s.text,
-    )
+    let ns = add_shape(scene, kind, s.x + dx, s.y + dy, s.w, s.h, s.text)
     ns.restyle(s.fill, s.stroke)
     for v in s.data {
       ns.data.push(v)
@@ -133,8 +120,14 @@ pub fn paste_clipboard(
   new_ids
 }
 
-///| Move every given shape by a delta (used by arrow-key nudging).
-pub fn nudge_shapes(scene : Scene, ids : Array[Int], dx : Double, dy : Double) -> Unit {
+///|
+/// Move every given shape by a delta (used by arrow-key nudging).
+pub fn nudge_shapes(
+  scene : Scene,
+  ids : Array[Int32],
+  dx : Double,
+  dy : Double,
+) -> Unit {
   for id in ids {
     match find_shape(scene, id) {
       Some(s) => {
@@ -146,8 +139,9 @@ pub fn nudge_shapes(scene : Scene, ids : Array[Int], dx : Double, dy : Double) -
   }
 }
 
-///| Largest group id currently in use, or 0 when nothing is grouped.
-fn max_group_id(scene : Scene) -> Int {
+///|
+/// Largest group id currently in use, or 0 when nothing is grouped.
+fn max_group_id(scene : Scene) -> Int32 {
   let mut m = 0
   for s in scene.shapes {
     if s.group > m {

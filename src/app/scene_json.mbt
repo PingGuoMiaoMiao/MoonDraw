@@ -1,7 +1,8 @@
 // JSON -> Scene. Lives in the app package because it needs JSON.parse
 // through the JS FFI; the kernel only serializes.
 
-///| NaN and infinities are rejected by the serialiser.
+///|
+/// NaN and infinities are rejected by the serialiser.
 fn is_finite(v : Double) -> Bool {
   v == v && v != 1.0 / 0.0 && v != -1.0 / 0.0
 }

@@ -19,4 +19,3 @@ pub fn wx_of(v : View, x : Double) -> Double {
 pub fn wy_of(v : View, y : Double) -> Double {
   (y - v.cam_y) / v.zoom
 }
-

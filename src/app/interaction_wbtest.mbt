@@ -1,5 +1,6 @@
 // Tests for the interaction layer: selection, snapping, arrange.
 
+///|
 test "scene bounds" {
   let sc = @k.new_scene()
   let _ = @k.add_shape(sc, @k.Rect, 10.0, 20.0, 30.0, 40.0, "")
@@ -11,13 +12,14 @@ test "scene bounds" {
   assert_eq(b.3, 60.0)
 }
 
-///| A blank editor state for tests that need one.
+///|
+/// A blank editor state for tests that need one.
 fn mk_app(zoom : Double) -> App {
   App::{
     scene: @k.new_scene(),
     cam_x: 0.0,
     cam_y: 0.0,
-    zoom: zoom,
+    zoom,
     tool: "select",
     sel: [],
     sel_edge: -1,
@@ -29,7 +31,7 @@ fn mk_app(zoom : Double) -> App {
     docs: [],
     active: 0,
     clipboard: @k.empty_clipboard(),
-  undo: [],
+    undo: [],
     undo_len: 0,
     redo: [],
     redo_len: 0,
@@ -152,6 +154,7 @@ test "deleting a connector only removes the edge" {
   assert_eq(app.scene.edges.length(), 0)
 }
 
+///|
 test "rubber band only takes fully contained shapes" {
   let sc = @k.new_scene()
   let _ = @k.add_shape(sc, @k.Rect, 10.0, 10.0, 50.0, 50.0, "inside")
@@ -164,7 +167,6 @@ test "rubber band only takes fully contained shapes" {
   let reversed = shapes_in_rect(sc, 100.0, 100.0, 0.0, 0.0)
   assert_eq(reversed.length(), 1)
 }
-
 
 ///|
 test "connector hit testing" {

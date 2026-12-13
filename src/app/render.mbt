@@ -5,11 +5,15 @@
 pub fn set_font(ctx : Ctx, size : Double, weight : String) -> Unit {
   ffi_set_font(
     ctx,
-    weight + " " + size.to_string() + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif",
+    weight +
+    " " +
+    size.to_string() +
+    "px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif",
   )
 }
 
-///| Dot grid: 1px marks on a 20px lattice, drawn only when readable.
+///|
+/// Dot grid: 1px marks on a 20px lattice, drawn only when readable.
 pub fn draw_grid(ctx : Ctx, v : @k.View, w : Double, h : Double) -> Unit {
   let step = 20.0 * v.zoom
   if step < 10.0 {
@@ -113,8 +117,8 @@ pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
   }
 }
 
-
-///| Bar or line chart, drawn from the shape's `data` series.
+///|
+/// Bar or line chart, drawn from the shape's `data` series.
 fn draw_chart(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   let x = @k.sx(v, s.x)
   let y = @k.sy(v, s.y)
@@ -166,7 +170,8 @@ fn draw_chart(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   }
 }
 
-///| Freehand stroke: a polyline stored as [x0,y0,x1,y1,...].
+///|
+/// Freehand stroke: a polyline stored as [x0,y0,x1,y1,...].
 fn draw_stroke(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   let n = s.data.length()
   if n < 4 {
@@ -294,7 +299,8 @@ pub fn draw_shapes(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
   }
 }
 
-///| Draw the document itself: background, optional grid, edges, shapes.
+///|
+/// Draw the document itself: background, optional grid, edges, shapes.
 pub fn draw_scene(
   ctx : Ctx,
   v : @k.View,
@@ -320,10 +326,8 @@ pub fn draw_overlay(ctx : Ctx, app : App) -> Unit {
   if app.sel_edge >= 0 {
     for e in app.scene.edges {
       if e.id == app.sel_edge {
-        match (
-            @k.find_shape(app.scene, e.from),
-            @k.find_shape(app.scene, e.to),
-          ) {
+        match
+          (@k.find_shape(app.scene, e.from), @k.find_shape(app.scene, e.to)) {
           (Some(a), Some(b)) => {
             let pts = @k.route_avoiding(app.scene, a, b)
             ffi_set_dash(ctx, false)
@@ -397,7 +401,7 @@ pub fn draw_overlay(ctx : Ctx, app : App) -> Unit {
     }
   }
   // Group outlines: one dashed box per group that owns a selected member.
-  let seen_groups : Array[Int] = []
+  let seen_groups : Array[Int32] = []
   for id in app.sel {
     match @k.find_shape(app.scene, id) {
       Some(s) =>
@@ -478,11 +482,16 @@ pub fn render_all() -> Unit {
   } else {
     "拖拽移动 · 滚轮缩放 · 双击改文字"
   }
-  ffi_hud(hint, (app.zoom * 100.0).to_int().to_string() + "%", app.scene.shapes.length() == 0)
+  ffi_hud(
+    hint,
+    (app.zoom * 100.0).to_int().to_string() + "%",
+    app.scene.shapes.length() == 0,
+  )
   ffi_panel(selection_panel_json())
 }
 
-///| What part of the document an export covers.
+///|
+/// What part of the document an export covers.
 pub enum ExportRange {
   All
   Selection
@@ -509,7 +518,8 @@ pub fn range_name(r : ExportRange) -> String {
   }
 }
 
-///| World-space rectangle an export covers, plus whether it is meaningful.
+///|
+/// World-space rectangle an export covers, plus whether it is meaningful.
 pub fn export_bounds(r : ExportRange) -> (Double, Double, Double, Double) {
   match r {
     Viewport => {
@@ -531,7 +541,8 @@ pub fn export_bounds(r : ExportRange) -> (Double, Double, Double, Double) {
   }
 }
 
-///| Render the requested part of the document into an offscreen canvas.
+///|
+/// Render the requested part of the document into an offscreen canvas.
 pub fn export_png_range(r : ExportRange, scale : Double) -> Unit {
   let scene = app_state.scene
   let c = ffi_dom_canvas("board")
@@ -602,7 +613,8 @@ fn range_slug(r : ExportRange) -> String {
   }
 }
 
-///| Backwards-compatible whole-diagram export.
+///|
+/// Backwards-compatible whole-diagram export.
 pub fn export_png(scale : Double) -> Unit {
   export_png_range(All, scale)
 }

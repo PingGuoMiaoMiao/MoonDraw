@@ -63,7 +63,9 @@ test "mermaid labels with quotes are unquoted" {
 
 ///|
 test "layout puts roots first and edges connect real shapes" {
-  let doc = parse_mermaid("flowchart TD\n A[开始] --> B{判断}\n B --> C[处理]")
+  let doc = parse_mermaid(
+    "flowchart TD\n A[开始] --> B{判断}\n B --> C[处理]",
+  )
   let sc = scene_from_mermaid(doc)
   assert_eq(sc.shapes.length(), 3)
   assert_eq(sc.edges.length(), 2)

@@ -15,7 +15,7 @@ Write-Host '[1/3] moon build --target js --release'
 moon build --target js --release | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'moon build failed' }
 
-$jsPath = Join-Path $root '_build\js\release\build\app\app.js'
+$jsPath = Join-Path $root '_build/js/release/build/app/app.js'
 if (-not (Test-Path $jsPath)) { throw "missing $jsPath" }
 
 Write-Host '[2/3] inline js + css'

@@ -1,7 +1,8 @@
 // Properties panel bridge: the shell renders inputs from this JSON and writes
 // edits back through the ui_set_* functions below.
 
-///| Compact description of the current selection for the panel.
+///|
+/// Compact description of the current selection for the panel.
 pub fn selection_panel_json() -> String {
   let b = StringBuilder(size_hint=192)
   let ids = app_state.sel
@@ -83,7 +84,8 @@ pub fn selection_panel_json() -> String {
   b.to_string()
 }
 
-///| Shell-facing accessor used for the initial panel sync.
+///|
+/// Shell-facing accessor used for the initial panel sync.
 pub fn ui_selection_panel() -> String {
   selection_panel_json()
 }
@@ -96,7 +98,8 @@ fn selected_one() -> @k.Shape? {
   @k.find_shape(app_state.scene, app_state.sel[0])
 }
 
-///| Edit one geometry field of the single selected shape.
+///|
+/// Edit one geometry field of the single selected shape.
 pub fn ui_set_geom(field : String, value : Double) -> Unit {
   match selected_one() {
     Some(s) => {
@@ -115,7 +118,8 @@ pub fn ui_set_geom(field : String, value : Double) -> Unit {
   }
 }
 
-///| Edit the fill or stroke colour of the single selected shape.
+///|
+/// Edit the fill or stroke colour of the single selected shape.
 pub fn ui_set_paint(field : String, hex : String) -> Unit {
   if hex.length() == 0 {
     return
@@ -135,7 +139,8 @@ pub fn ui_set_paint(field : String, hex : String) -> Unit {
   }
 }
 
-///| Replace the text of the single selected shape.
+///|
+/// Replace the text of the single selected shape.
 pub fn ui_set_shape_text(text : String) -> Unit {
   match selected_one() {
     Some(s) => {
@@ -148,7 +153,8 @@ pub fn ui_set_shape_text(text : String) -> Unit {
   }
 }
 
-///| Rename the label of the selected connector.
+///|
+/// Rename the label of the selected connector.
 pub fn ui_set_edge_label(label : String) -> Unit {
   for e in app_state.scene.edges {
     if e.id == app_state.sel_edge {
@@ -161,7 +167,8 @@ pub fn ui_set_edge_label(label : String) -> Unit {
   }
 }
 
-///| Zoom by a factor, anchored at the canvas centre.
+///|
+/// Zoom by a factor, anchored at the canvas centre.
 pub fn ui_zoom(factor : Double) -> Unit {
   if factor <= 0.0 {
     return
@@ -187,7 +194,8 @@ pub fn ui_zoom(factor : Double) -> Unit {
   render_all()
 }
 
-///| Jump back to 100% zoom around the view centre.
+///|
+/// Jump back to 100% zoom around the view centre.
 pub fn ui_zoom_reset() -> Unit {
   let c = ffi_dom_canvas("board")
   let w = ffi_client_width(c)
@@ -201,7 +209,8 @@ pub fn ui_zoom_reset() -> Unit {
   render_all()
 }
 
-///| Align the selection (left | hcenter | right | top | vcenter | bottom).
+///|
+/// Align the selection (left | hcenter | right | top | vcenter | bottom).
 pub fn ui_align(mode : String) -> Unit {
   if app_state.sel.length() < 2 {
     ffi_status("对齐需要选中至少 2 个图形")
@@ -214,7 +223,8 @@ pub fn ui_align(mode : String) -> Unit {
   render_all()
 }
 
-///| Change stacking order (front | back | forward | backward).
+///|
+/// Change stacking order (front | back | forward | backward).
 pub fn ui_layer(op : String) -> Unit {
   if app_state.sel.length() == 0 {
     ffi_status("请先选中图形")
@@ -228,7 +238,8 @@ pub fn ui_layer(op : String) -> Unit {
   render_all()
 }
 
-///| Re-run automatic layout with Eclipse Layout Kernel.
+///|
+/// Re-run automatic layout with Eclipse Layout Kernel.
 pub fn ui_elk_layout(algorithm : String) -> Unit {
   let dir = "DOWN"
   snapshot()
@@ -242,7 +253,8 @@ pub fn ui_elk_layout(algorithm : String) -> Unit {
   ffi_status("ELK 自动布局完成 · " + algorithm)
 }
 
-///| Which algorithms the bundled ELK engine reports.
+///|
+/// Which algorithms the bundled ELK engine reports.
 pub fn ui_elk_algorithms() -> String {
   let b = StringBuilder(size_hint=128)
   b.write_string("[")
@@ -259,7 +271,8 @@ pub fn ui_elk_algorithms() -> String {
   b.to_string()
 }
 
-///| Group the current selection so it selects and moves as one.
+///|
+/// Group the current selection so it selects and moves as one.
 pub fn ui_group() -> Unit {
   if app_state.sel.length() < 2 {
     ffi_status("组合需要选中至少 2 个图形")
@@ -268,12 +281,15 @@ pub fn ui_group() -> Unit {
   snapshot()
   if group_selection(app_state) {
     persist()
-    ffi_status("已组合 · " + app_state.sel.length().to_string() + " 个图形")
+    ffi_status(
+      "已组合 · " + app_state.sel.length().to_string() + " 个图形",
+    )
     render_all()
   }
 }
 
-///| Break the selection out of its groups.
+///|
+/// Break the selection out of its groups.
 pub fn ui_ungroup() -> Unit {
   snapshot()
   if ungroup_selection(app_state) {
@@ -290,7 +306,8 @@ pub fn ui_ungroup() -> Unit {
 // editor exposes the same seven content families the CLI can produce.
 // ---------------------------------------------------------------------------
 
-///| Insert a bar or line chart from `label,value` text at the view centre.
+///|
+/// Insert a bar or line chart from `label,value` text at the view centre.
 pub fn ui_insert_chart(data : String, kind : String) -> Unit {
   let series = @k.parse_series(data)
   if series.values.length() == 0 {
@@ -307,15 +324,24 @@ pub fn ui_insert_chart(data : String, kind : String) -> Unit {
   let s = @k.add_chart(app_state.scene, series, kind, cx, cy, 460.0, 260.0)
   sel_only(app_state, s.id)
   persist()
-  ffi_status("已插入" + kind + "图表 · " + series.values.length().to_string() + " 个数据点")
+  ffi_status(
+    "已插入" +
+    kind +
+    "图表 · " +
+    series.values.length().to_string() +
+    " 个数据点",
+  )
   render_all()
 }
 
-///| Insert a gantt block from `task,start,duration` text.
+///|
+/// Insert a gantt block from `task,start,duration` text.
 pub fn ui_insert_gantt(data : String) -> Unit {
   let tasks = @k.parse_gantt(data)
   if tasks.length() == 0 {
-    ffi_status("甘特数据为空：请用「任务,开始,时长」每行一条")
+    ffi_status(
+      "甘特数据为空：请用「任务,开始,时长」每行一条",
+    )
     return
   }
   snapshot()
@@ -328,11 +354,14 @@ pub fn ui_insert_gantt(data : String) -> Unit {
   @k.add_gantt(app_state.scene, tasks, cx, cy, 420.0)
   sel_clear(app_state)
   persist()
-  ffi_status("已插入甘特图 · " + tasks.length().to_string() + " 个任务")
+  ffi_status(
+    "已插入甘特图 · " + tasks.length().to_string() + " 个任务",
+  )
   render_all()
 }
 
-///| Insert a whiteboard stroke run from `x,y x,y ...` text.
+///|
+/// Insert a whiteboard stroke run from `x,y x,y ...` text.
 pub fn ui_insert_strokes(data : String) -> Unit {
   let strokes = @k.parse_strokes(data)
   if strokes.length() == 0 {
@@ -349,7 +378,8 @@ pub fn ui_insert_strokes(data : String) -> Unit {
   render_all()
 }
 
-///| Replace the document with a poster artboard of the given size.
+///|
+/// Replace the document with a poster artboard of the given size.
 pub fn ui_new_poster(size : String) -> Unit {
   let dims = match size {
     "A3" => (1191.0, 1684.0)
@@ -365,15 +395,19 @@ pub fn ui_new_poster(size : String) -> Unit {
   sel_clear(app_state)
   persist()
   ffi_status(
-    "海报画板 " + dims.0.to_int().to_string() + "×" + dims.1.to_int().to_string(),
+    "海报画板 " +
+    dims.0.to_int().to_string() +
+    "×" +
+    dims.1.to_int().to_string(),
   )
   render_all()
 }
 
-///| Replace the data series of the selected chart. Input is \label,value\ text.
+///|
+/// Replace the data series of the selected chart. Input is \label,value\ text.
 pub fn ui_set_chart_data(text : String) -> Unit {
   match selected_one() {
-    Some(s) => {
+    Some(s) =>
       match s.kind {
         @k.Chart => {
           let series = @k.parse_series(text)
@@ -394,20 +428,24 @@ pub fn ui_set_chart_data(text : String) -> Unit {
           }
           s.set_text(b.to_string())
           persist()
-          ffi_status("已更新图表数据 · " + series.values.length().to_string() + " 点")
+          ffi_status(
+            "已更新图表数据 · " +
+            series.values.length().to_string() +
+            " 点",
+          )
           render_all()
         }
         _ => ffi_status("当前选中的不是图表")
       }
-    }
     None => ffi_status("请先选中一个图表")
   }
 }
 
-///| Switch the selected chart between bar and line.
+///|
+/// Switch the selected chart between bar and line.
 pub fn ui_set_chart_type(kind : String) -> Unit {
   match selected_one() {
-    Some(s) => {
+    Some(s) =>
       match s.kind {
         @k.Chart => {
           snapshot()
@@ -425,15 +463,15 @@ pub fn ui_set_chart_type(kind : String) -> Unit {
         }
         _ => ()
       }
-    }
     None => ()
   }
 }
 
-///| Shift the selected gantt bar on the time axis.
+///|
+/// Shift the selected gantt bar on the time axis.
 pub fn ui_set_gantt_span(start : Double, duration : Double) -> Unit {
   match selected_one() {
-    Some(s) => {
+    Some(s) =>
       match s.kind {
         @k.GanttBar => {
           snapshot()
@@ -445,12 +483,12 @@ pub fn ui_set_gantt_span(start : Double, duration : Double) -> Unit {
         }
         _ => ffi_status("当前选中的不是甘特条")
       }
-    }
     None => ffi_status("请先选中一个甘特条")
   }
 }
 
-///| Set the rotation (degrees) of every selected shape.
+///|
+/// Set the rotation (degrees) of every selected shape.
 pub fn ui_set_angle(degrees : Double) -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -469,7 +507,8 @@ pub fn ui_set_angle(degrees : Double) -> Unit {
   render_all()
 }
 
-///| Rotate the selection by a delta, handy for +/- buttons.
+///|
+/// Rotate the selection by a delta, handy for +/- buttons.
 pub fn ui_rotate_by(delta : Double) -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -487,9 +526,10 @@ pub fn ui_rotate_by(delta : Double) -> Unit {
   render_all()
 }
 
-///| Select shapes by id, comma separated (shell / test facing).
+///|
+/// Select shapes by id, comma separated (shell / test facing).
 pub fn ui_select_ids(csv : String) -> Unit {
-  let ids : Array[Int] = []
+  let ids : Array[Int32] = []
   for part in csv.split(",") {
     let s = part.to_owned().trim().to_owned()
     if s.length() == 0 {
@@ -506,7 +546,7 @@ pub fn ui_select_ids(csv : String) -> Unit {
 }
 
 ///|
-fn parse_int_text(s : String) -> Int {
+fn parse_int_text(s : String) -> Int32 {
   let mut v = 0
   let mut any = false
   for c in s {
@@ -524,7 +564,8 @@ fn parse_int_text(s : String) -> Int {
   }
 }
 
-///| Read back the current selection, comma separated.
+///|
+/// Read back the current selection, comma separated.
 pub fn ui_selected_ids() -> String {
   let b = StringBuilder(size_hint=32)
   for i = 0; i < app_state.sel.length(); i = i + 1 {
@@ -540,7 +581,8 @@ pub fn ui_selected_ids() -> String {
 // Clipboard and nudging
 // ---------------------------------------------------------------------------
 
-///| Copy the current selection into the clipboard. Returns how many shapes.
+///|
+/// Copy the current selection into the clipboard. Returns how many shapes.
 pub fn ui_copy() -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -551,7 +593,8 @@ pub fn ui_copy() -> Unit {
   ffi_status("已复制 " + ids.length().to_string() + " 个图形")
 }
 
-///| Paste the clipboard with a small offset so the copy is visible.
+///|
+/// Paste the clipboard with a small offset so the copy is visible.
 pub fn ui_paste() -> Unit {
   if @k.clipboard_len(app_state.clipboard) == 0 {
     ffi_status("剪贴板为空")
@@ -566,7 +609,8 @@ pub fn ui_paste() -> Unit {
   render_all()
 }
 
-///| Cut = copy + delete.
+///|
+/// Cut = copy + delete.
 pub fn ui_cut() -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -596,7 +640,8 @@ pub fn ui_cut() -> Unit {
   render_all()
 }
 
-///| Duplicate in place, offset so both are visible.
+///|
+/// Duplicate in place, offset so both are visible.
 pub fn ui_duplicate() -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -613,7 +658,8 @@ pub fn ui_duplicate() -> Unit {
   render_all()
 }
 
-///| Move the selection by a delta (arrow keys). `big` doubles the step.
+///|
+/// Move the selection by a delta (arrow keys). `big` doubles the step.
 pub fn ui_nudge(dx : Double, dy : Double) -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -625,7 +671,8 @@ pub fn ui_nudge(dx : Double, dy : Double) -> Unit {
   render_all()
 }
 
-///| True when there is something on the clipboard.
+///|
+/// True when there is something on the clipboard.
 pub fn ui_clipboard_empty() -> Bool {
   @k.clipboard_len(app_state.clipboard) == 0
 }

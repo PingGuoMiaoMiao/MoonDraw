@@ -1,5 +1,11 @@
 # MoonDraw
 
+[![ci](https://github.com/PingGuoMiaoMiao/MoonDraw/actions/workflows/ci.yml/badge.svg)](https://github.com/PingGuoMiaoMiao/MoonDraw/actions/workflows/ci.yml)
+
+**仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
+**在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.1`
+
 **MoonBit 的结构化图表引擎**：六种输入（流程图 / 大纲 / 项目源码 / 数据表 / 任务表 / 笔迹）→ SVG，无浏览器即可运行。
 附带一个可编辑前端作为参考实现。
 
@@ -13,7 +19,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.11.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.1`
 
 ## 快速开始 / Quickstart
 
@@ -275,3 +281,22 @@ shell/
 本仓库代码采用 MIT（见 `LICENSE`）。
 
 构建产物会把 `moonbit-community/elk`（EPL-2.0）内联进单文件，分发义务与源码出处见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
+## 开发与验证
+
+持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**固定 MoonBit 工具链版本**
+（`0.1.20261104`，实际装到的版本不符即失败）。CI 与本地执行同一组检查：
+
+```bash
+moon fmt --check                       # 格式
+moon check --deny-warn --target js     # 警告视为错误
+moon check --deny-warn --target native
+moon test --target js                  # 147 项
+moon test --target native              # 96 项
+
+moon build src/cli --target native --release
+_build/native/release/build/cli/cli.exe check examples/flow/cycle.mmd
+```
+
+第二个 job 校验分发物的许可声明：构建网页产物后检查 8 项必需字符串
+与 5 个随附许可文件，缺一即失败。

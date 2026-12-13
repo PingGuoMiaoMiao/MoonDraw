@@ -32,7 +32,9 @@ test "package names shorten to the last segment" {
 ///|
 test "project graph keeps only internal edges and drops self loops" {
   let entries = [
-    ("p/app", "import {\n  \"p/kernel\" @k,\n  \"p/elk\" @e,\n  \"ext/lib\" @x,\n}\n"),
+    (
+      "p/app", "import {\n  \"p/kernel\" @k,\n  \"p/elk\" @e,\n  \"ext/lib\" @x,\n}\n",
+    ),
     ("p/kernel", "import {\n  \"p/kernel\" @k,\n}\n"),
     ("p/elk", "import {\n  \"p/kernel\" @k,\n}\n"),
   ]
@@ -48,10 +50,7 @@ test "project graph keeps only internal edges and drops self loops" {
 
 ///|
 test "duplicate imports produce a single edge" {
-  let entries = [
-    ("a", "import {\n  \"b\" @b,\n  \"b\" @bb,\n}\n"),
-    ("b", ""),
-  ]
+  let entries = [("a", "import {\n  \"b\" @b,\n  \"b\" @bb,\n}\n"), ("b", "")]
   let pg = build_project_graph(entries)
   assert_eq(pg.deps.length(), 1)
 }
@@ -72,10 +71,7 @@ test "degrees summarise the graph" {
 
 ///|
 test "scene has one node per package and one edge per dependency" {
-  let entries = [
-    ("a", "import {\n  \"b\" @b,\n}\n"),
-    ("b", ""),
-  ]
+  let entries = [("a", "import {\n  \"b\" @b,\n}\n"), ("b", "")]
   let pg = build_project_graph(entries)
   let sc = scene_from_project(pg)
   assert_eq(sc.shapes.length(), 2)

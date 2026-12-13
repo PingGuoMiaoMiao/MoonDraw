@@ -1,14 +1,12 @@
 import {
   "PingGuoMiaoMiao/moondraw/kernel" @k,
-  "PingGuoMiaoMiao/moondraw/elk_layout" @elk_layout,
+  "PingGuoMiaoMiao/moondraw/elk_layout",
 }
 
 supported_targets = "+js"
 
 options(
-  targets: {
-    "ffi.mbt": ["js"],
-  },
+  targets: { "ffi.mbt": [ "js" ] },
   link: {
     "js": {
       "exports": [
@@ -53,6 +51,7 @@ options(
         "ui_cut",
         "ui_paste",
         "ui_copy",
+        "ui_snapshot",
         "ui_selected_ids",
         "ui_elk_algorithms",
         "ui_elk_layout",

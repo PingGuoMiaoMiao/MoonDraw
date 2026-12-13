@@ -15,7 +15,9 @@ pub struct ProjectGraph {
 }
 
 ///| Extract the quoted module paths from the `import { ... }` block of a
-///| `moon.pkg`. Everything outside that block is ignored.
+
+///|
+/// `moon.pkg`. Everything outside that block is ignored.
 fn parse_imports(src : String) -> Array[String] {
   let out : Array[String] = []
   let mut in_import = false
@@ -60,8 +62,9 @@ fn parse_imports(src : String) -> Array[String] {
   out
 }
 
-///| Index of the first `"` in a line, or -1.
-pub fn first_quote(line : String) -> Int {
+///|
+/// Index of the first `"` in a line, or -1.
+pub fn first_quote(line : String) -> Int32 {
   let cs = line.to_array()
   let mut i = 0
   while i < cs.length() {
@@ -73,8 +76,9 @@ pub fn first_quote(line : String) -> Int {
   -1
 }
 
-///| Text between `start` and the next `"`.
-pub fn substr_until_quote(line : String, start : Int) -> String {
+///|
+/// Text between `start` and the next `"`.
+pub fn substr_until_quote(line : String, start : Int32) -> String {
   let cs = line.to_array()
   let b = StringBuilder(size_hint=32)
   let mut i = start
@@ -85,7 +89,8 @@ pub fn substr_until_quote(line : String, start : Int) -> String {
   b.to_string()
 }
 
-///| Shorten a module path to its last one or two segments, for legibility.
+///|
+/// Shorten a module path to its last one or two segments, for legibility.
 pub fn short_pkg_name(path : String) -> String {
   let cs = path.to_array()
   let mut last = 0
@@ -101,7 +106,7 @@ pub fn short_pkg_name(path : String) -> String {
 }
 
 ///|
-fn substr_from(s : String, start : Int) -> String {
+fn substr_from(s : String, start : Int32) -> String {
   let cs = s.to_array()
   let b = StringBuilder(size_hint=32)
   let mut i = start
@@ -112,7 +117,8 @@ fn substr_from(s : String, start : Int) -> String {
   b.to_string()
 }
 
-///| Build the project graph from (package id, moon.pkg text) pairs.
+///|
+/// Build the project graph from (package id, moon.pkg text) pairs.
 ///
 /// `id` is the *module-relative* package path with the module prefix applied,
 /// e.g. `PingGuoMiaoMiao/moondraw/kernel`. Import strings are compared against
@@ -135,18 +141,19 @@ pub fn build_project_graph(entries : Array[(String, String)]) -> ProjectGraph {
         continue
       }
       seen.push(raw)
-      deps.push(PkgDep::{ from: from, to: raw })
+      deps.push(PkgDep::{ from, to: raw, })
     }
     known.push(from)
   }
-  ProjectGraph::{ packages: known, deps: deps }
+  ProjectGraph::{ packages: known, deps, }
 }
 
-///| Degree summary used by the CLI report.
-pub fn graph_degrees(pg : ProjectGraph) -> (Int, Int, Int) {
+///|
+/// Degree summary used by the CLI report.
+pub fn graph_degrees(pg : ProjectGraph) -> (Int32, Int32, Int32) {
   let n = pg.packages.length()
-  let indeg : Array[Int] = []
-  let outdeg : Array[Int] = []
+  let indeg : Array[Int32] = []
+  let outdeg : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     indeg.push(0)
     outdeg.push(0)
@@ -183,10 +190,11 @@ pub fn graph_degrees(pg : ProjectGraph) -> (Int, Int, Int) {
   (pg.deps.length(), mi, mo)
 }
 
-///| Render the project graph as an editable scene, one node per package.
+///|
+/// Render the project graph as an editable scene, one node per package.
 pub fn scene_from_project(pg : ProjectGraph) -> Scene {
   let sc = new_scene()
-  let ids : Array[Int] = []
+  let ids : Array[Int32] = []
   for p in pg.packages {
     let label = short_pkg_name(p)
     let s = add_shape(sc, Round, 0.0, 0.0, 150.0, 52.0, label)

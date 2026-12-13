@@ -24,7 +24,15 @@ fn empty_docs() -> Unit {
 ///|
 test "new doc creates a tab and leaves the old one intact" {
   empty_docs()
-  let _ = @k.add_shape(app_state.scene, @k.Rect, 0.0, 0.0, 100.0, 60.0, "在文档一")
+  let _ = @k.add_shape(
+    app_state.scene,
+    @k.Rect,
+    0.0,
+    0.0,
+    100.0,
+    60.0,
+    "在文档一",
+  )
   new_doc_state()
   assert_eq(doc_count(), 2)
   assert_eq(app_state.active, 1)
@@ -94,10 +102,26 @@ test "closing the last tab empties it instead of removing" {
 test "documents round-trip through JSON" {
   empty_docs()
   let _ = rename_doc_state(0, "流程 A")
-  let _ = @k.add_shape(app_state.scene, @k.Rect, 5.0, 6.0, 100.0, 60.0, "节点")
+  let _ = @k.add_shape(
+    app_state.scene,
+    @k.Rect,
+    5.0,
+    6.0,
+    100.0,
+    60.0,
+    "节点",
+  )
   new_doc_state()
   let _ = rename_doc_state(1, "流程 B")
-  let _ = @k.add_shape(app_state.scene, @k.Diamond, 0.0, 0.0, 80.0, 80.0, "判断")
+  let _ = @k.add_shape(
+    app_state.scene,
+    @k.Diamond,
+    0.0,
+    0.0,
+    80.0,
+    80.0,
+    "判断",
+  )
 
   let json = docs_to_json()
   assert_true(json.contains("流程 A"))

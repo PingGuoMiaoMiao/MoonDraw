@@ -1,5 +1,6 @@
 // JSON round-trip tests: these need the JS FFI, so they live with the app.
 
+///|
 test "json round-trip preserves the document" {
   let sc = @k.demo_scene()
   let json = @k.scene_to_json(sc)
@@ -32,6 +33,7 @@ test "json escaping keeps quotes and newlines safe" {
   assert_eq(back.shapes[0].text, "a\"b\\c\nd")
 }
 
+///|
 test "imported scene serializes and exports" {
   let doc = @k.parse_mermaid("flowchart TD\n A[开始] --> B[结束]")
   let sc = @k.scene_from_mermaid(doc)
@@ -43,4 +45,3 @@ test "imported scene serializes and exports" {
   assert_true(svg.contains("开始"))
   assert_true(svg.contains("结束"))
 }
-
