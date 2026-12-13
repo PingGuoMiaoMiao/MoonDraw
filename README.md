@@ -284,8 +284,9 @@ shell/
 
 ## 开发与验证
 
-持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**固定 MoonBit 工具链版本**
-（`0.1.20261104`，实际装到的版本不符即失败）。CI 与本地执行同一组检查：
+持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。工具链装当前发行版，
+并**强制 `moonc` 不低于 0.10.7**（低于即失败）；每次运行都会打印实际版本，结果可据日志复现。
+CI 与本地执行同一组检查：
 
 ```bash
 moon fmt --check                       # 格式

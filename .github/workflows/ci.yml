@@ -1,9 +1,13 @@
 name: ci
 
-# The proposal claims "CI pins the compiler version", so this workflow pins it
-# and fails when the toolchain drifts. Everything here is also what a reviewer
-# would run by hand: check, test on both backends, format, and the local
-# acceptance script.
+# Everything here is what a reviewer would run by hand: format, warnings-as-errors,
+# tests on both backends, a CLI smoke test, and the licence gate on the shipped
+# artefact.
+#
+# Toolchain: the installer can only fetch published builds (`.../binaries/latest/`),
+# and the exact nightly used locally is not hosted, so CI installs the current
+# release and *enforces a floor* on moonc's version. The actual versions are
+# printed in every run, so a result is always reproducible from its log.
 
 on:
   push:
@@ -12,8 +16,8 @@ on:
   workflow_dispatch:
 
 env:
-  # Pinned toolchain. Bump deliberately, together with a re-run of the suite.
-  MOONBIT_VERSION: '0.1.20261104'
+  # Hackathon rules require moonc >= 0.10.7. CI fails below this.
+  MIN_MOONC: '0.10.7'
 
 jobs:
   verify:
@@ -21,18 +25,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MoonBit (pinned)
+      - name: Install MoonBit
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- "$MOONBIT_VERSION"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Assert the pinned toolchain is what actually installed
+      - name: Record and check the toolchain version
         run: |
+          export PATH="$HOME/.moon/bin:$PATH"
           moon version --all
-          installed="$(moon version --all | head -n1 | awk '{print $2}')"
-          echo "expected=$MOONBIT_VERSION installed=$installed"
-          if [ "$installed" != "$MOONBIT_VERSION" ]; then
-            echo "::error::toolchain drift: expected $MOONBIT_VERSION, got $installed"
+          installed="$(moonc --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+          echo "moonc=$installed floor=$MIN_MOONC"
+          if [ -z "$installed" ]; then
+            echo "::error::could not determine moonc version"
+            exit 1
+          fi
+          lowest="$(printf '%s\n%s\n' "$MIN_MOONC" "$installed" | sort -V | head -n1)"
+          if [ "$lowest" != "$MIN_MOONC" ]; then
+            echo "::error::moonc $installed is older than the required $MIN_MOONC"
             exit 1
           fi
 
@@ -42,16 +52,16 @@ jobs:
       - name: Format is clean
         run: moon fmt --check
 
-      - name: Check (warnings are errors) — js
+      - name: Check (warnings are errors) - js
         run: moon check --deny-warn --target js
 
-      - name: Check (warnings are errors) — native
+      - name: Check (warnings are errors) - native
         run: moon check --deny-warn --target native
 
-      - name: Unit tests — js
+      - name: Unit tests - js
         run: moon test --target js
 
-      - name: Unit tests — native
+      - name: Unit tests - native
         run: moon test --target native
 
       - name: CLI smoke test
@@ -63,24 +73,23 @@ jobs:
           test -s /tmp/out.svg
           "$CLI" deps . /tmp/deps.svg
           test -s /tmp/deps.svg
+          "$CLI" gantt examples/flow/plan.csv /tmp/gantt.svg
+          test -s /tmp/gantt.svg
 
   licence:
-    # A separate job so a licence regression is obvious in the run summary.
+    # Separate job so a licence regression is unmistakable in the run summary.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MoonBit (pinned)
+      - name: Install MoonBit
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- "$MOONBIT_VERSION"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: Build the web artefact
+      - name: Build the web artefact through the real release script
         run: |
           moon update
-          moon build --target js --release
-          # publish-pages.ps1 is PowerShell; the same gate lives in licence.ps1.
-          # Run it through pwsh so CI exercises the real release path.
           pwsh -NoProfile -File tools/publish-pages.ps1
 
       - name: Distribution notice is present in the shipped page
