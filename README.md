@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.1`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.2`
 
 **MoonBit 的结构化图表引擎**：六种输入（流程图 / 大纲 / 项目源码 / 数据表 / 任务表 / 笔迹）→ SVG，无浏览器即可运行。
 附带一个可编辑前端作为参考实现。
@@ -19,7 +19,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.1`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.2`
 
 ## 快速开始 / Quickstart
 
