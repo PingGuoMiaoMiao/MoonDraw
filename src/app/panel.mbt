@@ -86,6 +86,7 @@ pub fn selection_panel_json() -> String {
 
 ///|
 /// Shell-facing accessor used for the initial panel sync.
+#export_name("ui_selection_panel")
 pub fn ui_selection_panel() -> String {
   selection_panel_json()
 }
@@ -100,6 +101,7 @@ fn selected_one() -> @k.Shape? {
 
 ///|
 /// Edit one geometry field of the single selected shape.
+#export_name("ui_set_geom")
 pub fn ui_set_geom(field : String, value : Double) -> Unit {
   match selected_one() {
     Some(s) => {
@@ -120,6 +122,7 @@ pub fn ui_set_geom(field : String, value : Double) -> Unit {
 
 ///|
 /// Edit the fill or stroke colour of the single selected shape.
+#export_name("ui_set_paint")
 pub fn ui_set_paint(field : String, hex : String) -> Unit {
   if hex.length() == 0 {
     return
@@ -141,6 +144,7 @@ pub fn ui_set_paint(field : String, hex : String) -> Unit {
 
 ///|
 /// Replace the text of the single selected shape.
+#export_name("ui_set_shape_text")
 pub fn ui_set_shape_text(text : String) -> Unit {
   match selected_one() {
     Some(s) => {
@@ -155,6 +159,7 @@ pub fn ui_set_shape_text(text : String) -> Unit {
 
 ///|
 /// Rename the label of the selected connector.
+#export_name("ui_set_edge_label")
 pub fn ui_set_edge_label(label : String) -> Unit {
   for e in app_state.scene.edges {
     if e.id == app_state.sel_edge {
@@ -169,6 +174,7 @@ pub fn ui_set_edge_label(label : String) -> Unit {
 
 ///|
 /// Zoom by a factor, anchored at the canvas centre.
+#export_name("ui_zoom")
 pub fn ui_zoom(factor : Double) -> Unit {
   if factor <= 0.0 {
     return
@@ -196,6 +202,7 @@ pub fn ui_zoom(factor : Double) -> Unit {
 
 ///|
 /// Jump back to 100% zoom around the view centre.
+#export_name("ui_zoom_reset")
 pub fn ui_zoom_reset() -> Unit {
   let c = ffi_dom_canvas("board")
   let w = ffi_client_width(c)
@@ -211,6 +218,7 @@ pub fn ui_zoom_reset() -> Unit {
 
 ///|
 /// Align the selection (left | hcenter | right | top | vcenter | bottom).
+#export_name("ui_align")
 pub fn ui_align(mode : String) -> Unit {
   if app_state.sel.length() < 2 {
     ffi_status("对齐需要选中至少 2 个图形")
@@ -225,6 +233,7 @@ pub fn ui_align(mode : String) -> Unit {
 
 ///|
 /// Change stacking order (front | back | forward | backward).
+#export_name("ui_layer")
 pub fn ui_layer(op : String) -> Unit {
   if app_state.sel.length() == 0 {
     ffi_status("请先选中图形")
@@ -240,6 +249,7 @@ pub fn ui_layer(op : String) -> Unit {
 
 ///|
 /// Re-run automatic layout with Eclipse Layout Kernel.
+#export_name("ui_elk_layout")
 pub fn ui_elk_layout(algorithm : String) -> Unit {
   let dir = "DOWN"
   snapshot()
@@ -255,6 +265,7 @@ pub fn ui_elk_layout(algorithm : String) -> Unit {
 
 ///|
 /// Which algorithms the bundled ELK engine reports.
+#export_name("ui_elk_algorithms")
 pub fn ui_elk_algorithms() -> String {
   let b = StringBuilder(capacity=128)
   b.write_string("[")
@@ -273,6 +284,7 @@ pub fn ui_elk_algorithms() -> String {
 
 ///|
 /// Group the current selection so it selects and moves as one.
+#export_name("ui_group")
 pub fn ui_group() -> Unit {
   if app_state.sel.length() < 2 {
     ffi_status("组合需要选中至少 2 个图形")
@@ -290,6 +302,7 @@ pub fn ui_group() -> Unit {
 
 ///|
 /// Break the selection out of its groups.
+#export_name("ui_ungroup")
 pub fn ui_ungroup() -> Unit {
   snapshot()
   if ungroup_selection(app_state) {
@@ -308,6 +321,7 @@ pub fn ui_ungroup() -> Unit {
 
 ///|
 /// Insert a bar or line chart from `label,value` text at the view centre.
+#export_name("ui_insert_chart")
 pub fn ui_insert_chart(data : String, kind : String) -> Unit {
   let series = @k.parse_series(data)
   if series.values.length() == 0 {
@@ -336,6 +350,7 @@ pub fn ui_insert_chart(data : String, kind : String) -> Unit {
 
 ///|
 /// Insert a gantt block from `task,start,duration` text.
+#export_name("ui_insert_gantt")
 pub fn ui_insert_gantt(data : String) -> Unit {
   let tasks = @k.parse_gantt(data)
   if tasks.length() == 0 {
@@ -362,6 +377,7 @@ pub fn ui_insert_gantt(data : String) -> Unit {
 
 ///|
 /// Insert a whiteboard stroke run from `x,y x,y ...` text.
+#export_name("ui_insert_strokes")
 pub fn ui_insert_strokes(data : String) -> Unit {
   let strokes = @k.parse_strokes(data)
   if strokes.length() == 0 {
@@ -380,6 +396,7 @@ pub fn ui_insert_strokes(data : String) -> Unit {
 
 ///|
 /// Replace the document with a poster artboard of the given size.
+#export_name("ui_new_poster")
 pub fn ui_new_poster(size : String) -> Unit {
   let dims = match size {
     "A3" => (1191.0, 1684.0)
@@ -405,6 +422,7 @@ pub fn ui_new_poster(size : String) -> Unit {
 
 ///|
 /// Replace the data series of the selected chart. Input is \label,value\ text.
+#export_name("ui_set_chart_data")
 pub fn ui_set_chart_data(text : String) -> Unit {
   match selected_one() {
     Some(s) =>
@@ -443,6 +461,7 @@ pub fn ui_set_chart_data(text : String) -> Unit {
 
 ///|
 /// Switch the selected chart between bar and line.
+#export_name("ui_set_chart_type")
 pub fn ui_set_chart_type(kind : String) -> Unit {
   match selected_one() {
     Some(s) =>
@@ -469,6 +488,7 @@ pub fn ui_set_chart_type(kind : String) -> Unit {
 
 ///|
 /// Shift the selected gantt bar on the time axis.
+#export_name("ui_set_gantt_span")
 pub fn ui_set_gantt_span(start : Double, duration : Double) -> Unit {
   match selected_one() {
     Some(s) =>
@@ -489,6 +509,7 @@ pub fn ui_set_gantt_span(start : Double, duration : Double) -> Unit {
 
 ///|
 /// Set the rotation (degrees) of every selected shape.
+#export_name("ui_set_angle")
 pub fn ui_set_angle(degrees : Double) -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -509,6 +530,7 @@ pub fn ui_set_angle(degrees : Double) -> Unit {
 
 ///|
 /// Rotate the selection by a delta, handy for +/- buttons.
+#export_name("ui_rotate_by")
 pub fn ui_rotate_by(delta : Double) -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -528,6 +550,7 @@ pub fn ui_rotate_by(delta : Double) -> Unit {
 
 ///|
 /// Select shapes by id, comma separated (shell / test facing).
+#export_name("ui_select_ids")
 pub fn ui_select_ids(csv : String) -> Unit {
   let ids : Array[Int32] = []
   for part in csv.split(",") {
@@ -566,6 +589,7 @@ fn parse_int_text(s : String) -> Int32 {
 
 ///|
 /// Read back the current selection, comma separated.
+#export_name("ui_selected_ids")
 pub fn ui_selected_ids() -> String {
   let b = StringBuilder(capacity=32)
   for i = 0; i < app_state.sel.length(); i = i + 1 {
@@ -583,6 +607,7 @@ pub fn ui_selected_ids() -> String {
 
 ///|
 /// Copy the current selection into the clipboard. Returns how many shapes.
+#export_name("ui_copy")
 pub fn ui_copy() -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -595,6 +620,7 @@ pub fn ui_copy() -> Unit {
 
 ///|
 /// Paste the clipboard with a small offset so the copy is visible.
+#export_name("ui_paste")
 pub fn ui_paste() -> Unit {
   if @k.clipboard_len(app_state.clipboard) == 0 {
     ffi_status("剪贴板为空")
@@ -611,6 +637,7 @@ pub fn ui_paste() -> Unit {
 
 ///|
 /// Cut = copy + delete.
+#export_name("ui_cut")
 pub fn ui_cut() -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -642,6 +669,7 @@ pub fn ui_cut() -> Unit {
 
 ///|
 /// Duplicate in place, offset so both are visible.
+#export_name("ui_duplicate")
 pub fn ui_duplicate() -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -660,6 +688,7 @@ pub fn ui_duplicate() -> Unit {
 
 ///|
 /// Move the selection by a delta (arrow keys). `big` doubles the step.
+#export_name("ui_nudge")
 pub fn ui_nudge(dx : Double, dy : Double) -> Unit {
   let ids = app_state.sel
   if ids.length() == 0 {
@@ -673,6 +702,7 @@ pub fn ui_nudge(dx : Double, dy : Double) -> Unit {
 
 ///|
 /// True when there is something on the clipboard.
+#export_name("ui_clipboard_empty")
 pub fn ui_clipboard_empty() -> Bool {
   @k.clipboard_len(app_state.clipboard) == 0
 }

@@ -125,6 +125,7 @@ fn tool_kind(t : String) -> @k.ShapeKind {
 }
 
 ///|
+#export_name("ui_set_tool")
 pub fn ui_set_tool(name : String) -> Unit {
   app_state.tool = name
   sel_clear(app_state)
@@ -610,6 +611,7 @@ fn on_key(key : String, ctrl : Bool, shift : Bool) -> Unit {
 // ---------------------------------------------------------------------------
 
 ///|
+#export_name("boot")
 pub fn boot() -> Unit {
   let saved = ffi_local_get(storage_key)
   let restored = if saved.length() > 0 { docs_from_json(saved) } else { false }
@@ -646,41 +648,49 @@ pub fn boot() -> Unit {
 // ---------------------------------------------------------------------------
 
 ///|
+#export_name("ui_new_doc")
 pub fn ui_new_doc() -> Unit {
   new_doc()
 }
 
 ///|
+#export_name("ui_switch_doc")
 pub fn ui_switch_doc(i : Int32) -> Unit {
   switch_doc(i)
 }
 
 ///|
+#export_name("ui_close_doc")
 pub fn ui_close_doc(i : Int32) -> Unit {
   close_doc(i)
 }
 
 ///|
+#export_name("ui_rename_doc")
 pub fn ui_rename_doc(name : String) -> Unit {
   rename_doc(app_state.active, name)
 }
 
 ///|
+#export_name("ui_docs_json")
 pub fn ui_docs_json() -> String {
   docs_summary_json()
 }
 
 ///|
+#export_name("ui_undo")
 pub fn ui_undo() -> Unit {
   undo()
 }
 
 ///|
+#export_name("ui_redo")
 pub fn ui_redo() -> Unit {
   redo()
 }
 
 ///|
+#export_name("ui_save")
 pub fn ui_save() -> Unit {
   persist()
   ffi_status("已保存到浏览器本地存储")
@@ -688,6 +698,7 @@ pub fn ui_save() -> Unit {
 
 ///|
 /// Export SVG for the requested range ("all" / "selection" / "viewport").
+#export_name("ui_export_svg")
 pub fn ui_export_svg(mode : String) -> Unit {
   let r = range_from_name(mode)
   let pad = match r {
@@ -701,11 +712,13 @@ pub fn ui_export_svg(mode : String) -> Unit {
 
 ///|
 /// Export PNG at 2x for the requested range.
+#export_name("ui_export_png")
 pub fn ui_export_png(mode : String) -> Unit {
   export_png_range(range_from_name(mode), 2.0)
 }
 
 ///|
+#export_name("ui_clear")
 pub fn ui_clear() -> Unit {
   snapshot()
   @k.clear_scene(app_state.scene)
@@ -721,11 +734,13 @@ pub fn ui_clear() -> Unit {
 /// Shells use this before mutating the document outside the editor's own
 /// gestures (file import, scripted edits), so one undo returns to the state the
 /// user saw rather than to a half-applied paste.
+#export_name("ui_snapshot")
 pub fn ui_snapshot() -> Unit {
   snapshot()
 }
 
 ///|
+#export_name("ui_demo")
 pub fn ui_demo() -> Unit {
   snapshot()
   app_state.scene = @k.demo_scene()
@@ -739,6 +754,7 @@ pub fn ui_demo() -> Unit {
 }
 
 ///|
+#export_name("ui_delete")
 pub fn ui_delete() -> Unit {
   delete_selected()
 }
@@ -756,6 +772,7 @@ fn begin_arrange() -> Bool {
 
 ///|
 /// Equal horizontal spacing across the selection.
+#export_name("ui_distribute_h")
 pub fn ui_distribute_h() -> Unit {
   if !begin_arrange() {
     return
@@ -768,6 +785,7 @@ pub fn ui_distribute_h() -> Unit {
 
 ///|
 /// Equal vertical spacing across the selection.
+#export_name("ui_distribute_v")
 pub fn ui_distribute_v() -> Unit {
   if !begin_arrange() {
     return
@@ -780,6 +798,7 @@ pub fn ui_distribute_v() -> Unit {
 
 ///|
 /// Fit all shapes into the viewport.
+#export_name("ui_fit")
 pub fn ui_fit() -> Unit {
   let c = ffi_dom_canvas("board")
   let w = ffi_client_width(c)
@@ -872,12 +891,14 @@ fn import_text(text : String, name : String) -> Unit {
 
 ///|
 /// Open a `.moondraw` (JSON) or `.mmd` / Mermaid file from disk.
+#export_name("ui_open_file")
 pub fn ui_open_file() -> Unit {
   ffi_open_file(".moondraw,.json,.mmd,.mermaid,.txt,.md", import_text)
 }
 
 ///|
 /// Save the document as a `.moondraw` file (JSON on disk).
+#export_name("ui_save_file")
 pub fn ui_save_file() -> Unit {
   ffi_download_text(
     "moondraw.moondraw",
@@ -889,6 +910,7 @@ pub fn ui_save_file() -> Unit {
 
 ///|
 /// Import Mermaid source supplied by the page (used by the test harness).
+#export_name("ui_import_mermaid")
 pub fn ui_import_mermaid(text : String) -> Unit {
   import_text(text, "inline.mmd")
 }
