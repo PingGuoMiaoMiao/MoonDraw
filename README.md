@@ -285,6 +285,20 @@ shell/
 
 构建产物会把 `moonbit-community/elk`（EPL-2.0）内联进单文件，分发义务与源码出处见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
+## 纯内核路径
+
+src/kernel_demo 只依赖 moondraw/kernel 与 moondraw/elk_layout，不引编辑器、不碰 DOM、无 FFI：
+
+`ash
+moon run src/kernel_demo --target native   # 与 js 目标输出一致
+`
+
+它跑完 parse → layout → svg 并打印产物，两个后端产生同一份 SVG。
+这说明引擎可以独立使用——编辑器只是它的一个消费方。
+
+> moondraw/app 是浏览器产物，导出经 iife 暴露为 window.ui_*，
+> 不提供 MoonBit 侧 API；需要库接口请用 moondraw/kernel。
+
 ## 开发与验证
 
 持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。工具链装当前发行版，

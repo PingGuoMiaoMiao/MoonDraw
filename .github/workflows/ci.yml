@@ -78,6 +78,15 @@ jobs:
           "$CLI" gantt examples/flow/plan.csv /tmp/gantt.svg
           test -s /tmp/gantt.svg
 
+      - name: Engine-only demo (no editor, no DOM)
+        run: |
+          # The same package on both backends: the core does not need the page.
+          moon run src/kernel_demo --target native > /tmp/demo-native.txt
+          moon run src/kernel_demo --target js > /tmp/demo-js.txt
+          grep -q 'layered/DOWN' /tmp/demo-native.txt
+          grep -q 'layered/DOWN' /tmp/demo-js.txt
+          test -s /tmp/demo-native.txt
+
   licence:
     # Separate job so a licence regression is unmistakable in the run summary.
     runs-on: ubuntu-latest

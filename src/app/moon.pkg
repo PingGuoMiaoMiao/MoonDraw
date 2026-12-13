@@ -1,14 +1,28 @@
 import {
   "PingGuoMiaoMiao/moondraw/kernel" @k,
-  "PingGuoMiaoMiao/moondraw/elk_layout",
+  "PingGuoMiaoMiao/moondraw/elk_layout" @elk_layout,
 }
 
-supported_targets = "+js"
+// NOTE: this package is a **browser artefact, not a reusable library**.
+//
+// It is a `foreign_library` because its public functions are published through
+// `#export_name` to the JS link step: the page calls them as `window.ui_*`.
+// MoonBit code cannot `import` them, and that is intended — the reusable API is
+// `moondraw/kernel` (pure, zero FFI, builds on js and native). See
+// `src/kernel_demo` for a consumer of the engine that does not involve the
+// editor at all.
+//
+// Keeping the split explicit matters: it is what lets the same core run as a
+// native CLI with no browser in sight.
 
-// A library whose exports the iife link step publishes to the page.
+supported_targets = "+js"
 pkgtype(kind: "foreign_library")
 
 options(
   targets: { "ffi.mbt": [ "js" ] },
-  link: { "js": { "format": "iife" } },
+  link: {
+    "js": {
+      "format": "iife",
+    },
+  },
 )

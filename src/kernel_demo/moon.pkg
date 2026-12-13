@@ -1,0 +1,7 @@
+import {
+  "PingGuoMiaoMiao/moondraw/kernel" @k,
+  "PingGuoMiaoMiao/moondraw/elk_layout" @elk_layout,
+}
+
+// Engine-only demo: no `app`, no DOM, no FFI. Runs on js and native alike.
+pkgtype(kind: "executable")

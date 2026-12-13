@@ -249,6 +249,17 @@ if ($untracked.Count -eq 0) {
 } else {
   Fail ('licence files exist but are not git-tracked: ' + ($untracked -join ', '))
 }
+# --- proposal metrics stay in sync with the tree ----------------------------
+# These numbers drifted twice; deriving them from one script and checking here
+# makes a stale document impossible to ship.
+Section 'proposal metrics'
+$sync = Join-Path $PSScriptRoot 'sync-metrics.ps1'
+$out = & pwsh -NoProfile -File $sync -Check 2>&1
+if ($LASTEXITCODE -eq 0) {
+  Ok (($out | Select-Object -Last 1) -replace 'proposal metrics up to date: ', '')
+} else {
+  Fail ('proposal metrics stale; run tools/sync-metrics.ps1: ' + ($out -join ' '))
+}
 # --- end-to-end -------------------------------------------------------------
 if (-not $SkipE2E) {
   Section 'cdp end-to-end'
