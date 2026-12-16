@@ -4,10 +4,13 @@
 // not import `app`, does not touch the DOM, and has no FFI, so the same code
 // runs on the js and native backends.
 //
-// The whole report is assembled with explicit "\n" separators and printed once.
-// `println` per line would emit the platform newline, which makes the native
-// and js outputs differ by 12 carriage returns on Windows — a line-ending
-// artefact, not a result difference, but enough to defeat a byte comparison.
+// The two backends produce the same bytes, with one exception: on Windows the
+// native runtime writes "\n" to a text stream as CRLF, so native output carries
+// 12 extra carriage returns (measured: 5037 bytes vs 5025 for this sample).
+// That is a stdout blocked-newline translation, not a difference in the diagram.
+// The `Engine-only demo` step in .github/workflows/ci.yml strips "\r" before
+// comparing the two outputs, which is what makes the equality assertion exact
+// rather than approximate.
 
 ///|
 /// Sample input, kept inline so the demo needs no file IO on either backend.
