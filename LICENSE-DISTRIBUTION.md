@@ -8,7 +8,7 @@ MoonDraw 是编译后的 MoonBit 程序，任何一个发布物里都同时含�
 | 组件 | 许可 | 义务 | 本文对应材料 |
 |---|---|---|---|
 | MoonDraw 自身代码 | **MIT** | 附版权与许可文本 | `LICENSE` |
-| `moonbitlang/core` 标准库 | **Apache-2.0** | §4(a) 附许可副本；§4(d) 附 NOTICE | `LICENSE-APACHE-2.0.txt`、`NOTICE-APACHE-2.0-moonbit-core.txt` |
+| `moonbitlang/core` 标准库 | **Apache-2.0** | §4(a) 附许可副本；§4(d) 附 NOTICE | **页面内嵌全文** + 随附 `LICENSE-APACHE-2.0.txt`、`NOTICE-APACHE-2.0-moonbit-core.txt` |
 | `moonbit-community/elk` 布局引擎 | **EPL-2.0** | §3.2 告知源码获取方式 | 本文「三、」节 + `LICENSE-EPL-2.0.txt` |
 
 ---
@@ -54,8 +54,8 @@ SOFTWARE.
 | 当前工具链版本 | 0.1.20261104 |
 | 版权 | International Digital Economy Academy（<https://www.idea.edu.cn/>） |
 | 许可 | **Apache License, Version 2.0** |
-| 许可副本 | [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt) —— 满足 §4(a) |
-| 归属声明 | [`NOTICE-APACHE-2.0-moonbit-core.txt`](NOTICE-APACHE-2.0-moonbit-core.txt) —— 满足 §4(d) |
+| 许可副本 | **全文内嵌于页面本身**（下方「许可全文」）；同一文本亦随附 [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt) —— 满足 §4(a) |
+| 归属声明 | **全文内嵌于页面本身**；同一文本亦随附 [`NOTICE-APACHE-2.0-moonbit-core.txt`](NOTICE-APACHE-2.0-moonbit-core.txt) —— 满足 §4(d) |
 | 源码 | <https://github.com/moonbitlang/core> |
 
 ### 为什么必须附 NOTICE

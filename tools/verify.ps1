@@ -4,6 +4,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# The CLI prints UTF-8 Chinese; a GBK console would garble it and turn the
+# string matches below into false failures. Idempotent, and a no-op on UTF-8.
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new()
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $script:fail = 0
@@ -95,6 +98,21 @@ if ($LASTEXITCODE -ne 0) {
       Fail ('cli deps unexpected: ' + ($depsRes -join ' '))
     }
     Remove-Item $depsOut -Force -ErrorAction SilentlyContinue
+
+  # The proposal quotes the deps numbers; a new package changes them. Compare
+  # against what the CLI just reported so a stale document fails here.
+  $depsLine = ($depsRes | Select-Object -First 1)
+  if ($depsLine -match '包 (\d+) · 依赖 (\d+) · 最大入度 (\d+) · 最大出度 (\d+)') {
+    $needle = "$($Matches[1]) 包 / $($Matches[2]) 依赖 / 最大入度 $($Matches[3]) / 最大出度 $($Matches[4])"
+    $propPath = Join-Path $root '申报书-2026-12.md'
+    if ((Get-Content -Raw -Encoding UTF8 $propPath).Contains($needle)) {
+      Ok ('proposal deps numbers match: ' + $needle)
+    } else {
+      Fail ('proposal deps numbers stale, expected: ' + $needle)
+    }
+  } else {
+    Fail ('could not parse deps output: ' + $depsLine)
+  }
     # chart / gantt / poster: the three content types beyond diagrams
     $sales = Join-Path $root 'examples\flow\sales.csv'
     $tasks = Join-Path $root 'examples\flow\plan.csv'

@@ -84,6 +84,21 @@ jobs:
           "$CLI" gantt examples/flow/plan.csv /tmp/gantt.svg
           test -s /tmp/gantt.svg
 
+      - name: Proposal deps numbers match the tree
+        # The proposal quotes "N 包 / N 依赖 / 最大入度 N / 最大出度 N" from this
+        # very command; adding a package changes it, so compare instead of
+        # trusting the document.
+        run: |
+          CLI=_build/native/release/build/cli/cli.exe
+          out=$(./$CLI deps . 2>&1 | head -n1)
+          echo "$out"
+          nums=$(printf '%s' "$out" | sed -E 's/^包 ([0-9]+) · 依赖 ([0-9]+) · 最大入度 ([0-9]+) · 最大出度 ([0-9]+)$/\1 包 \/ \2 依赖 \/ 最大入度 \3 \/ 最大出度 \4/')
+          echo "expected in proposal: $nums"
+          if ! grep -qF "$nums" 申报书-2026-12.md; then
+            echo "::error::proposal quotes different deps numbers; update it"
+            exit 1
+          fi
+
       - name: Engine-only demo (no editor, no DOM)
         run: |
           # The same package on both backends must produce the same bytes.
@@ -120,13 +135,18 @@ jobs:
         run: |
           page=docs/index.html
           test -s "$page"
+          # Body text first: a filename alone satisfies nothing. These four
+          # were the ones missing when the page only linked to sibling files.
           for needle in \
+            "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION" \
+            "Licensed under the Apache License, Version 2.0" \
+            "This product includes software developed at" \
+            "Eclipse Public License - v 2.0" \
             "MoonDraw — distribution notice" \
             "Apache License" \
             "International Digital Economy Academy" \
             "LICENSE-APACHE-2.0.txt" \
             "NOTICE-APACHE-2.0-moonbit-core.txt" \
-            "Eclipse Public License 2.0" \
             "moonbit-community/moon_elk" \
             "LICENSE-DISTRIBUTION.md"
           do
