@@ -127,14 +127,17 @@ v8 / fdlibm（Sun Microsystems）并保留了其许可声明。Apache-2.0 §4(d)
 pwsh tools/verify.ps1
 ```
 
-脚本对每个产物检查 14 项必需字符串，其中包括：
+脚本对每个产物检查 16 项必需字符串，其中包括：
 
 - `MoonDraw — distribution notice`（头部声明存在）
-- `Apache License` / `Version 2.0` / `International Digital Economy Academy`
-- `LICENSE-APACHE-2.0.txt` / `NOTICE-APACHE-2.0-moonbit-core.txt`
-- `Eclipse Public License 2.0` / `moonbit-community/elk <版本>` /
-  `github.com/moonbit-community/moon_elk` / `eclipse.org/legal/epl-2.0`
-- `Copyright (c) 2026` / `LICENSE-DISTRIBUTION.md`
+- `TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION` /
+  `Licensed under the Apache License, Version 2.0`（Apache-2.0 正文）
+- `This product includes software developed at` / `International Digital Economy Academy`
+- `Eclipse Public License - v 2.0` / `eclipse.org/legal/epl-2.0`
+- `Permission is hereby granted, free of charge`（MIT 正文）
+- `LICENSE-APACHE-2.0.txt` / `NOTICE-APACHE-2.0-moonbit-core.txt` /
+  `LICENSE-DISTRIBUTION.md` / `moonbit-community/elk <版本>` /
+  `github.com/moonbit-community/moon_elk` / `Copyright (c) 2026`
 
 并检查每个产物目录下随附的 6 个许可文件是否存在且被 git 跟踪。
 
