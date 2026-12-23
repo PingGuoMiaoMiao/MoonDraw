@@ -309,20 +309,21 @@ moon run src/kernel_demo --target native   # 与 js 目标输出一致
 
 ## 开发与验证
 
-持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。工具链装当前发行版，
-并**强制 `moonc` 不低于 0.10.7**（低于即失败）；每次运行都会打印实际版本，结果可据日志复现。
-CI 与本地执行同一组检查：
+持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**权威清单以该文件为准**。
+工具链装当前发行版，并**强制 `moonc` 不低于 0.10.7**（低于即失败）；每次运行都会打印实际版本，
+结果可据日志复现。CI 共三个 job：
+
+| job | 平台 | 覆盖内容 |
+|---|---|---|
+| `verify` | ubuntu | `moon fmt --check`；`moon check --deny-warn`（js + native）；`moon test`（js + native）；CLI 冒烟与退出码契约；申报书度量一致；`deps` 数字与申报书一致；版本号四处一致；示例 SVG 与当前 CLI 输出一致；纯内核示例双后端输出逐字节一致 |
+| `licence` | ubuntu | 重建 `docs/index.html` 并校验与仓库版本一致；检查许可正文与声明字符串、5 个随附许可文件 |
+| `e2e` | ubuntu | `moon build --target js --release` 后用 headless Chrome（CDP）跑 `tools/cdp-e2e.ps1` |
+
+本地一键验证（与 CI 同一条命令链）：
 
 ```bash
-moon fmt --check                       # 格式
-moon check --deny-warn --target js     # 警告视为错误
-moon check --deny-warn --target native
-moon test --target js                  # 147 项
-moon test --target native              # 96 项
-
-moon build src/cli --target native --release
-_build/native/release/build/cli/cli.exe check examples/flow/cycle.mmd
+pwsh tools/verify.ps1            # 全量；没有 Chrome 时用 -SkipE2E
 ```
 
-第二个 job 校验分发物的许可：构建网页产物后检查许可正文与声明字符串（Apache-2.0、NOTICE、
+`verify.ps1` 许可一节校验：分发物构建后检查许可正文与声明字符串（Apache-2.0、NOTICE、
 EPL、MIT）与 5 个随附许可文件，缺一即失败；发布脚本写入前对 16 项字符串做断言。

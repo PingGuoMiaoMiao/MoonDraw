@@ -92,13 +92,18 @@ jobs:
           "$CLI" render /tmp/bad.mmd /tmp/bad.svg; bad=$?
           "$CLI" nonsense > /dev/null; usage=$?
           "$CLI" render > /dev/null; missing=$?
+          "$CLI" render /tmp/definitely-missing.mmd /tmp/x.svg > /tmp/miss.txt 2>&1; miss=$?
           set -e
-          echo "exit codes: cycle=$cyc acyclic=$acyc bad-input=$bad usage=$usage missing-arg=$missing"
+          echo "exit codes: cycle=$cyc acyclic=$acyc bad-input=$bad usage=$usage missing-arg=$missing missing-file=$miss"
           test "$cyc" -eq 1
           test "$acyc" -eq 0
           test "$bad" -eq 1
           test "$usage" -eq 2
           test "$missing" -eq 2
+          test "$miss" -eq 1
+          grep -q '无法读取' /tmp/miss.txt
+          grep -q 'definitely-missing.mmd' /tmp/miss.txt
+          ! grep -q 'OSError' /tmp/miss.txt
 
           "$CLI" render examples/flow/ticket.mmd /tmp/out.svg
           test -s /tmp/out.svg
@@ -159,6 +164,16 @@ jobs:
           moon update
           pwsh -NoProfile -File tools/publish-pages.ps1
 
+      - name: Committed page matches a fresh build
+        # publish-pages.ps1 just rebuilt docs/index.html from this checkout.
+        # Any diff means the committed page is stale and Pages would serve it.
+        run: |
+          if ! git diff --quiet -- docs/index.html; then
+            echo "::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit"
+            git --no-pager diff --stat -- docs/index.html
+            exit 1
+          fi
+
       - name: Distribution notice is present in the shipped page
         run: |
           page=docs/index.html
@@ -214,3 +229,22 @@ jobs:
           echo "chrome=$CHROME"
           test -n "$CHROME"
           pwsh -NoProfile -File tools/cdp-e2e.ps1 -Chrome "$CHROME" -Url "file://$GITHUB_WORKSPACE/index.html"
+
+  windows:
+    # Windows is a shipped target (portable exe + PowerShell tooling); ubuntu-only
+    # CI misses CRLF, console-encoding and path-separator regressions.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        shell: pwsh
+        run: |
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          Join-Path $env:USERPROFILE '.moon\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Sync mooncakes registry
+        run: moon update
+
+      - name: Verify on Windows (CLI, exit codes, deps numbers, scripts; no browser e2e)
+        run: pwsh -NoProfile -File tools/verify.ps1 -SkipE2E

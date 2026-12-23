@@ -311,6 +311,36 @@ fn is_known_command(cmd : String) -> Bool {
 }
 
 ///|
+/// Read a text file, printing a readable message with the path when it fails.
+async fn read_text_or_report(path : String) -> String? {
+  let k = @fs.kind(path) catch { _ => @fs.FileKind::Unknown }
+  match k {
+    @fs.FileKind::Directory => {
+      println("无法读取 " + path + "：这是目录，不是文件")
+      None
+    }
+    @fs.FileKind::Unknown => {
+      println("无法读取 " + path + "：文件不存在或不可读")
+      None
+    }
+    _ => Some(@fs.read_file(path).text() catch { _ => "" })
+  }
+}
+
+///|
+/// Write a text file, printing a readable message with the path when it fails.
+async fn write_text_or_report(path : String, content : String) -> Bool {
+  let mut ok = true
+  @fs.write_file(path, content) catch {
+    _ => ok = false
+  }
+  if !ok {
+    println("无法写入 " + path + "：路径无效或没有写入权限")
+  }
+  ok
+}
+
+///|
 async fn run(args : Array[String]) -> Int32 {
   if args.length() < 2 {
     usage()
@@ -362,7 +392,10 @@ async fn run(args : Array[String]) -> Int32 {
       println("缺少输入或输出文件")
       return 2
     }
-    let text = @fs.read_file(pos[1]).text() catch { _ => "" }
+    let text = match read_text_or_report(pos[1]) {
+      Some(t) => t
+      None => return 1
+    }
     let strokes = @k.parse_strokes(text)
     if strokes.length() == 0 {
       println("解析失败：期望每行 `x,y x,y x,y`")
@@ -370,7 +403,9 @@ async fn run(args : Array[String]) -> Int32 {
     }
     let color = if given.algorithm == "red" { "#e2162a" } else { "#171717" }
     let scene = @k.scene_from_strokes(strokes, color)
-    @fs.write_file(pos[2], @k.scene_to_svg(scene))
+    if !write_text_or_report(pos[2], @k.scene_to_svg(scene)) {
+      return 1
+    }
     println(
       "白板 · " +
       strokes.length().to_string() +
@@ -388,7 +423,9 @@ async fn run(args : Array[String]) -> Int32 {
     let scene = @k.new_scene()
     let _ = @k.add_artboard(scene, "画板", size.0, size.1)
     if pos.length() >= 2 {
-      @fs.write_file(pos[1], @k.scene_to_svg(scene))
+      if !write_text_or_report(pos[1], @k.scene_to_svg(scene)) {
+        return 1
+      }
       println(
         "已写入 " +
         pos[1] +
@@ -408,7 +445,10 @@ async fn run(args : Array[String]) -> Int32 {
       println("缺少输入或输出文件")
       return 2
     }
-    let text = @fs.read_file(pos[1]).text() catch { _ => "" }
+    let text = match read_text_or_report(pos[1]) {
+      Some(t) => t
+      None => return 1
+    }
     let scene = @k.new_scene()
     if cmd == "chart" {
       let series = @k.parse_series(text)
@@ -434,7 +474,9 @@ async fn run(args : Array[String]) -> Int32 {
       @k.add_gantt(scene, tasks, 0.0, 0.0, 420.0)
       println("甘特图 · " + tasks.length().to_string() + " 个任务")
     }
-    @fs.write_file(pos[2], @k.scene_to_svg(scene))
+    if !write_text_or_report(pos[2], @k.scene_to_svg(scene)) {
+      return 1
+    }
     println("已写入 " + pos[2])
     return 0
   }
@@ -463,7 +505,9 @@ async fn run(args : Array[String]) -> Int32 {
     }
     if pos.length() >= 3 {
       let svg = @k.scene_to_svg(scene)
-      @fs.write_file(pos[2], svg)
+      if !write_text_or_report(pos[2], svg) {
+        return 1
+      }
       println("已写入 " + pos[2])
     } else {
       for s in scene.shapes {
@@ -480,7 +524,10 @@ async fn run(args : Array[String]) -> Int32 {
     }
     return 0
   }
-  let src = @fs.read_file(input).text()
+  let src = match read_text_or_report(input) {
+    Some(s) => s
+    None => return 1
+  }
   let scene = if input.has_suffix(".moondraw") || input.has_suffix(".json") {
     // a saved document: parse with the kernel's FFI-free reader
     match @k.parse_json_text(src) {
@@ -542,7 +589,9 @@ async fn run(args : Array[String]) -> Int32 {
         return 2
       }
       let svg = @k.scene_to_svg(scene)
-      @fs.write_file(pos[2], svg)
+      if !write_text_or_report(pos[2], svg) {
+        return 1
+      }
       println("已写入 " + pos[2] + " · " + check_graph(scene).to_string())
     }
   }

@@ -216,7 +216,21 @@ if (Test-Path $cliExe) {
   Set-Content -Path $badFile -Value '' -Encoding UTF8
   $null = & $cliExe render $badFile (Join-Path $root 'examples\flow\_verify_bad.svg') 2>&1
   if ($LASTEXITCODE -eq 1) { Ok 'bad input -> 1' } else { Fail ('bad input expected 1, got ' + $LASTEXITCODE) }
-  Remove-Item $badFile, (Join-Path $root 'examples\flow\_verify_bad.svg'), (Join-Path $root 'examples\flow\_verify_ec.svg') -Force -ErrorAction SilentlyContinue
+  # unreadable input must give a readable message that names the path - never a
+  # raw OSError trace.
+  $missPath = Join-Path $root 'examples\flow\_verify_missing.mmd'
+  $missOut = & $cliExe render $missPath (Join-Path $root 'examples\flow\_verify_missing.svg') 2>&1
+  $missText = ($missOut | Out-String).Trim()
+  if ($LASTEXITCODE -ne 1) {
+    Fail ('missing input expected 1, got ' + $LASTEXITCODE)
+  } elseif ($missText -match 'OSError') {
+    Fail ('missing input leaked raw OSError: ' + $missText)
+  } elseif (($missText -notmatch '无法读取') -or (-not $missText.Contains($missPath))) {
+    Fail ('missing input message not readable or pathless: ' + $missText)
+  } else {
+    Ok 'missing input -> readable message with path, exit 1'
+  }
+  Remove-Item $badFile, (Join-Path $root 'examples\flow\_verify_bad.svg'), (Join-Path $root 'examples\flow\_verify_ec.svg'), (Join-Path $root 'examples\flow\_verify_missing.svg') -Force -ErrorAction SilentlyContinue
 } else {
   Fail 'cli binary missing for exit-code checks'
 }
