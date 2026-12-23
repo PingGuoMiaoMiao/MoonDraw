@@ -81,6 +81,16 @@ fn compute_depths(
 
 ///|
 /// Build an editable Scene from a parsed Mermaid document.
+///
+/// ```mbt check
+/// test {
+///   let doc = @kernel.parse_mermaid("flowchart LR\n A[开始] --> B{判断}")
+///   let sc = @kernel.scene_from_mermaid(doc)
+///   assert_eq(sc.shapes.length(), 2)
+///   assert_eq(sc.edges.length(), 1)
+///   assert_eq(sc.shapes[0].text, "开始")
+/// }
+/// ```
 pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
   let sc = new_scene()
   let n = doc.nodes.length()

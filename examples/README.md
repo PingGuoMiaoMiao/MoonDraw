@@ -20,6 +20,12 @@ SVG: 2742 字节
 <svg xmlns="http://www.w3.org/2000/svg" width="426" height="778" ...>
 ```
 
+## ticket-export.mmd（Mermaid 导出示例）
+
+`moondraw mermaid examples/flow/ticket.mmd ticket-export.mmd` 的输出，展示
+`Scene -> Mermaid` 往返：节点键为 `N<id>`，形状与边标签保持可读。
+由 `tools/regen-examples.ps1` 生成并校验。
+
 ## 图形化界面
 
 `index.html` 本身就是示例：双击打开即见示例文档，工具栏有「Mermaid」按钮

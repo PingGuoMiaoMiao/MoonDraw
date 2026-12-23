@@ -98,6 +98,21 @@ if ($LASTEXITCODE -ne 0) {
       Fail ('cli deps unexpected: ' + ($depsRes -join ' '))
     }
     Remove-Item $depsOut -Force -ErrorAction SilentlyContinue
+    # mermaid export: scene -> Mermaid text, round-trips through check
+    $mmdOut = Join-Path $root 'examples\flow\_verify_export.mmd'
+    $mmdRes = & $cli mermaid $mmd $mmdOut 2>&1
+    if ((Test-Path $mmdOut) -and ((Get-Content -Raw $mmdOut) -match '(?m)^flowchart TD') -and (($mmdRes -join ' ') -match 'Mermaid TD')) {
+      $chk2 = & $cli check $mmdOut 2>&1
+      $chk2Code = $LASTEXITCODE
+      if ($chk2Code -eq 0 -and (($chk2 -join ' ') -match '节点 7 · 边 7')) {
+        Ok ('cli mermaid -> ' + (Get-Content -Raw $mmdOut).Length + ' chars, round-trip check passes')
+      } else {
+        Fail ('cli mermaid round-trip check failed: ' + ($chk2 -join ' '))
+      }
+    } else {
+      Fail ('cli mermaid unexpected: ' + ($mmdRes -join ' '))
+    }
+    Remove-Item $mmdOut -Force -ErrorAction SilentlyContinue
 
   # The proposal quotes the deps numbers; a new package changes them. Compare
   # against what the CLI just reported so a stale document fails here.

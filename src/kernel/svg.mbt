@@ -535,6 +535,19 @@ pub fn scene_to_svg_in(
 
 ///|
 /// Whole-document export (kept for compatibility with the unit tests).
+///
+/// Minimal headless pipeline without any FFI or DOM:
+///
+/// ```mbt check
+/// test {
+///   let doc = @kernel.parse_mermaid("flowchart TD\n A[开始] --> B[结束]")
+///   let sc = @kernel.scene_from_mermaid(doc)
+///   let svg = @kernel.scene_to_svg(sc)
+///   assert_true(svg.contains("<svg"))
+///   assert_true(svg.contains("开始"))
+///   assert_true(svg.contains("结束"))
+/// }
+/// ```
 pub fn scene_to_svg(scene : Scene) -> String {
   let b = scene_bounds(scene)
   let box = if b.2 - b.0 < 1.0 || b.3 - b.1 < 1.0 {

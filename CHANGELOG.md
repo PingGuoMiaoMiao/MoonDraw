@@ -2,6 +2,15 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.13.0 — 2026-12
+
+- **Mermaid 导出**：新增 `scene_to_mermaid` / `scene_to_mermaid_dir`（`kernel`），把场景导回可读的 Mermaid flowchart（节点键 `N<id>`，支持矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱的往返；非图形内容自动跳过）。
+- Mermaid 解析器补齐 `[/平行四边形/]`、`{{六边形}}`、`[(圆柱)]`、`(((圆)))` 与引号内括号；`%%` 仅作为行首注释。
+- CLI 新增第十个子命令 `moondraw mermaid <in.mmd|.moondraw> <out.mmd> [--direction TD|LR]`；`tools/verify.ps1` 与 CI 冒烟同步覆盖。
+- `kernel` 关键 API 增加 `mbt check` 文档测试（`scene_to_svg` / `scene_from_mermaid` / `scene_to_mermaid`），`moon test` 直接运行。
+- 新增往返示例 `examples/flow/ticket-export.mmd`（`tools/regen-examples.ps1` 校验）。
+- README 清理：合并重复的 Quickstart 段落，更新测试数量与已知限制（Mermaid 双向能力）。
+
 ## 0.12.13 — 2026-12
 
 - README 补充历史提交身份说明：早期 50 个提交使用本地占位邮箱 `moondraw@example.com`（未关联 GitHub 账号），作者均为本人；后续提交使用 GitHub noreply 地址。

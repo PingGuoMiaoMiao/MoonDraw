@@ -37,6 +37,7 @@ $cases = @(
   @{ Sub = 'render';     Out = '_from_moondraw.svg'; Args = @('{IN:sample.moondraw}', '{OUT}') }
   @{ Sub = 'poster';     Out = 'poster.svg';         Args = @('{OUT}') }
   @{ Sub = 'deps';       Out = 'deps.svg';           Args = @('{ROOT}', '{OUT}') }
+  @{ Sub = 'mermaid';    Out = 'ticket-export.mmd'; Args = @('{IN:ticket.mmd}', '{OUT}') }
 )
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('moondraw-regen-' + [guid]::NewGuid().ToString('N').Substring(0, 8))

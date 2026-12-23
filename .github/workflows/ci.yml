@@ -111,6 +111,11 @@ jobs:
           test -s /tmp/deps.svg
           "$CLI" gantt examples/flow/plan.csv /tmp/gantt.svg
           test -s /tmp/gantt.svg
+          "$CLI" mermaid examples/flow/ticket.mmd /tmp/exported.mmd
+          grep -q '^flowchart TD' /tmp/exported.mmd
+          grep -qF 'N1[收到工单]' /tmp/exported.mmd
+          "$CLI" mermaid /tmp/exported.mmd /tmp/exported-lr.mmd --direction LR
+          grep -q '^flowchart LR' /tmp/exported-lr.mmd
 
       - name: Proposal deps numbers match the tree
         # The proposal quotes "N 包 / N 依赖 / 最大入度 N / 最大出度 N" from this

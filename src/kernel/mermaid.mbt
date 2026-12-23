@@ -105,14 +105,20 @@ fn tokenize_line(line : String) -> Array[Seg] {
   let segs : Array[Seg] = []
   let mut cur : Array[Char] = []
   let mut depth = 0
+  let mut in_quote = false
   let mut i = 0
   while i < n {
     let ch = cs[i]
     if depth > 0 {
-      if is_bracket_open(ch) {
-        depth = depth + 1
-      } else if is_bracket_close(ch) {
-        depth = depth - 1
+      // Brackets inside a quoted label (A["a]b"]) do not change nesting.
+      if ch == '"' {
+        in_quote = !in_quote
+      } else if !in_quote {
+        if is_bracket_open(ch) {
+          depth = depth + 1
+        } else if is_bracket_close(ch) {
+          depth = depth - 1
+        }
       }
       cur.push(ch)
       i = i + 1
@@ -216,7 +222,8 @@ fn chars_to_string(cs : Array[Char]) -> String {
 }
 
 ///|
-/// Parse `A`, `A[Text]`, `B(Round)`, `B((Ellipse))`, `C{Diamond}`.
+/// Parse `A`, `A[Text]`, `B(Round)`, `B((Ellipse))`, `C{Diamond}`, plus the
+/// Mermaid shapes the exporter emits: `[/Para/]`, `{{Hex}}`, `[(Cyl)]`, `(((Circ)))`.
 fn parse_node_token(tok : String) -> (String, String, ShapeKind) {
   let cs = chars_of(tok)
   let n = cs.length()
@@ -237,19 +244,50 @@ fn parse_node_token(tok : String) -> (String, String, ShapeKind) {
   }
   let key = slice_str(cs, 0, open)
   let first = cs[open]
-  let kind = match first {
-    '{' => Diamond
-    '(' => if open + 1 < n && cs[open + 1] == '(' { Ellipse } else { Round }
-    _ => Rect
-  }
+  let mut kind = Rect
   let mut start = open + 1
-  match kind {
-    Ellipse => if start < n && cs[start] == '(' { start = start + 1 }
+  let mut para_arm = ' '
+  match first {
+    '{' =>
+      if start < n && cs[start] == '{' {
+        kind = Hexagon
+        start = start + 1
+      } else {
+        kind = Diamond
+      }
+    '(' =>
+      if start + 1 < n && cs[start] == '(' && cs[start + 1] == '(' {
+        kind = Circle
+        start = start + 2
+      } else if start < n && cs[start] == '(' {
+        kind = Ellipse
+        start = start + 1
+      } else {
+        kind = Round
+      }
+    '[' =>
+      if start < n && cs[start] == '(' {
+        kind = Cylinder
+        start = start + 1
+      } else if start < n && (cs[start] == '/' || cs[start] == '\\') {
+        kind = Parallelogram
+        para_arm = cs[start]
+        start = start + 1
+      } else {
+        kind = Rect
+      }
     _ => ()
   }
   let mut stop = n
   while stop > start && is_bracket_close(cs[stop - 1]) {
     stop = stop - 1
+  }
+  match kind {
+    Parallelogram =>
+      if stop > start && cs[stop - 1] == para_arm {
+        stop = stop - 1
+      }
+    _ => ()
   }
   let text = if start < stop {
     slice_str(cs, start, stop).trim().to_owned()
@@ -308,7 +346,8 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   let mut seen_header = false
   for raw in src.split("\n") {
     let mut line = raw.trim().to_owned()
-    if line.length() == 0 || line.contains("%%") {
+    // `%%` starts a comment line; inside a quoted label it is plain text.
+    if line.length() == 0 || line.has_prefix("%%") {
       continue
     }
     while line.length() > 0 {

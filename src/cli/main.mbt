@@ -291,6 +291,9 @@ fn usage() -> Unit {
   println(
     "  moondraw whiteboard <strokes.txt> <out.svg>              # 白板笔迹",
   )
+  println(
+    "  moondraw mermaid <in.mmd|.moondraw> <out.mmd> [--direction TD|LR]  # 场景导出为 Mermaid",
+  )
   println("")
   println("算法: layered / force / stress / mrtree / radial / rectpacking")
   println("mindmap 默认使用 mrtree + RIGHT（树形横向展开）")
@@ -306,6 +309,7 @@ fn usage() -> Unit {
 fn is_known_command(cmd : String) -> Bool {
   let names = [
     "render", "layout", "check", "mindmap", "deps", "chart", "gantt", "poster", "whiteboard",
+    "mermaid",
   ]
   names.contains(cmd)
 }
@@ -386,6 +390,66 @@ async fn run(args : Array[String]) -> Int32 {
     }
   } else {
     given
+  }
+  if cmd == "mermaid" {
+    if pos.length() < 3 {
+      println("缺少输出文件")
+      return 2
+    }
+    let text = match read_text_or_report(pos[1]) {
+      Some(t) => t
+      None => return 1
+    }
+    let parsed = if input.has_suffix(".moondraw") || input.has_suffix(".json") {
+      match @k.parse_json_text(text) {
+        Some(v) => Some((@k.scene_from_json_val(v), @k.Direction::TopDown))
+        None => {
+          println("JSON 解析失败")
+          None
+        }
+      }
+    } else {
+      let doc = @k.parse_mermaid(text)
+      if doc.nodes.length() == 0 {
+        println(
+          "解析失败：没有识别到节点（支持 Mermaid flowchart）",
+        )
+        None
+      } else {
+        Some((@k.scene_from_mermaid(doc), doc.direction))
+      }
+    }
+    let (scene, default_dir) = match parsed {
+      Some(p) => p
+      None => return 1
+    }
+    let dir = if given.has_direction {
+      match given.direction {
+        "LR" | "RL" | "RIGHT" | "LEFT" => @k.Direction::LeftRight
+        "TD" | "TB" | "DOWN" => @k.Direction::TopDown
+        other => {
+          println("未知方向: " + other + "（TD 或 LR）")
+          return 2
+        }
+      }
+    } else {
+      default_dir
+    }
+    let out = @k.scene_to_mermaid_dir(scene, dir)
+    if !write_text_or_report(pos[2], out) {
+      return 1
+    }
+    println(
+      "已写入 " +
+      pos[2] +
+      " · Mermaid " +
+      @k.dir_name(dir) +
+      " · 节点 " +
+      scene.shapes.length().to_string() +
+      " · 边 " +
+      scene.edges.length().to_string(),
+    )
+    return 0
   }
   if cmd == "whiteboard" {
     if pos.length() < 3 {

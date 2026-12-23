@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.13`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.13.0`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -17,12 +17,12 @@
 
 | 交付面 | 形态 | 说明 |
 |---|---|---|
-| **图内核** | `moondraw/kernel`（mooncakes） | 文档模型、Mermaid/大纲/项目图三种解析、正交路由、SVG 导出，零 FFI |
+| **图内核** | `moondraw/kernel`（mooncakes） | 文档模型、Mermaid/大纲/项目图解析、Mermaid 双向导出、正交路由、SVG 导出，零 FFI |
 | **布局** | `moondraw/elk_layout` | 桥接 Eclipse Layout Kernel（MoonBit 移植） |
-| **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check` | native 可执行，CI 与脚本可用 |
+| **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.13`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.13.0`
 
 ## 快速开始 / Quickstart
 
@@ -37,7 +37,7 @@ _build/native/release/build/cli/cli.exe render examples/flow/ticket.mmd out.svg
 已写入 out.svg · 节点 7 · 边 7 · 无环
 ```
 
-CLI 共九个子命令：
+CLI 共十个子命令：
 
 ```bash
 moondraw render     <in.mmd>  <out.svg>  # Mermaid 流程图
@@ -49,7 +49,10 @@ moondraw whiteboard <strokes.txt> <out.svg>
 moondraw poster     <out.svg> [--algorithm A4|A3|16:9]
 moondraw layout     <in.mmd>             # 打印每个节点的派生坐标
 moondraw check      <in.mmd>             # 图体检：节点/边数、孤立节点、是否成环
+moondraw mermaid    <in.mmd|.moondraw> <out.mmd> [--direction TD|LR]  # 场景导出为 Mermaid
 ```
+
+`mermaid` 把场景导回 Mermaid flowchart（节点键 `N<id>`）：矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱可往返，`--direction TD|LR` 指定方向；`.moondraw` / `.json` 同样可导出。
 
 **退出码**：`0` 成功；`1` 输入/内容问题（解析失败、或 `check` 发现环）；`2` 用法错误
 （未知命令、缺参数）。脚本可直接据此判断：
@@ -123,45 +126,26 @@ let doc = @k.parse_mermaid(src)
 let scene = @k.scene_from_mermaid(doc)
 let _ = @elk_layout.layout_with_elk(scene, "layered", "DOWN")
 let svg = @k.scene_to_svg(scene)
+let mmd = @k.scene_to_mermaid(scene)      // 可选：导回 Mermaid flowchart
 ```
 
-## 快速开始 / Quickstart
-
-三种形态，同一份前端代码：
+### 4. 验证与构建
 
 ```bash
 moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
+pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
+pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
+moon test --target js                # 156 个用例（含内核 doc-tests）
+moon test --target native            # 105 个用例（内核与 DOM 无关的证明）
+moon build --target native           # 内核 + 命令行示例，不需要浏览器
+moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
+moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
+pwsh tools/cdp-e2e.ps1               # 116 项端到端断言（需要本机 Chrome）
+pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 ```
 
-| 形态 | 命令 | 产物 |
-| --- | --- | --- |
-| 网页 | `moon build --target js --release` → 打开 `index.html` | 无（`file://` 可用） |
-| 单文件 | `tools/build-exe.ps1` | `dist/moondraw.html` · 9.3 MB（内联 ELK） |
-| 便携 exe | 双击 `dist/MoonDraw.exe` | `dist/MoonDraw.exe` · 9.5 MB |
-| **兜底入口** | 双击 `dist/MoonDraw.cmd` | 同一份前端，shell 拉起浏览器 app 窗口 |
-
-> 两种入口的差别：`MoonDraw.exe` 自己 spawn 浏览器，在部分受限环境会被拦（本机就是）；`MoonDraw.cmd` 走 shell 的 `start`，已验证能出窗口。详见 [shell/README.md](shell/README.md)。
-
-详见 [shell/README.md](shell/README.md)（Tauri 脚手架与踩过的坑都在那里）。
-
-命令行演示（不需要浏览器，证明内核与 DOM 无关）：
-
-```bash
-moon run src/cmd_mermaid_preview --target js
-```
-
-输出 5 个节点、5 条连线以及一份 2.7 KB 的 SVG。
-
-```bash
-pwsh tools/verify.ps1                 # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
-pwsh tools/publish-pages.ps1          # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                 # 51 个用例（内核 18 + 应用 33）
-moon test --target native             # 18 个纯内核用例（内核与 DOM 无关的证明）
-moon build --target native            # 内核 + 命令行示例，不需要浏览器
-pwsh tools/cdp-e2e.ps1                # 59 项端到端断言（需要本机 Chrome）
-pwsh tools/cdp-shot.ps1               # 生成 docs/*.png 截图
-```
+> 两种入口的差别：`MoonDraw.exe` 自己 spawn 浏览器，在部分受限环境会被拦（本机就是）；`MoonDraw.cmd` 走 shell 的 `start`，已验证能出窗口。详见 [shell/README.md](shell/README.md)（Tauri 脚手架与踩过的坑都在那里）。
 
 ## 操作
 
@@ -196,7 +180,8 @@ src/kernel/         纯 MoonBit 内核：不引用 FFI，js / native / wasm 都�
   geom.mbt       命中测试、正交路由、点到线段距离
   scene.mbt      增删改查、示例文档、JSON 序列化（含转义）、包围盒
   select.mbt     选择集、框选、连线命中、删除、网格吸附、对齐辅助线
-  mermaid.mbt    Mermaid flowchart 子集解析（节点/连线/标签/方向）
+  mermaid.mbt    Mermaid flowchart 子集解析（节点/连线/标签/方向，含扩展图形）
+  mermaid_export.mbt  Mermaid 导出（scene -> flowchart，节点键 N<id>）
   layout.mbt     分层自动布局（BFS 定层 → 按层排布）
   svg.mbt        SVG 导出（与画布同一套坐标与样式）
   render.mbt     Canvas 绘制：网格、边、图形、选中框、框选框、对齐线、HUD、离屏导出
@@ -213,7 +198,7 @@ src/app/            JS 后端：交互状态机 + Canvas 渲染 + 文件 IO
   *_wbtest.mbt
 tools/
   build-exe.ps1  内联前端 + 编译便携壳 → dist/moondraw.html、dist/MoonDraw.exe
-  cdp-e2e.ps1    59 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
+  cdp-e2e.ps1    116 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
   cdp-shot.ps1   抓取 board / multi-select / band-select / mermaid-import 截图
 shell/
   launcher/      零依赖 Rust 便携壳（9.5 MB，内嵌前端 + ELK，Edge/Chrome app 模式）
@@ -233,8 +218,8 @@ shell/
 
 ## 验证结果（可复现）
 
-内核单测：`moon test --target js` → **50 passed / 0 failed**。
-端到端：`tools/cdp-e2e.ps1` → **59/59 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
+单元测试：`moon test --target js` → **156 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **105 passed / 0 failed**。
+端到端：`tools/cdp-e2e.ps1` → **116/116 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
 | --- | --- |
@@ -258,7 +243,7 @@ shell/
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
 | 内核性能 | 1000 节点：JSON 1.9–10 ms / 152 KB，SVG 4–24 ms / 274 KB（Node，冷启） |
-| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 18 项内核测试通过 |
+| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 105 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 
@@ -268,7 +253,7 @@ shell/
 - Canvas 帧时间：headless 虚拟时钟下 `performance.now()` 不推进，测不出可信帧率；需 DevTools 手测。
 - 触摸 / 触控笔。
 - 撤销栈随标签切换重置（每个标签的几何内容会保留，但切回来不能撤销切走前的操作）。
-- Mermaid 只支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`-->` / `---` / `-.->` / `==>`、`|标签|` 与 `-- 标签 -->`。`subgraph` 的分组语义、`style`/`classDef`、`click`、时序图/类图等其它图类型都不支持。
+- Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`、`|标签|` 与 `-- 标签 -->`，以及引号内括号。`scene_to_mermaid` 可导回上述图形（`Text` / `Document` 等无对应语法的类型导出为矩形；样式与坐标不导出）。`subgraph` 的分组语义、`style`/`classDef`、`click`、时序图/类图等其它图类型都不支持。
 - 打开文件走浏览器文件选择框，端到端测试无法驱动（该路径只在单测层面覆盖）。
 - **便携 exe 的窗口弹出**：`MoonDraw.cmd` 已验证出窗口（像素已核对）；`MoonDraw.exe` 自解包与浏览器解析正确，但**它自己拉起浏览器的那一步在本机被拦**——同一条命令行从 shell 执行正常，从 GUI 子进程执行时 Chrome 以 `0x80000003` 退出、Edge 报 `%TEMP% is not writable` 后停白页。这是环境限制，不是命令拼写问题。
 - Tauri 壳未构建：本机 `cargo`、MSVC、WebView2 157 都在，但 crates.io 的 TLS 被拦，拉不到依赖。
