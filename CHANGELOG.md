@@ -2,6 +2,11 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.12.13 — 2026-12
+
+- README 补充历史提交身份说明：早期 50 个提交使用本地占位邮箱 `moondraw@example.com`（未关联 GitHub 账号），作者均为本人；后续提交使用 GitHub noreply 地址。
+- 页面新鲜度守卫改为源码摘要契约（`<!-- source-digest -->`，由 `tools/publish-pages.ps1` 嵌入，CI 比对重建后的摘要）：不再依赖编译器输出的字节，MoonBit 工具链升级后仍稳定；同步重建 `docs/index.html`。
+
 ## 0.12.12 — 2026-12
 
 - CLI 读/写失败改为可读中文提示（含路径），不再抛裸 `OSError`；`verify.ps1` 与 CI 增加负向断言。

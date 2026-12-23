@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.12`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.13`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -22,7 +22,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.12`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.13`
 
 ## 快速开始 / Quickstart
 
@@ -328,3 +328,8 @@ pwsh tools/verify.ps1            # 全量；没有 Chrome 时用 -SkipE2E
 
 `verify.ps1` 许可一节校验：分发物构建后检查许可正文与声明字符串（Apache-2.0、NOTICE、
 EPL、MIT）与 5 个随附许可文件，缺一即失败；发布脚本写入前对 16 项字符串做断言。
+
+## 提交身份
+
+2026-11 至 2026-12 早期的 50 个提交使用本地占位邮箱 `moondraw@example.com`（未关联 GitHub 账号），
+作者均为本人；后续提交使用 GitHub noreply 地址（`149125378+PingGuoMiaoMiao@users.noreply.github.com`）。
