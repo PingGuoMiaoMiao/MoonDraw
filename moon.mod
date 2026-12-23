@@ -1,6 +1,6 @@
 name = "PingGuoMiaoMiao/moondraw"
 
-version = "0.12.10"
+version = "0.12.11"
 
 source = "src"
 

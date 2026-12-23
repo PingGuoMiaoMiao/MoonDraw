@@ -83,6 +83,9 @@ async fn scan_packages(root : String) -> Array[(String, String)] {
   while stack.length() > 0 {
     let dir = stack.pop().unwrap()
     let entries = @fs.readdir(dir) catch { _ => [] }
+    // Sort entries so the package order - and therefore the rendered diagram -
+    // does not depend on the filesystem's directory order (differs across OSes).
+    entries.sort()
     for name in entries {
       if name == ".mooncakes" ||
         name == "_build" ||

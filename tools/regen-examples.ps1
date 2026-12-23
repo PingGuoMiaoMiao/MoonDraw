@@ -19,21 +19,24 @@ if (-not (Test-Path $cli)) {
   if ($LASTEXITCODE -ne 0) { throw 'moon build src/cli --target native --release failed' }
 }
 
-$ex = 'examples\flow'
+# Native separators on every platform: `\` is not a path separator on Linux and
+# broke this script in CI the first time it ran.
+$ex = Join-Path $root 'examples' 'flow'
 
-# One row per committed example SVG. `{OUT}` is replaced by the temp output path.
+# One row per committed example SVG. Placeholders: {IN:name} -> examples/flow/name,
+# {OUT} -> temp output path, {ROOT} -> repository root.
 $cases = @(
-  @{ Sub = 'render';     Out = 'ticket.svg';           Args = @("$ex\ticket.mmd", '{OUT}') }
-  @{ Sub = 'render';     Out = 'ticket-mrtree.svg';    Args = @("$ex\ticket.mmd", '{OUT}', '--algorithm', 'mrtree') }
-  @{ Sub = 'mindmap';    Out = 'plan.svg';             Args = @("$ex\plan.md", '{OUT}') }
-  @{ Sub = 'chart';      Out = 'chart-bar.svg';        Args = @("$ex\sales.csv", '{OUT}') }
-  @{ Sub = 'chart';      Out = 'chart-line.svg';       Args = @("$ex\sales.csv", '{OUT}', '--algorithm', 'line') }
-  @{ Sub = 'gantt';      Out = 'gantt.svg';            Args = @("$ex\plan.csv", '{OUT}') }
-  @{ Sub = 'whiteboard'; Out = 'whiteboard.svg';       Args = @("$ex\sketch.txt", '{OUT}') }
-  @{ Sub = 'render';     Out = 'rotated.svg';          Args = @("$ex\rotated.moondraw", '{OUT}') }
-  @{ Sub = 'render';     Out = '_from_moondraw.svg';   Args = @("$ex\sample.moondraw", '{OUT}') }
-  @{ Sub = 'poster';     Out = 'poster.svg';           Args = @('{OUT}') }
-  @{ Sub = 'deps';       Out = 'deps.svg';             Args = @($root, '{OUT}') }
+  @{ Sub = 'render';     Out = 'ticket.svg';         Args = @('{IN:ticket.mmd}', '{OUT}') }
+  @{ Sub = 'render';     Out = 'ticket-mrtree.svg';  Args = @('{IN:ticket.mmd}', '{OUT}', '--algorithm', 'mrtree') }
+  @{ Sub = 'mindmap';    Out = 'plan.svg';           Args = @('{IN:plan.md}', '{OUT}') }
+  @{ Sub = 'chart';      Out = 'chart-bar.svg';      Args = @('{IN:sales.csv}', '{OUT}') }
+  @{ Sub = 'chart';      Out = 'chart-line.svg';     Args = @('{IN:sales.csv}', '{OUT}', '--algorithm', 'line') }
+  @{ Sub = 'gantt';      Out = 'gantt.svg';          Args = @('{IN:plan.csv}', '{OUT}') }
+  @{ Sub = 'whiteboard'; Out = 'whiteboard.svg';     Args = @('{IN:sketch.txt}', '{OUT}') }
+  @{ Sub = 'render';     Out = 'rotated.svg';        Args = @('{IN:rotated.moondraw}', '{OUT}') }
+  @{ Sub = 'render';     Out = '_from_moondraw.svg'; Args = @('{IN:sample.moondraw}', '{OUT}') }
+  @{ Sub = 'poster';     Out = 'poster.svg';         Args = @('{OUT}') }
+  @{ Sub = 'deps';       Out = 'deps.svg';           Args = @('{ROOT}', '{OUT}') }
 )
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('moondraw-regen-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -48,7 +51,12 @@ function Normalize([string]$s) {
 try {
   foreach ($c in $cases) {
     $outPath = Join-Path $tmp $c.Out
-    $argsList = @($c.Args | ForEach-Object { if ($_ -eq '{OUT}') { $outPath } else { $_ } })
+    $argsList = @($c.Args | ForEach-Object {
+      if ($_ -eq '{OUT}') { $outPath }
+      elseif ($_ -eq '{ROOT}') { $root }
+      elseif ($_ -like '{IN:*}') { Join-Path $ex ($_ -replace '^\{IN:(.+)\}$', '$1') }
+      else { $_ }
+    })
 
     $null = & $cli $c.Sub @argsList 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -57,7 +65,7 @@ try {
       continue
     }
 
-    $repoPath = Join-Path $root (Join-Path $ex $c.Out)
+    $repoPath = Join-Path $ex $c.Out
     if ($Check) {
       $fresh = Normalize (Get-Content -Raw $outPath)
       $committed = if (Test-Path $repoPath) { Normalize (Get-Content -Raw $repoPath) } else { $null }

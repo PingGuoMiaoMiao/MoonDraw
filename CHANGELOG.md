@@ -2,6 +2,12 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.12.11 — 2026-12
+
+- 修复 `deps` 的跨平台不确定性：目录遍历先排序，包顺序（及渲染出的依赖图）不再依赖文件系统顺序。
+- `tools/regen-examples.ps1` 改用平台原生路径分隔符（上一版把 `examples\flow` 写死，在 Linux CI 上找不到输入文件）。
+- 重新生成 `examples/flow/deps.svg`。
+
 ## 0.12.10 — 2026-12
 
 - **CLI 退出码契约**：`0` 成功；`1` 输入/内容问题（解析失败、`check` 发现环）；`2` 用法错误（未知命令、缺参数）。CI 与 `verify.ps1` 增加正反两面的断言。
