@@ -11,6 +11,47 @@ $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'licence.ps1')
 Set-Location $root
 
+# Digest of everything the page is built from. Embedded in the page and checked
+# in CI: if sources change without rebuilding docs/index.html, the digests
+# differ. (Byte comparison of the compiled JS is not stable across MoonBit
+# toolchain releases, so this digest is the stable contract.)
+function Get-SourceDigest {
+  param([string]$Root)
+  $files = @(
+    'moon.mod', 'index.html', 'style.css',
+    'LICENSE', 'LICENSE-APACHE-2.0.txt', 'LICENSE-EPL-2.0.txt',
+    'LICENSE-DISTRIBUTION.md', 'NOTICE-APACHE-2.0-moonbit-core.txt',
+    'THIRD_PARTY.md', 'tools/licence.ps1'
+  )
+  $src = Join-Path $Root 'src'
+  foreach ($p in (Get-ChildItem -Path $src -Recurse -File | Where-Object { $_.Extension -in '.mbt', '.pkg' })) {
+    $rel = $p.FullName.Substring($Root.Length + 1).Replace('\', '/')
+    $files += $rel
+  }
+  $arr = [string[]]@($files | ForEach-Object { $_.Replace('\', '/') })
+  [Array]::Sort($arr, [StringComparer]::Ordinal)
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $ms = New-Object IO.MemoryStream
+  try {
+    $nl = [byte[]](10)
+    foreach ($rel in $arr) {
+      $path = [IO.Path]::Combine($Root, $rel.Replace('/', [IO.Path]::DirectorySeparatorChar))
+      $text = [IO.File]::ReadAllText($path)
+      $norm = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+      $pb = [Text.Encoding]::UTF8.GetBytes($rel + "`n")
+      $ms.Write($pb, 0, $pb.Length)
+      $cb = [Text.Encoding]::UTF8.GetBytes($norm)
+      $ms.Write($cb, 0, $cb.Length)
+      $ms.Write($nl, 0, 1)
+    }
+    $hash = $sha.ComputeHash($ms.ToArray())
+    return (($hash | ForEach-Object { $_.ToString('x2') }) -join '')
+  } finally {
+    $sha.Dispose()
+    $ms.Dispose()
+  }
+}
+
 Write-Host '[1/3] moon build --target js --release'
 moon build --target js --release | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'moon build failed' }
@@ -45,6 +86,10 @@ Write-Host ("      licence notice embedded; {0} required strings verified" -f $n
 $outDir = Join-Path $root $OutDir
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $outFile = Join-Path $outDir 'index.html'
+$digest = Get-SourceDigest -Root $root
+if (-not $html.Contains('</head>')) { throw 'index.html has no </head>' }
+$html = $html.Replace('</head>', "<!-- source-digest: $digest -->`n  </head>")
+Write-Host ("      source digest: {0}" -f $digest)
 [IO.File]::WriteAllText($outFile, $html, [Text.UTF8Encoding]::new($false))
 
 # Ship the licence files next to the page so the links in the dialog resolve.

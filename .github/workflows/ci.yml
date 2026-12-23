@@ -165,50 +165,21 @@ jobs:
           pwsh -NoProfile -File tools/publish-pages.ps1
 
       - name: Committed page matches a fresh build
-        # publish-pages.ps1 just rebuilt docs/index.html from this checkout.
-        # Any real diff means the committed page is stale and Pages would serve it.
-        # CRLF vs LF is a platform artefact of the build host, not staleness, so
-        # both sides are normalised before comparing.
+        # publish-pages.ps1 just rebuilt docs/index.html from this checkout and
+        # embedded a digest of every input it was built from. The committed page
+        # must carry the same digest: if sources changed without rebuilding the
+        # page, the digests differ. (Byte-comparing the compiled JS is not
+        # stable across MoonBit toolchain releases, hence the digest contract.)
         run: |
-          # Fresh build vs committed page. The MoonBit JS backend prints double
-          # literals with platform-dependent digits/padding (e.g. Linux
-          # 1.57079632679489656 vs Windows 1.5707963267948966, e+012 vs e+12),
-          # so canonicalise every float literal through Python's shortest-repr
-          # on both sides before comparing. Any real difference (sources,
-          # markup, licence text) still fails.
-          python3 - <<'PY'
-          import pathlib, re, subprocess, sys
-
-          num = re.compile(r'-?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?')
-
-          def canon(data: bytes) -> bytes:
-              text = data.replace(b'\r', b'').decode('utf-8')
-              def repl(m):
-                  tok = m.group(0)
-                  if '.' not in tok and 'e' not in tok.lower():
-                      return tok
-                  try:
-                      return repr(float(tok))
-                  except ValueError:
-                      return tok
-              return num.sub(repl, text).encode('utf-8')
-
-          fresh = pathlib.Path('docs/index.html').read_bytes()
-          head = subprocess.check_output(['git', 'show', 'HEAD:docs/index.html'])
-          if canon(fresh) != canon(head):
-              print('::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit')
-              import difflib
-              a = canon(fresh).decode('utf-8', 'replace').splitlines()
-              b = canon(head).decode('utf-8', 'replace').splitlines()
-              shown = 0
-              for line in difflib.unified_diff(b, a, 'HEAD', 'fresh', n=0):
-                  print(line[:300])
-                  shown += 1
-                  if shown >= 40:
-                      break
-              sys.exit(1)
-          print('docs/index.html matches a fresh build')
-          PY
+          fresh=$(grep -o 'source-digest: [0-9a-f]*' docs/index.html | head -n1)
+          head=$(git show HEAD:docs/index.html | grep -o 'source-digest: [0-9a-f]*' | head -n1)
+          echo "fresh: $fresh"
+          echo "head : $head"
+          if [ -z "$fresh" ] || [ "$fresh" != "$head" ]; then
+            echo "::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit"
+            exit 1
+          fi
+          echo "docs/index.html source digest matches a fresh build"
 
       - name: Distribution notice is present in the shipped page
         run: |
