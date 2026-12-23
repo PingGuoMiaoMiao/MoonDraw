@@ -14,6 +14,7 @@ fn node_size(kind : ShapeKind, text : String) -> (Double, Double) {
 }
 
 ///|
+/// Clamp `v` into the closed interval [lo, hi].
 pub fn clampd(v : Double, lo : Double, hi : Double) -> Double {
   let mut r = v
   if r < lo {

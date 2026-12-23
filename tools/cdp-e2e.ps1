@@ -1,17 +1,37 @@
 param(
-  [string]$Chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe',
-  [string]$Url = 'file:///D:/moonbit-compition/_moondraw/index.html',
+  [string]$Chrome = '',
+  [string]$Url = '',
   [int]$Port = 9345
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Cross-platform defaults: find a local Chrome when -Chrome is not given, and
+# point at this checkout's index.html when -Url is not given.
+if (-not $Chrome) {
+  $candidates = @(
+    'C:\Program Files\Google\Chrome\Application\chrome.exe',
+    'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  )
+  $Chrome = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $Chrome) { throw 'Chrome not found; pass -Chrome <path>' }
+}
+if (-not $Url) {
+  $root = Split-Path -Parent $PSScriptRoot
+  $Url = ([uri](Join-Path $root 'index.html')).AbsoluteUri
+}
+$tmpBase = [IO.Path]::GetTempPath()
 $script:failures = 0
 function Assert($name, $cond, $detail) {
   if ($cond) { Write-Host ("PASS  {0}{1}" -f $name, $(if($detail){"  [$detail]"}else{""})) }
   else { Write-Host ("FAIL  {0}{1}" -f $name, $(if($detail){"  [$detail]"}else{""})); $script:failures++ }
 }
 
-$profileDir = Join-Path $env:TEMP ("moondraw-e2e-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$profileDir = Join-Path $tmpBase ("moondraw-e2e-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $profileDir | Out-Null
 $proc = Start-Process -FilePath $Chrome -PassThru -ArgumentList @(
   '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
@@ -198,7 +218,7 @@ try {
   Assert 'G5 导入后画布有内容' ([int]$nonBg -gt 20000) "non-bg px=$nonBg"
 
   # --------------------------------------------------- H save as file (M3)
-  $dlDir = Join-Path $env:TEMP ("moondraw-dl-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
+  $dlDir = Join-Path $tmpBase ("moondraw-dl-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
   New-Item -ItemType Directory -Force -Path $dlDir | Out-Null
   $ok = $true
   try { Send-Cdp 'Browser.setDownloadBehavior' @{ behavior = 'allow'; downloadPath = $dlDir } | Out-Null }
@@ -259,7 +279,7 @@ try {
   Remove-Item -Recurse -Force $dlDir -ErrorAction SilentlyContinue
 
   # ------------------------------------------------- K open a file (M3 gap)
-  $srcFile = Join-Path $env:TEMP ("moondraw-open-" + [guid]::NewGuid().ToString('N').Substring(0, 6) + ".moondraw")
+  $srcFile = Join-Path $tmpBase ("moondraw-open-" + [guid]::NewGuid().ToString('N').Substring(0, 6) + ".moondraw")
   $payload = '{"shapes":[{"id":1,"kind":"rect","x":0,"y":0,"w":120,"h":60,"text":"甲","fill":"#ffffff","stroke":"#8b9bb4"},{"id":2,"kind":"ellipse","x":300,"y":0,"w":120,"h":60,"text":"乙","fill":"#e8faf1","stroke":"#10b981"}],"edges":[{"id":3,"from":1,"to":2,"label":"连线"}],"next_id":4}'
   [IO.File]::WriteAllText($srcFile, $payload, [Text.UTF8Encoding]::new($false))
   Js 'document.querySelector("[data-action=open]").click()' | Out-Null
@@ -364,7 +384,7 @@ try {
   Assert 'M10 刷新后文档仍在' ($t4.docs.Count -eq 1 -and (ActiveShapes) -eq $before) "docs=$($t4.docs.Count) shapes=$(ActiveShapes)"
 
   # ------------------------------------ N export ranges (P2: all/selection/viewport)
-  $dlDir = Join-Path $env:TEMP ("moondraw-dl2-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
+  $dlDir = Join-Path $tmpBase ("moondraw-dl2-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
   New-Item -ItemType Directory -Force -Path $dlDir | Out-Null
   try { Send-Cdp 'Browser.setDownloadBehavior' @{ behavior = 'allow'; downloadPath = $dlDir } | Out-Null } catch { }
   function NewestFile($pattern) {

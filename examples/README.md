@@ -16,7 +16,7 @@ moon run src/cmd_mermaid_preview --target js
   收到工单  @(0,0)
   是否 P1  @(0,180)
   ...
-SVG: 2731 字节
+SVG: 2742 字节
 <svg xmlns="http://www.w3.org/2000/svg" width="426" height="778" ...>
 ```
 

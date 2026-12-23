@@ -3,54 +3,64 @@
 // of "moving", "resizing" and "relabelling".
 
 ///|
+/// Move a shape to the given top-left position.
 pub fn Shape::place(self : Shape, x : Double, y : Double) -> Unit {
   self.x = x
   self.y = y
 }
 
 ///|
+/// Resize a shape to the given width and height.
 pub fn Shape::resize_to(self : Shape, w : Double, h : Double) -> Unit {
   self.w = w
   self.h = h
 }
 
 ///|
+/// Replace a shape's label text.
 pub fn Shape::set_text(self : Shape, text : String) -> Unit {
   self.text = text
 }
 
 ///|
+/// Set both the fill and the stroke colour.
 pub fn Shape::restyle(self : Shape, fill : String, stroke : String) -> Unit {
   self.fill = fill
   self.stroke = stroke
 }
 
 ///|
+/// Give a shape a new id (used when pasting copies).
 pub fn Shape::reassign_id(self : Shape, id : Int32) -> Unit {
   self.id = id
 }
 
 ///|
+/// Replace an edge label.
 pub fn Edge::set_label(self : Edge, label : String) -> Unit {
   self.label = label
 }
 
 ///|
+/// Give an edge a new id.
 pub fn Edge::reassign_id(self : Edge, id : Int32) -> Unit {
   self.id = id
 }
 
 ///|
+/// Assign the shape to a group (0 = ungrouped).
 pub fn Shape::set_group(self : Shape, group : Int32) -> Unit {
   self.group = group
 }
 
 ///|
+/// Replace the shape's numeric payload (chart values, stroke points).
 pub fn Shape::set_data(self : Shape, data : Array[Double]) -> Unit {
   self.data = data
 }
 
 ///|
+/// Set a gantt bar's start, end and lane.
 pub fn Shape::set_span(
   self : Shape,
   start : Double,

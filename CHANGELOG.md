@@ -1,0 +1,60 @@
+# 更新日志
+
+按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
+
+## 0.12.10 — 2026-12
+
+- **CLI 退出码契约**：`0` 成功；`1` 输入/内容问题（解析失败、`check` 发现环）；`2` 用法错误（未知命令、缺参数）。CI 与 `verify.ps1` 增加正反两面的断言。
+- 示例 SVG 由 `tools/regen-examples.ps1` 重生成，CI 校验其与当前 CLI 输出一致（此前 Y 轴刻度、路由改动后示例曾滞后）。
+- README 修复：损坏的 code fence、过期子命令计数与许可断言数、体积数字；补充退出码说明。
+- kernel 全部公共声明带 `///` 文档（48 处补齐）。
+- 新增 `tools/check-versions.ps1`：版本号在 `moon.mod` / README / 申报书之间的一致性守卫，接入 CI。
+- 端到端（116 条断言）进入 CI：独立 job 用真实 Chrome（CDP）跑 `tools/cdp-e2e.ps1`。
+- `kernel_bench` 改为返回字符串，`moon test` 不再被基准日志污染。
+- 新增 `CHANGELOG.md` 与 `docs/README.md`。
+
+## 0.12.8 — 2026-12-17
+
+- 分发物（网页 / 单文件 / 便携 exe）内嵌 Apache-2.0 与标准库 NOTICE 全文，满足 Apache-2.0 §4(a)/§4(d)。
+- 许可守卫新增正文串断言（共 16 项）。
+
+## 0.12.5 — 2026-12-13
+
+- 纯内核消费示例 `src/kernel_demo`（仅依赖 kernel + elk_layout；native 与 js 输出同一份 SVG）。
+- 度量由 `tools/sync-metrics.ps1` 生成、CI 校验；发布顺序固化在 `tools/release.ps1`。
+
+## 0.12.2 — 2026-12-13
+
+- 接入 GitHub Actions：`verify`（fmt / check / test / CLI 冒烟 / demo）与 `licence` 两个 job。
+- 工具链统一到 moonc 1.0.0-rc2；网页导出迁移到 `#export_name`（`foreign_library`）。
+
+## 0.11.0 — 2026-12-08
+
+- 复制 / 剪切 / 粘贴 / 再制；方向键 1px、Shift 10px 微调。
+
+## 0.10.0 — 2026-12-05
+
+- 图形旋转（命中测试反向变换 + Canvas/SVG 渲染 + 属性面板）。
+- 图表 Y 轴刻度（nice-step 取整，标签取整）。
+
+## 0.9.1 — 2026-12-01
+
+- 分发许可合规：EPL-2.0 声明与随附文件由发布流程强制校验。
+
+## 0.9.0 — 2026-11-29
+
+- 避障正交路由；甘特时间轴、图表数值标签、笔迹平滑、`.moondraw` 读取。
+- 图表与甘特条的数据编辑（属性面板）。
+
+## 0.3.0 – 0.8.0 — 2026-11-28
+
+- 思维导图（缩进大纲）、MoonBit 包依赖图、图表 / 甘特 / 白板笔迹 / 海报画板。
+- 网页编辑器接入四种新内容；native CLI 扩展到九个子命令。
+
+## 0.2.0 — 2026-11-26
+
+- 定位修订为「结构化图表引擎」，新增 native 命令行（render / layout / check）。
+
+## 0.1.0 — 2026-11-25
+
+- 首个版本：MoonBit 流程图 / 白板编辑器（kernel + app + ELK 布局 + SVG 导出 + 测试）。

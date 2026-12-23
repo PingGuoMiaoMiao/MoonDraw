@@ -1,4 +1,5 @@
 ///|
+/// Escape `&`, `<`, `>` and the double quote for XML text and attributes.
 pub fn xml_escape(s : String) -> String {
   s
   .replace_all(old="&", new="&amp;")
@@ -8,11 +9,13 @@ pub fn xml_escape(s : String) -> String {
 }
 
 ///|
+/// Format a Double as an SVG coordinate string.
 pub fn fmt(d : Double) -> String {
   d.to_string()
 }
 
 ///|
+/// Rough text width: 0.58 em per character (the kernel has no font metrics).
 pub fn text_width_approx(s : String, size : Double) -> Double {
   size * 0.58 * s.length().to_double()
 }

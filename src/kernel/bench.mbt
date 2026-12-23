@@ -2,8 +2,9 @@
 // Uses a monotonic clock when the backend has one, otherwise reports 0.
 
 ///|
-/// Serialize a 1000-node document end to end (kernel cost only, no canvas).
-pub fn kernel_bench(count : Int32, now : () -> Double) -> Unit {
+/// Serialize a document end to end (kernel cost only, no canvas).
+/// Returns the report instead of printing it, so tests stay silent.
+pub fn kernel_bench(count : Int32, now : () -> Double) -> String {
   let sc = new_scene()
   let cols = 40
   for i = 0; i < count; i = i + 1 {
@@ -38,7 +39,7 @@ pub fn kernel_bench(count : Int32, now : () -> Double) -> Unit {
   b.write_string(" ms / ")
   b.write_string(svg.length().to_string())
   b.write_string(" B")
-  println("KERNEL " + b.to_string())
+  b.to_string()
 }
 
 // ---------------------------------------------------------------------------

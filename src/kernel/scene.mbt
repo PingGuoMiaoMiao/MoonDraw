@@ -1,9 +1,11 @@
 ///|
+/// An empty scene with a fresh id counter.
 pub fn new_scene() -> Scene {
   Scene::{ shapes: [], edges: [], next_id: 1, }
 }
 
 ///|
+/// Default fill colour for a shape kind.
 pub fn fill_for(kind : ShapeKind) -> String {
   match kind {
     Diamond
@@ -18,6 +20,7 @@ pub fn fill_for(kind : ShapeKind) -> String {
 }
 
 ///|
+/// Default stroke colour for a shape kind.
 pub fn stroke_for(kind : ShapeKind) -> String {
   match kind {
     Text => "#0070f3"
@@ -26,6 +29,7 @@ pub fn stroke_for(kind : ShapeKind) -> String {
 }
 
 ///|
+/// Append a shape, assigning the next id, and return it.
 pub fn add_shape(
   scene : Scene,
   kind : ShapeKind,
@@ -58,6 +62,7 @@ pub fn add_shape(
 }
 
 ///|
+/// Connect two shape ids with a directed edge; returns the new edge.
 pub fn add_edge(
   scene : Scene,
   from : Int32,
@@ -71,6 +76,7 @@ pub fn add_edge(
 }
 
 ///|
+/// Look up a shape by id.
 pub fn find_shape(scene : Scene, id : Int32) -> Shape? {
   for s in scene.shapes {
     if s.id == id {
@@ -81,6 +87,7 @@ pub fn find_shape(scene : Scene, id : Int32) -> Shape? {
 }
 
 ///|
+/// Remove a shape and every edge incident to it.
 pub fn remove_shape(scene : Scene, id : Int32) -> Unit {
   let shapes : Array[Shape] = []
   for s in scene.shapes {
@@ -99,6 +106,7 @@ pub fn remove_shape(scene : Scene, id : Int32) -> Unit {
 }
 
 ///|
+/// Empty the scene and reset the id counter.
 pub fn clear_scene(scene : Scene) -> Unit {
   scene.shapes = []
   scene.edges = []
@@ -106,6 +114,7 @@ pub fn clear_scene(scene : Scene) -> Unit {
 }
 
 ///|
+/// A small built-in flowchart shown by the editor on first load.
 pub fn demo_scene() -> Scene {
   let sc = new_scene()
   let _ = add_shape(sc, Round, 120.0, 140.0, 150.0, 64.0, "开始")
@@ -139,6 +148,7 @@ pub fn scene_bounds(scene : Scene) -> (Double, Double, Double, Double) {
 }
 
 ///|
+/// Escape backslash, double quote and newline for the hand-rolled JSON writer.
 pub fn json_escape(s : String) -> String {
   s
   .replace_all(old="\\", new="\\\\")
@@ -147,6 +157,7 @@ pub fn json_escape(s : String) -> String {
 }
 
 ///|
+/// Stable serialised name of a shape kind.
 pub fn kind_name(k : ShapeKind) -> String {
   match k {
     Rect => "rect"
@@ -167,6 +178,7 @@ pub fn kind_name(k : ShapeKind) -> String {
 }
 
 ///|
+/// Inverse of `kind_name`; unknown names fall back to `Rect`.
 pub fn kind_from_name(name : String) -> ShapeKind {
   if name == "round" {
     Round
@@ -200,6 +212,7 @@ pub fn kind_from_name(name : String) -> ShapeKind {
 }
 
 ///|
+/// Serialise the whole scene to the `.moondraw` JSON document.
 pub fn scene_to_json(scene : Scene) -> String {
   let b = StringBuilder(capacity=2048)
   b.write_string("{\"shapes\":[")

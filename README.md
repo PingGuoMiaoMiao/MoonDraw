@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.9`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.12.10`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -22,7 +22,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.9`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.12.10`
 
 ## 快速开始 / Quickstart
 
@@ -37,7 +37,7 @@ _build/native/release/build/cli/cli.exe render examples/flow/ticket.mmd out.svg
 已写入 out.svg · 节点 7 · 边 7 · 无环
 ```
 
-三个子命令：
+CLI 共九个子命令：
 
 ```bash
 moondraw render     <in.mmd>  <out.svg>  # Mermaid 流程图
@@ -51,7 +51,15 @@ moondraw layout     <in.mmd>             # 打印每个节点的派生坐标
 moondraw check      <in.mmd>             # 图体检：节点/边数、孤立节点、是否成环
 ```
 
-六种输入共用同一个 `Scene`、同一套渲染与导出链路。差别只在内容的表达方式：
+**退出码**：`0` 成功；`1` 输入/内容问题（解析失败、或 `check` 发现环）；`2` 用法错误
+（未知命令、缺参数）。脚本可直接据此判断：
+
+```bash
+moondraw render a.mmd a.svg || echo "render failed ($?)"
+moondraw check cycle.mmd; echo $?        # 有环 -> 1
+```
+
+六种输入与画板共用同一个 `Scene`、同一套渲染与导出链路。差别只在内容的表达方式：
 
 | 输入 | 内容 | 布局 |
 |---|---|---|
@@ -98,8 +106,8 @@ $ moondraw check examples/flow/cycle.mmd
 | 形态 | 命令 | 产物 |
 | --- | --- | --- |
 | 网页 | `moon build --target js --release` → 打开 `index.html` | 无（`file://` 可用） |
-| 单文件 | `tools/build-exe.ps1` | `dist/moondraw.html` · 9.1 MB（内联 ELK） |
-| 便携 exe | 双击 `dist/MoonDraw.exe` 或 `dist/MoonDraw.cmd` | `dist/MoonDraw.exe` · 9.1 MB |
+| 单文件 | `tools/build-exe.ps1` | `dist/moondraw.html` · 9.3 MB（内联 ELK） |
+| 便携 exe | 双击 `dist/MoonDraw.exe` 或 `dist/MoonDraw.cmd` | `dist/MoonDraw.exe` · 9.5 MB |
 
 详见 [shell/README.md](shell/README.md)。
 
@@ -129,8 +137,8 @@ pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 | 形态 | 命令 | 产物 |
 | --- | --- | --- |
 | 网页 | `moon build --target js --release` → 打开 `index.html` | 无（`file://` 可用） |
-| 单文件 | `tools/build-exe.ps1` | `dist/moondraw.html` · 9.1 MB（内联 ELK） |
-| 便携 exe | 双击 `dist/MoonDraw.exe` | `dist/MoonDraw.exe` · 9.1 MB |
+| 单文件 | `tools/build-exe.ps1` | `dist/moondraw.html` · 9.3 MB（内联 ELK） |
+| 便携 exe | 双击 `dist/MoonDraw.exe` | `dist/MoonDraw.exe` · 9.5 MB |
 | **兜底入口** | 双击 `dist/MoonDraw.cmd` | 同一份前端，shell 拉起浏览器 app 窗口 |
 
 > 两种入口的差别：`MoonDraw.exe` 自己 spawn 浏览器，在部分受限环境会被拦（本机就是）；`MoonDraw.cmd` 走 shell 的 `start`，已验证能出窗口。详见 [shell/README.md](shell/README.md)。
@@ -208,7 +216,7 @@ tools/
   cdp-e2e.ps1    59 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
   cdp-shot.ps1   抓取 board / multi-select / band-select / mermaid-import 截图
 shell/
-  launcher/      零依赖 Rust 便携壳（9.1 MB，内嵌前端 + ELK，Edge/Chrome app 模式）
+  launcher/      零依赖 Rust 便携壳（9.5 MB，内嵌前端 + ELK，Edge/Chrome app 模式）
   tauri/         Tauri v2 脚手架（需联网构建，本机未构建，原因见 shell/README.md）
 ```
 
@@ -270,7 +278,7 @@ shell/
 | | 体积 | 依赖 |
 | --- | --- | --- |
 | ioDraw（Electron 便携单文件） | 256.7 MiB | 自带 Chromium |
-| MoonDraw（本方案，含 ELK 布局引擎） | **9.1 MB** | 复用系统 Edge/Chrome |
+| MoonDraw（本方案，含 ELK 布局引擎） | **9.3 MB** | 复用系统 Edge/Chrome |
 | MoonDraw + Tauri（未构建，估算） | 5–15 MiB | 复用系统 WebView2 |
 
 ## 后续
@@ -289,9 +297,9 @@ shell/
 
 src/kernel_demo 只依赖 moondraw/kernel 与 moondraw/elk_layout，不引编辑器、不碰 DOM、无 FFI：
 
-`ash
+```bash
 moon run src/kernel_demo --target native   # 与 js 目标输出一致
-`
+```
 
 它跑完 parse → layout → svg 并打印产物，两个后端产生同一份 SVG。
 这说明引擎可以独立使用——编辑器只是它的一个消费方。
@@ -316,5 +324,5 @@ moon build src/cli --target native --release
 _build/native/release/build/cli/cli.exe check examples/flow/cycle.mmd
 ```
 
-第二个 job 校验分发物的许可声明：构建网页产物后检查 8 项必需字符串
-与 5 个随附许可文件，缺一即失败。
+第二个 job 校验分发物的许可：构建网页产物后检查许可正文与声明字符串（Apache-2.0、NOTICE、
+EPL、MIT）与 5 个随附许可文件，缺一即失败；发布脚本写入前对 16 项字符串做断言。

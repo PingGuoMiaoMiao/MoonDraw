@@ -4,6 +4,7 @@
 // only has to hold the resulting shapes in its clipboard.
 
 ///|
+/// Shapes and edges captured by copy / duplicate.
 pub struct Clipboard {
   shapes : Array[Shape]
   edges : Array[Edge]
@@ -16,6 +17,7 @@ pub fn empty_clipboard() -> Clipboard {
 }
 
 ///|
+/// Number of shapes currently on the clipboard.
 pub fn clipboard_len(cb : Clipboard) -> Int32 {
   cb.shapes.length()
 }

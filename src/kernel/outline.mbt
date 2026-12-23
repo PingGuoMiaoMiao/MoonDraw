@@ -59,6 +59,7 @@ fn outline_text(line : String) -> String {
 }
 
 ///|
+/// A tree parsed from an indented outline.
 pub struct MindMap {
   /// Node texts, in document order.
   texts : Array[String]

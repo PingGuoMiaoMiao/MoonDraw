@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 ///|
+/// A chart series parsed from `label,value` text.
 pub struct Series {
   labels : Array[String]
   values : Array[Double]
@@ -129,6 +130,7 @@ pub fn add_chart(
 }
 
 ///|
+/// Labels of a chart shape, decoded from its text payload.
 pub fn chart_labels(s : Shape) -> Array[String] {
   let out : Array[String] = []
   let mut first = true
@@ -152,6 +154,7 @@ pub fn chart_type(s : Shape) -> String {
 }
 
 ///|
+/// Largest value in a chart shape (at least 1.0).
 pub fn chart_max(s : Shape) -> Double {
   let mut m = 1.0
   for v in s.data {

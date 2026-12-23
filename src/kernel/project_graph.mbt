@@ -3,12 +3,14 @@
 // indented outlines — and the only one that reads the project itself.
 
 ///|
+/// A directed dependency between two packages.
 pub struct PkgDep {
   from : String
   to : String
 }
 
 ///|
+/// Packages of a module and the internal import edges between them.
 pub struct ProjectGraph {
   packages : Array[String]
   deps : Array[PkgDep]

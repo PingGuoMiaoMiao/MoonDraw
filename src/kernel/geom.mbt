@@ -1,4 +1,5 @@
 ///|
+/// Absolute value of a Double.
 pub fn absd(x : Double) -> Double {
   if x < 0.0 {
     -x
@@ -8,6 +9,7 @@ pub fn absd(x : Double) -> Double {
 }
 
 ///|
+/// Smaller of two Doubles.
 pub fn mind(a : Double, b : Double) -> Double {
   if a < b {
     a
@@ -17,6 +19,7 @@ pub fn mind(a : Double, b : Double) -> Double {
 }
 
 ///|
+/// Larger of two Doubles.
 pub fn maxd(a : Double, b : Double) -> Double {
   if a > b {
     a
@@ -39,11 +42,13 @@ pub fn sqrt_d(x : Double) -> Double {
 }
 
 ///|
+/// Horizontal centre of a shape in world coordinates.
 pub fn center_x(s : Shape) -> Double {
   s.x + s.w * 0.5
 }
 
 ///|
+/// Vertical centre of a shape in world coordinates.
 pub fn center_y(s : Shape) -> Double {
   s.y + s.h * 0.5
 }

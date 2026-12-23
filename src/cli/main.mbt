@@ -292,6 +292,10 @@ fn usage() -> Unit {
   println("算法: layered / force / stress / mrtree / radial / rectpacking")
   println("mindmap 默认使用 mrtree + RIGHT（树形横向展开）")
   println("方向: DOWN / RIGHT / UP / LEFT")
+  println("")
+  println(
+    "退出码: 0 成功 · 1 输入/内容问题（解析失败、check 发现环）· 2 用法错误",
+  )
 }
 
 ///|
@@ -304,10 +308,10 @@ fn is_known_command(cmd : String) -> Bool {
 }
 
 ///|
-async fn run(args : Array[String]) -> Unit {
+async fn run(args : Array[String]) -> Int32 {
   if args.length() < 2 {
     usage()
-    return
+    return 2
   }
   let cmd = args[1]
   let rest : Array[String] = []
@@ -317,17 +321,17 @@ async fn run(args : Array[String]) -> Unit {
   let pos = positional(rest)
   if cmd == "--help" || cmd == "-h" || cmd == "help" {
     usage()
-    return
+    return 0
   }
   if !is_known_command(cmd) {
     println("未知命令: " + cmd)
     usage()
-    return
+    return 2
   }
   if pos.length() < 2 {
     println("缺少输入文件")
     usage()
-    return
+    return 2
   }
   let input = pos[1]
   // mindmap defaults to a tree layout; explicit flags still win.
@@ -353,13 +357,13 @@ async fn run(args : Array[String]) -> Unit {
   if cmd == "whiteboard" {
     if pos.length() < 3 {
       println("缺少输入或输出文件")
-      return
+      return 2
     }
     let text = @fs.read_file(pos[1]).text() catch { _ => "" }
     let strokes = @k.parse_strokes(text)
     if strokes.length() == 0 {
       println("解析失败：期望每行 `x,y x,y x,y`")
-      return
+      return 1
     }
     let color = if given.algorithm == "red" { "#e2162a" } else { "#171717" }
     let scene = @k.scene_from_strokes(strokes, color)
@@ -370,7 +374,7 @@ async fn run(args : Array[String]) -> Unit {
       " 条笔迹 · 已写入 " +
       pos[2],
     )
-    return
+    return 0
   }
   if cmd == "poster" {
     let size = match given.algorithm {
@@ -392,13 +396,14 @@ async fn run(args : Array[String]) -> Unit {
       )
     } else {
       println("缺少输出文件")
+      return 2
     }
-    return
+    return 0
   }
   if cmd == "chart" || cmd == "gantt" {
     if pos.length() < 3 {
       println("缺少输入或输出文件")
-      return
+      return 2
     }
     let text = @fs.read_file(pos[1]).text() catch { _ => "" }
     let scene = @k.new_scene()
@@ -406,7 +411,7 @@ async fn run(args : Array[String]) -> Unit {
       let series = @k.parse_series(text)
       if series.values.length() == 0 {
         println("解析失败：期望每行 `标签,数值`")
-        return
+        return 1
       }
       let kind = if given.algorithm == "line" { "line" } else { "bar" }
       let _ = @k.add_chart(scene, series, kind, 0.0, 0.0, 460.0, 260.0)
@@ -421,21 +426,21 @@ async fn run(args : Array[String]) -> Unit {
       let tasks = @k.parse_gantt(text)
       if tasks.length() == 0 {
         println("解析失败：期望每行 `任务,开始,时长`")
-        return
+        return 1
       }
       @k.add_gantt(scene, tasks, 0.0, 0.0, 420.0)
       println("甘特图 · " + tasks.length().to_string() + " 个任务")
     }
     @fs.write_file(pos[2], @k.scene_to_svg(scene))
     println("已写入 " + pos[2])
-    return
+    return 0
   }
   if cmd == "deps" {
     let entries = scan_packages(input)
     let pg = @k.build_project_graph(entries)
     if pg.packages.length() == 0 {
       println("没有找到 moon.pkg：请指定模块根目录")
-      return
+      return 1
     }
     let (edges, max_in, max_out) = @k.graph_degrees(pg)
     println(
@@ -470,7 +475,7 @@ async fn run(args : Array[String]) -> Unit {
         )
       }
     }
-    return
+    return 0
   }
   let src = @fs.read_file(input).text()
   let scene = if input.has_suffix(".moondraw") || input.has_suffix(".json") {
@@ -479,7 +484,7 @@ async fn run(args : Array[String]) -> Unit {
       Some(v) => @k.scene_from_json_val(v)
       None => {
         println("JSON 解析失败")
-        return
+        return 1
       }
     }
   } else if cmd == "mindmap" ||
@@ -488,7 +493,7 @@ async fn run(args : Array[String]) -> Unit {
     let mm = @k.parse_outline(src)
     if mm.texts.length() == 0 {
       println("解析失败：大纲为空")
-      return
+      return 1
     }
     @k.scene_from_outline(mm)
   } else {
@@ -497,7 +502,7 @@ async fn run(args : Array[String]) -> Unit {
       println(
         "解析失败：没有识别到节点（支持 Mermaid flowchart 与缩进大纲）",
       )
-      return
+      return 1
     }
     @k.scene_from_mermaid(doc)
   }
@@ -510,7 +515,10 @@ async fn run(args : Array[String]) -> Unit {
     println("ELK 布局: " + elk_err + "（已回退到内置分层布局）")
   }
   match cmd {
-    "check" => println(check_graph(scene).to_string())
+    "check" => {
+      println(check_graph(scene).to_string())
+      return if has_cycle(scene) { 1 } else { 0 }
+    }
     "layout" => {
       println(check_graph(scene).to_string())
       for s in scene.shapes {
@@ -528,17 +536,23 @@ async fn run(args : Array[String]) -> Unit {
     _ => {
       if pos.length() < 3 {
         println("缺少输出文件")
-        return
+        return 2
       }
       let svg = @k.scene_to_svg(scene)
       @fs.write_file(pos[2], svg)
       println("已写入 " + pos[2] + " · " + check_graph(scene).to_string())
     }
   }
+  return 0
 }
 
 ///|
+/// Exit codes: 0 = success; 1 = input/content problem (parse failure, cycle
+/// found by `check`); 2 = usage error (unknown command, missing arguments).
 async fn main {
   let args = @env.args()
-  run(args)
+  let code = run(args)
+  if code != 0 {
+    @env.exit(code)
+  }
 }

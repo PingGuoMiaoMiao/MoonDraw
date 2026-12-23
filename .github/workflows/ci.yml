@@ -60,6 +60,10 @@ jobs:
         # pwsh and git, which is all this needs.)
         run: pwsh -NoProfile -File tools/sync-metrics.ps1 -Check
 
+      - name: Version strings agree with moon.mod
+        # The version is pinned in moon.mod, README.md (x2) and the proposal.
+        run: pwsh -NoProfile -File tools/check-versions.ps1
+
       - name: Check (warnings are errors) - js
         run: moon check --deny-warn --target js
 
@@ -76,7 +80,26 @@ jobs:
         run: |
           moon build src/cli --target native --release
           CLI=_build/native/release/build/cli/cli.exe
-          "$CLI" check examples/flow/cycle.mmd
+
+          # Exit-code contract: 0 ok / 1 content problem / 2 usage error.
+          # A cycle reported by `check` is exit 1, so exercise both sides.
+          set +e
+          "$CLI" check examples/flow/cycle.mmd; cyc=$?
+          "$CLI" check examples/flow/ticket.mmd; acyc=$?
+          # an empty document has nothing to parse; a bare word is a valid
+          # one-node flowchart, so it is not a failure
+          : > /tmp/bad.mmd
+          "$CLI" render /tmp/bad.mmd /tmp/bad.svg; bad=$?
+          "$CLI" nonsense > /dev/null; usage=$?
+          "$CLI" render > /dev/null; missing=$?
+          set -e
+          echo "exit codes: cycle=$cyc acyclic=$acyc bad-input=$bad usage=$usage missing-arg=$missing"
+          test "$cyc" -eq 1
+          test "$acyc" -eq 0
+          test "$bad" -eq 1
+          test "$usage" -eq 2
+          test "$missing" -eq 2
+
           "$CLI" render examples/flow/ticket.mmd /tmp/out.svg
           test -s /tmp/out.svg
           "$CLI" deps . /tmp/deps.svg
@@ -98,6 +121,11 @@ jobs:
             echo "::error::proposal quotes different deps numbers; update it"
             exit 1
           fi
+
+      - name: Example SVGs match current CLI output
+        # The examples drifted twice after renderer changes; regenerate with
+        # tools/regen-examples.ps1 instead of hand-editing.
+        run: pwsh -NoProfile -File tools/regen-examples.ps1 -Check
 
       - name: Engine-only demo (no editor, no DOM)
         run: |
@@ -162,3 +190,27 @@ jobs:
                    LICENSE-APACHE-2.0.txt NOTICE-APACHE-2.0-moonbit-core.txt; do
             test -s "docs/$f" || { echo "::error::missing docs/$f"; exit 1; }
           done
+
+  e2e:
+    # Browser-level regression: real mouse/keyboard events through CDP.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Sync mooncakes registry
+        run: moon update
+
+      - name: Build web bundle
+        run: moon build --target js --release
+
+      - name: Browser end-to-end (headless Chrome via CDP)
+        run: |
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          echo "chrome=$CHROME"
+          test -n "$CHROME"
+          pwsh -NoProfile -File tools/cdp-e2e.ps1 -Chrome "$CHROME" -Url "file://$GITHUB_WORKSPACE/index.html"

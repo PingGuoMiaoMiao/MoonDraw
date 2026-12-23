@@ -21,6 +21,7 @@ pub fn dir_name(d : Direction) -> String {
 }
 
 ///|
+/// A node parsed from a Mermaid flowchart line.
 pub struct ParsedNode {
   key : String
   mut text : String
@@ -28,6 +29,7 @@ pub struct ParsedNode {
 }
 
 ///|
+/// A directed edge parsed from a Mermaid flowchart.
 pub struct ParsedEdge {
   from : String
   to : String
@@ -35,6 +37,7 @@ pub struct ParsedEdge {
 }
 
 ///|
+/// Result of parsing Mermaid source: nodes, edges, direction and warnings.
 pub struct MermaidDoc {
   direction : Direction
   nodes : Array[ParsedNode]
@@ -296,6 +299,7 @@ fn should_skip(lower : String) -> Bool {
 }
 
 ///|
+/// Parse a Mermaid `flowchart` / `graph` document.
 pub fn parse_mermaid(src : String) -> MermaidDoc {
   let nodes : Array[ParsedNode] = []
   let edges : Array[ParsedEdge] = []

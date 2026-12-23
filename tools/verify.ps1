@@ -190,6 +190,36 @@ if ($artifacts.Count -lt 2) {
   Write-Host ("    MoonDraw.exe {0:N0} B  ·  moondraw.html {1:N0} B" -f $exeSize, $htmlSize)
 }
 
+# --- CLI exit codes ---------------------------------------------------------
+# 0 success / 1 content problem / 2 usage error. Scripts depend on this, so it
+# is verified rather than described.
+Section 'cli exit codes'
+$cliExe = Join-Path $root '_build\native\release\build\cli\cli.exe'
+if (Test-Path $cliExe) {
+  $cases = @(
+    @{ Name = 'check cycle -> 1';   Args = @('check', (Join-Path $root 'examples\flow\cycle.mmd'));        Want = 1 }
+    @{ Name = 'check acyclic -> 0'; Args = @('check', (Join-Path $root 'examples\flow\ticket.mmd'));       Want = 0 }
+    @{ Name = 'render ok -> 0';     Args = @('render', (Join-Path $root 'examples\flow\ticket.mmd'), (Join-Path $root 'examples\flow\_verify_ec.svg')); Want = 0 }
+    @{ Name = 'unknown cmd -> 2';   Args = @('nonsense');                                                   Want = 2 }
+    @{ Name = 'missing input -> 2'; Args = @('render');                                                     Want = 2 }
+  )
+  foreach ($c in $cases) {
+    $null = & $cliExe @($c.Args) 2>&1
+    if ($LASTEXITCODE -eq $c.Want) {
+      Ok ($c.Name)
+    } else {
+      Fail ($c.Name + ' (got ' + $LASTEXITCODE + ')')
+    }
+  }
+  # bad input must be non-zero
+  $badFile = Join-Path $root 'examples\flow\_verify_bad.mmd'
+  Set-Content -Path $badFile -Value '' -Encoding UTF8
+  $null = & $cliExe render $badFile (Join-Path $root 'examples\flow\_verify_bad.svg') 2>&1
+  if ($LASTEXITCODE -eq 1) { Ok 'bad input -> 1' } else { Fail ('bad input expected 1, got ' + $LASTEXITCODE) }
+  Remove-Item $badFile, (Join-Path $root 'examples\flow\_verify_bad.svg'), (Join-Path $root 'examples\flow\_verify_ec.svg') -Force -ErrorAction SilentlyContinue
+} else {
+  Fail 'cli binary missing for exit-code checks'
+}
 # --- example fixtures must exist (a missing one breaks the CLI demos) ------
 Section 'example fixtures'
 $required = @(
@@ -278,6 +308,12 @@ if ($LASTEXITCODE -eq 0) {
 } else {
   Fail ('proposal metrics stale; run tools/sync-metrics.ps1: ' + ($out -join ' '))
 }
+# --- version strings and generated examples ---------------------------------
+Section 'versions and examples'
+$out = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'check-versions.ps1') 2>&1
+if ($LASTEXITCODE -eq 0) { Ok 'version consistent' } else { Fail ('version mismatch: ' + ($out -join ' ')) }
+$out = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'regen-examples.ps1') -Check 2>&1
+if ($LASTEXITCODE -eq 0) { Ok 'examples match current CLI output' } else { Fail ('stale examples: ' + (($out | Where-Object { $_ -match 'STALE|FAIL' }) -join '; ')) }
 # --- end-to-end -------------------------------------------------------------
 if (-not $SkipE2E) {
   Section 'cdp end-to-end'

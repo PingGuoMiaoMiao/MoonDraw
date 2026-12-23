@@ -186,5 +186,9 @@ test "connector hit testing" {
 
 ///|
 test "kernel benchmark: 1000 nodes" {
-  @k.kernel_bench(1000, ffi_now)
+  let report = @k.kernel_bench(1000, ffi_now)
+  // The report is returned, not printed; assert it is well-formed instead.
+  assert_true(report.contains("1000 节点"))
+  assert_true(report.contains("JSON"))
+  assert_true(report.contains("SVG"))
 }
