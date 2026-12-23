@@ -528,12 +528,23 @@ async fn run(args : Array[String]) -> Int32 {
       }
       let kind = if given.algorithm == "line" { "line" } else { "bar" }
       let _ = @k.add_chart(scene, series, kind, 0.0, 0.0, 460.0, 260.0)
+      let nser = if series.columns.length() > 1 {
+        series.columns.length()
+      } else {
+        1
+      }
+      let total = if nser > 1 {
+        series.labels.length() * nser
+      } else {
+        series.values.length()
+      }
+      let extra = if nser > 1 {
+        " · " + nser.to_string() + " 个系列"
+      } else {
+        ""
+      }
       println(
-        "图表 " +
-        kind +
-        " · " +
-        series.values.length().to_string() +
-        " 个数据点",
+        "图表 " + kind + " · " + total.to_string() + " 个数据点" + extra,
       )
     } else {
       let tasks = @k.parse_gantt(text)

@@ -188,7 +188,20 @@ fn segment_hits_box(
   by : Double,
   box : Shape,
 ) -> Bool {
-  let pad = 6.0
+  segment_hits_box_pad(ax, ay, bx, by, box, 6.0)
+}
+
+///|
+/// Same test with an explicit clearance: terminals use 0 so a route may leave
+/// their border, ordinary obstacles keep the 6px halo.
+fn segment_hits_box_pad(
+  ax : Double,
+  ay : Double,
+  bx : Double,
+  by : Double,
+  box : Shape,
+  pad : Double,
+) -> Bool {
   let lx = box.x - pad
   let ty = box.y - pad
   let rx = box.x + box.w + pad
@@ -231,13 +244,387 @@ fn polyline_hits(pts : Array[(Double, Double)], box : Shape) -> Bool {
 }
 
 ///|
+/// True when no shape other than the two terminals is crossed by `pts`.
+fn path_clear(
+  scene : Scene,
+  pts : Array[(Double, Double)],
+  a : Shape,
+  b : Shape,
+) -> Bool {
+  for s in scene.shapes {
+    if s.id != a.id && s.id != b.id && polyline_hits(pts, s) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Four side midpoints of a shape, in world coordinates.
+fn shape_ports(s : Shape) -> Array[(Double, Double)] {
+  [
+    (s.x, center_y(s)),
+    (s.x + s.w, center_y(s)),
+    (center_x(s), s.y),
+    (center_x(s), s.y + s.h),
+  ]
+}
+
+///|
+/// Insertion sort + dedupe (0.5px) for the sparse routing grid.
+fn sorted_unique(vals : Array[Double]) -> Array[Double] {
+  let a : Array[Double] = []
+  for v in vals {
+    a.push(v)
+  }
+  for i = 1; i < a.length(); i = i + 1 {
+    let key = a[i]
+    let mut j = i - 1
+    while j >= 0 && a[j] > key {
+      a[j + 1] = a[j]
+      j = j - 1
+    }
+    a[j + 1] = key
+  }
+  let out : Array[Double] = []
+  for v in a {
+    if out.length() == 0 || absd(v - out[out.length() - 1]) > 0.5 {
+      out.push(v)
+    }
+  }
+  out
+}
+
+///|
+fn coord_index(xs : Array[Double], v : Double) -> Int32 {
+  for i = 0; i < xs.length(); i = i + 1 {
+    if absd(xs[i] - v) < 0.05 {
+      return i
+    }
+  }
+  -1
+}
+
+///|
+fn grid_point_blocked(
+  scene : Scene,
+  a : Shape,
+  b : Shape,
+  x : Double,
+  y : Double,
+) -> Bool {
+  for s in scene.shapes {
+    let pad = if s.id == a.id || s.id == b.id { 0.0 } else { 6.0 }
+    if x > s.x - pad &&
+      x < s.x + s.w + pad &&
+      y > s.y - pad &&
+      y < s.y + s.h + pad {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn grid_segment_clear(
+  scene : Scene,
+  ax : Double,
+  ay : Double,
+  bx : Double,
+  by : Double,
+  a : Shape,
+  b : Shape,
+) -> Bool {
+  for s in scene.shapes {
+    let pad = if s.id == a.id || s.id == b.id { 0.0 } else { 6.0 }
+    if segment_hits_box_pad(ax, ay, bx, by, s, pad) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Relax one grid edge in the Dijkstra search (cost = length + bend penalty).
+fn grid_relax(
+  cur : Int32,
+  dir : Int32,
+  nnode : Int32,
+  ndir : Int32,
+  cost : Double,
+  dist : Array[Double],
+  prev : Array[Int32],
+  visited : Array[Bool],
+  node_ok : Array[Bool],
+) -> Unit {
+  if !node_ok[nnode] {
+    return
+  }
+  let ns = nnode * 2 + ndir
+  if visited[ns] {
+    return
+  }
+  let bend = if dir == ndir { 0.0 } else { 18.0 }
+  let cand = dist[cur] + cost + bend
+  if cand < dist[ns] {
+    dist[ns] = cand
+    prev[ns] = cur
+  }
+}
+
+///|
+/// Drop duplicate and collinear points from an orthogonal polyline.
+fn compress_ortho(pts : Array[(Double, Double)]) -> Array[(Double, Double)] {
+  let cleaned : Array[(Double, Double)] = []
+  for p in pts {
+    if cleaned.length() == 0 {
+      cleaned.push(p)
+    } else {
+      let last = cleaned[cleaned.length() - 1]
+      if absd(p.0 - last.0) > 0.001 || absd(p.1 - last.1) > 0.001 {
+        cleaned.push(p)
+      }
+    }
+  }
+  let out : Array[(Double, Double)] = []
+  for p in cleaned {
+    if out.length() >= 2 {
+      let a = out[out.length() - 2]
+      let b = out[out.length() - 1]
+      let same_x = absd(a.0 - b.0) < 0.001 && absd(b.0 - p.0) < 0.001
+      let same_y = absd(a.1 - b.1) < 0.001 && absd(b.1 - p.1) < 0.001
+      if same_x || same_y {
+        out[out.length() - 1] = p
+      } else {
+        out.push(p)
+      }
+    } else {
+      out.push(p)
+    }
+  }
+  out
+}
+
+///|
+/// Sparse orthogonal grid search over obstacle boundaries + terminal ports.
+/// Returns None when there are too many obstacles/lines or no path exists.
+fn route_on_grid(
+  scene : Scene,
+  a : Shape,
+  b : Shape,
+) -> Array[(Double, Double)]? {
+  let obstacles : Array[Shape] = []
+  for s in scene.shapes {
+    if s.id != a.id && s.id != b.id {
+      obstacles.push(s)
+    }
+  }
+  if obstacles.length() > 48 {
+    return None
+  }
+  let margin = 8.0
+  let xs : Array[Double] = []
+  let ys : Array[Double] = []
+  for p in shape_ports(a) {
+    xs.push(p.0)
+    ys.push(p.1)
+  }
+  for p in shape_ports(b) {
+    xs.push(p.0)
+    ys.push(p.1)
+  }
+  for s in obstacles {
+    xs.push(s.x - margin)
+    xs.push(s.x + s.w + margin)
+    ys.push(s.y - margin)
+    ys.push(s.y + s.h + margin)
+  }
+  let gx = sorted_unique(xs)
+  let gy = sorted_unique(ys)
+  let nx = gx.length()
+  let ny = gy.length()
+  if nx <= 0 || ny <= 0 || nx * ny > 4096 {
+    return None
+  }
+  let nnodes = nx * ny
+  let node_ok : Array[Bool] = []
+  for j = 0; j < ny; j = j + 1 {
+    for i = 0; i < nx; i = i + 1 {
+      node_ok.push(!grid_point_blocked(scene, a, b, gx[i], gy[j]))
+    }
+  }
+  let base = route(a, b)
+  let pref_start = base[0]
+  let nstates = nnodes * 2
+  let dist : Array[Double] = []
+  let prev : Array[Int32] = []
+  let visited : Array[Bool] = []
+  for k = 0; k < nstates; k = k + 1 {
+    dist.push(999999999999.0)
+    prev.push(-1)
+    visited.push(false)
+  }
+  let mut has_start = false
+  for p in shape_ports(a) {
+    let ix = coord_index(gx, p.0)
+    let iy = coord_index(gy, p.1)
+    if ix >= 0 && iy >= 0 {
+      let node = iy * nx + ix
+      if node_ok[node] {
+        has_start = true
+        let penalty = if absd(p.0 - pref_start.0) < 0.01 &&
+          absd(p.1 - pref_start.1) < 0.01 {
+          0.0
+        } else {
+          12.0
+        }
+        dist[node * 2] = penalty
+        dist[node * 2 + 1] = penalty
+      }
+    }
+  }
+  let goal_nodes : Array[Int32] = []
+  for p in shape_ports(b) {
+    let ix = coord_index(gx, p.0)
+    let iy = coord_index(gy, p.1)
+    if ix >= 0 && iy >= 0 {
+      let node = iy * nx + ix
+      if node_ok[node] {
+        goal_nodes.push(node)
+      }
+    }
+  }
+  if !has_start || goal_nodes.length() == 0 {
+    return None
+  }
+  let mut goal_state = -1
+  let mut step = 0
+  while step < nstates {
+    step = step + 1
+    let mut cur = -1
+    let mut best = 999999999999.0
+    for k = 0; k < nstates; k = k + 1 {
+      if !visited[k] && dist[k] < best {
+        best = dist[k]
+        cur = k
+      }
+    }
+    if cur < 0 {
+      break
+    }
+    visited[cur] = true
+    let node = cur / 2
+    let dir = cur % 2
+    let mut is_goal = false
+    for g in goal_nodes {
+      if g == node {
+        is_goal = true
+      }
+    }
+    if is_goal {
+      goal_state = cur
+      break
+    }
+    let iy = node / nx
+    let ix = node % nx
+    let px = gx[ix]
+    let py = gy[iy]
+    if ix > 0 {
+      if grid_segment_clear(scene, px, py, gx[ix - 1], py, a, b) {
+        grid_relax(
+          cur,
+          dir,
+          node - 1,
+          0,
+          px - gx[ix - 1],
+          dist,
+          prev,
+          visited,
+          node_ok,
+        )
+      }
+    }
+    if ix + 1 < nx {
+      if grid_segment_clear(scene, px, py, gx[ix + 1], py, a, b) {
+        grid_relax(
+          cur,
+          dir,
+          node + 1,
+          0,
+          gx[ix + 1] - px,
+          dist,
+          prev,
+          visited,
+          node_ok,
+        )
+      }
+    }
+    if iy > 0 {
+      if grid_segment_clear(scene, px, py, px, gy[iy - 1], a, b) {
+        grid_relax(
+          cur,
+          dir,
+          node - nx,
+          1,
+          py - gy[iy - 1],
+          dist,
+          prev,
+          visited,
+          node_ok,
+        )
+      }
+    }
+    if iy + 1 < ny {
+      if grid_segment_clear(scene, px, py, px, gy[iy + 1], a, b) {
+        grid_relax(
+          cur,
+          dir,
+          node + nx,
+          1,
+          gy[iy + 1] - py,
+          dist,
+          prev,
+          visited,
+          node_ok,
+        )
+      }
+    }
+  }
+  if goal_state < 0 {
+    return None
+  }
+  let nodes_rev : Array[Int32] = []
+  let mut s = goal_state
+  while s >= 0 {
+    nodes_rev.push(s / 2)
+    s = prev[s]
+  }
+  let pts : Array[(Double, Double)] = []
+  let mut idx = nodes_rev.length() - 1
+  while idx >= 0 {
+    let node = nodes_rev[idx]
+    let iy = node / nx
+    let ix = node % nx
+    pts.push((gx[ix], gy[iy]))
+    idx = idx - 1
+  }
+  if pts.length() == 0 {
+    return None
+  }
+  Some(compress_ortho(pts))
+}
+
+///|
 /// Route a -> b while avoiding unrelated shapes.
 ///
 /// Strategy, cheapest first:
 /// 1. the plain orthogonal route, if it is clear;
-/// 2. a detour that shifts the middle leg to the left or right of everything
-///    in between;
-/// 3. the plain route (accept the crossing rather than lose the edge).
+/// 2. one of the two simple detour corridors (above/below or left/right),
+///    preferring the closer one but falling back to the other if the preferred
+///    corridor hits another shape;
+/// 3. a sparse orthogonal grid search (obstacle boundaries + terminal ports,
+///    Dijkstra with length + bend cost) when both simple corridors are blocked;
+/// 4. the plain route (accept the crossing rather than lose the edge).
 pub fn route_avoiding(
   scene : Scene,
   a : Shape,
@@ -257,12 +644,11 @@ pub fn route_avoiding(
   if blockers.length() == 0 {
     return base
   }
-  // Compute a detour corridor that clears every blocker on the side we pick.
   let acx = center_x(a)
   let bcx = center_x(b)
   let horizontal = absd(bcx - acx) >= absd(center_y(b) - center_y(a))
+  let mut fallback : Array[(Double, Double)] = base
   if horizontal {
-    // Shift the vertical middle leg above or below all blockers.
     let mut top = a.y
     let mut bottom = a.y + a.h
     for s in blockers {
@@ -271,32 +657,67 @@ pub fn route_avoiding(
     }
     let above = top - 24.0
     let below = bottom + 24.0
-    // Try the side that is closer to the straight line between centres.
     let mid_y = (center_y(a) + center_y(b)) * 0.5
-    let use_above = absd(above - mid_y) <= absd(below - mid_y)
-    let lane = if use_above { above } else { below }
-    let sx = acx
-    let ex = bcx
-    let sy = if use_above { a.y } else { a.y + a.h }
-    let ey = if use_above { b.y } else { b.y + b.h }
-    return [(sx, sy), (sx, lane), (ex, lane), (ex, ey)]
+    let p_above : Array[(Double, Double)] = [
+      (acx, a.y),
+      (acx, above),
+      (bcx, above),
+      (bcx, b.y),
+    ]
+    let p_below : Array[(Double, Double)] = [
+      (acx, a.y + a.h),
+      (acx, below),
+      (bcx, below),
+      (bcx, b.y + b.h),
+    ]
+    let prefer_above = absd(above - mid_y) <= absd(below - mid_y)
+    let first = if prefer_above { p_above } else { p_below }
+    let second = if prefer_above { p_below } else { p_above }
+    fallback = first
+    if path_clear(scene, first, a, b) {
+      return first
+    }
+    if path_clear(scene, second, a, b) {
+      return second
+    }
+  } else {
+    let mut left = a.x
+    let mut right = a.x + a.w
+    for s in blockers {
+      left = mind(left, s.x)
+      right = maxd(right, s.x + s.w)
+    }
+    let far_left = left - 24.0
+    let far_right = right + 24.0
+    let mid_x = (center_x(a) + center_x(b)) * 0.5
+    let p_left : Array[(Double, Double)] = [
+      (a.x, center_y(a)),
+      (far_left, center_y(a)),
+      (far_left, center_y(b)),
+      (b.x, center_y(b)),
+    ]
+    let p_right : Array[(Double, Double)] = [
+      (a.x + a.w, center_y(a)),
+      (far_right, center_y(a)),
+      (far_right, center_y(b)),
+      (b.x + b.w, center_y(b)),
+    ]
+    let use_left = absd(far_left - mid_x) <= absd(far_right - mid_x)
+    let first = if use_left { p_left } else { p_right }
+    let second = if use_left { p_right } else { p_left }
+    fallback = first
+    if path_clear(scene, first, a, b) {
+      return first
+    }
+    if path_clear(scene, second, a, b) {
+      return second
+    }
   }
-  let mut left = a.x
-  let mut right = a.x + a.w
-  for s in blockers {
-    left = mind(left, s.x)
-    right = maxd(right, s.x + s.w)
+  match route_on_grid(scene, a, b) {
+    Some(pts) => return pts
+    None => ()
   }
-  let far_left = left - 24.0
-  let far_right = right + 24.0
-  let mid_x = (center_x(a) + center_x(b)) * 0.5
-  let use_left = absd(far_left - mid_x) <= absd(far_right - mid_x)
-  let lane = if use_left { far_left } else { far_right }
-  let sy = center_y(a)
-  let ey = center_y(b)
-  let sx = if use_left { a.x } else { a.x + a.w }
-  let ex = if use_left { b.x } else { b.x + b.w }
-  [(sx, sy), (lane, sy), (lane, ey), (ex, ey)]
+  fallback
 }
 
 ///|

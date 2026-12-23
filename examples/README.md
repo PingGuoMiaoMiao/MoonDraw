@@ -43,3 +43,7 @@ moon build --target js --release
 ## plan-deps.csv / gantt-deps.svg
 
 甘特任务表可选第 4 列写前置任务（`;` 分隔），`add_gantt` 会为依赖关系生成连接条形的箭头。
+
+## sales-multi.csv / chart-multi-bar.svg / chart-multi-line.svg
+
+多系列图表示例：首行表头（`月份,营收,成本`）指定系列名，后续每行 `标签,数值1,数值2`；柱状图渲染为分组柱，折线图渲染多条折线，均带图例。

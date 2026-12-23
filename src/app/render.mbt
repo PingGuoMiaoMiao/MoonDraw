@@ -138,6 +138,64 @@ fn draw_chart(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   ffi_line_to(ctx, x, baseline)
   ffi_line_to(ctx, x + w, baseline)
   ffi_stroke(ctx)
+  let names = @k.chart_series_names(s)
+  if names.length() > 0 {
+    let labels = @k.chart_labels(s)
+    let nl = labels.length()
+    let ns = names.length()
+    let plot_h = h * 0.78
+    if @k.chart_type(s) == "line" {
+      for ser = 0; ser < ns; ser = ser + 1 {
+        ffi_set_stroke(ctx, @k.chart_color(ser))
+        ffi_set_line_width(ctx, 2.0)
+        ffi_begin_path(ctx)
+        for i = 0; i < nl; i = i + 1 {
+          let px = if nl == 1 {
+            x
+          } else {
+            x + w * i.to_double() / (nl - 1).to_double()
+          }
+          let val = if ser * nl + i < n { s.data[ser * nl + i] } else { 0.0 }
+          let py = baseline - val / maxv * plot_h
+          if i == 0 {
+            ffi_move_to(ctx, px, py)
+          } else {
+            ffi_line_to(ctx, px, py)
+          }
+        }
+        ffi_stroke(ctx)
+      }
+    } else {
+      let slot = w / nl.to_double()
+      let group = slot * 0.74
+      let bw = @k.maxd(group / ns.to_double(), 1.5)
+      for i = 0; i < nl; i = i + 1 {
+        for ser = 0; ser < ns; ser = ser + 1 {
+          let val = if ser * nl + i < n { s.data[ser * nl + i] } else { 0.0 }
+          let bh = val / maxv * plot_h
+          let bx = x +
+            slot * i.to_double() +
+            (slot - group) * 0.5 +
+            bw * ser.to_double()
+          ffi_set_fill(ctx, @k.chart_color(ser))
+          ffi_fill_rect(ctx, bx, baseline - bh, bw, bh)
+        }
+      }
+    }
+    // legend row above the plot
+    set_font(ctx, 10.0, "500")
+    ffi_set_text_align(ctx, "left")
+    let mut lx = x + 8.0
+    let ly = y + 13.0
+    for ser = 0; ser < ns; ser = ser + 1 {
+      ffi_set_fill(ctx, @k.chart_color(ser))
+      ffi_fill_rect(ctx, lx, ly - 4.0, 9.0, 9.0)
+      ffi_set_fill(ctx, "#475569")
+      ffi_fill_text(ctx, names[ser], lx + 13.0, ly + 4.0)
+      lx = lx + 13.0 + @k.text_width_approx(names[ser], 10.0) + 14.0
+    }
+    return
+  }
   if @k.chart_type(s) == "line" {
     // polyline across the value points
     ffi_set_stroke(ctx, s.stroke)

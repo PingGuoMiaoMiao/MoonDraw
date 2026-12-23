@@ -31,6 +31,8 @@ $cases = @(
   @{ Sub = 'mindmap';    Out = 'plan.svg';           Args = @('{IN:plan.md}', '{OUT}') }
   @{ Sub = 'chart';      Out = 'chart-bar.svg';      Args = @('{IN:sales.csv}', '{OUT}') }
   @{ Sub = 'chart';      Out = 'chart-line.svg';     Args = @('{IN:sales.csv}', '{OUT}', '--algorithm', 'line') }
+  @{ Sub = 'chart';      Out = 'chart-multi-bar.svg'; Args = @('{IN:sales-multi.csv}', '{OUT}') }
+  @{ Sub = 'chart';      Out = 'chart-multi-line.svg'; Args = @('{IN:sales-multi.csv}', '{OUT}', '--algorithm', 'line') }
   @{ Sub = 'gantt';      Out = 'gantt.svg';          Args = @('{IN:plan.csv}', '{OUT}') }
   @{ Sub = 'gantt';      Out = 'gantt-deps.svg';     Args = @('{IN:plan-deps.csv}', '{OUT}') }
   @{ Sub = 'render';     Out = 'shapes.svg';         Args = @('{IN:shapes.mmd}', '{OUT}') }

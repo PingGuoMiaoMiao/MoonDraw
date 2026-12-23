@@ -9,42 +9,136 @@
 // ---------------------------------------------------------------------------
 
 ///|
-/// A chart series parsed from `label,value` text.
+/// A chart series parsed from `label,value[,value...]` text. `values` is the
+/// first series (kept for single-series callers); `columns` holds every
+/// series and `names` their labels (empty for a single series).
 pub struct Series {
   labels : Array[String]
   values : Array[Double]
+  names : Array[String]
+  columns : Array[Array[Double]]
 }
 
 ///|
-/// Parse `label,value` lines (also accepts `label: value`).
+fn split_by_char(line : String, sep : Char) -> Array[String] {
+  let cs = line.to_array()
+  let out : Array[String] = []
+  let mut start = 0
+  for i = 0; i < cs.length(); i = i + 1 {
+    if cs[i] == sep {
+      out.push(substr_range(line, start, i))
+      start = i + 1
+    }
+  }
+  out.push(substr_range(line, start, cs.length()))
+  out
+}
+
+///|
+/// Split one CSV-ish row. Commas win; a single `label: value` is legacy.
+fn series_fields(line : String) -> Array[String] {
+  let cs = line.to_array()
+  let mut has_comma = false
+  for c in cs {
+    if c == ',' {
+      has_comma = true
+      break
+    }
+  }
+  if has_comma {
+    return split_by_char(line, ',')
+  }
+  let mut colon = -1
+  for i = 0; i < cs.length(); i = i + 1 {
+    if cs[i] == ':' {
+      colon = i
+      break
+    }
+  }
+  if colon <= 0 {
+    return [line]
+  }
+  [substr_range(line, 0, colon), substr_range(line, colon + 1, cs.length())]
+}
+
+///|
+/// Parse `label,value` lines (also accepts `label: value`). Multi-column
+/// input `label,v1,v2,...` produces a multi-series chart; an optional first
+/// non-numeric row supplies the series names (`月份,营收,成本`).
 pub fn parse_series(src : String) -> Series {
   let labels : Array[String] = []
-  let values : Array[Double] = []
+  let columns : Array[Array[Double]] = []
+  let mut names : Array[String] = []
+  let mut saw_header = false
   for part in src.split("\n") {
     let line = part.to_owned().trim().to_owned()
     if line.length() == 0 || line.has_prefix("#") {
       continue
     }
-    let mut sep = -1
-    let cs = line.to_array()
-    for i = 0; i < cs.length(); i = i + 1 {
-      if cs[i] == ',' || cs[i] == ':' {
-        sep = i
-        break
-      }
-    }
-    if sep <= 0 {
+    let fields = series_fields(line)
+    if fields.length() < 2 {
       continue
     }
-    let label = substr_range(line, 0, sep).trim().to_owned()
-    let raw = substr_range(line, sep + 1, cs.length()).trim().to_owned()
-    let v = parse_number(raw)
-    if v is Some(n) {
-      labels.push(label)
-      values.push(n)
+    let label = fields[0].trim().to_owned()
+    if label.length() == 0 {
+      continue
+    }
+    let vals : Array[Double] = []
+    let mut numeric = true
+    for j = 1; j < fields.length(); j = j + 1 {
+      match parse_number(fields[j].trim().to_owned()) {
+        Some(v) => vals.push(v)
+        None => numeric = false
+      }
+    }
+    if !numeric {
+      if labels.length() == 0 && !saw_header {
+        saw_header = true
+        names = []
+        for j = 1; j < fields.length(); j = j + 1 {
+          let nm = fields[j].trim().to_owned()
+          names.push(
+            if nm.length() > 0 {
+              nm
+            } else {
+              "系列 " + j.to_string()
+            },
+          )
+        }
+      }
+      continue
+    }
+    if vals.length() > columns.length() {
+      while columns.length() < vals.length() {
+        let col : Array[Double] = []
+        for k = 0; k < labels.length(); k = k + 1 {
+          col.push(0.0)
+        }
+        columns.push(col)
+      }
+    }
+    for j = 0; j < columns.length(); j = j + 1 {
+      columns[j].push(if j < vals.length() { vals[j] } else { 0.0 })
+    }
+    labels.push(label)
+  }
+  let values : Array[Double] = if columns.length() > 0 {
+    columns[0]
+  } else {
+    []
+  }
+  let multi = columns.length() > 1
+  let final_names : Array[String] = []
+  if multi {
+    for j = 0; j < columns.length(); j = j + 1 {
+      if j < names.length() && names[j].length() > 0 {
+        final_names.push(names[j].replace_all(old="|", new="/"))
+      } else {
+        final_names.push("系列 " + (j + 1).to_string())
+      }
     }
   }
-  Series::{ labels, values, }
+  Series::{ labels, values, names: final_names, columns, }
 }
 
 ///|
@@ -103,6 +197,49 @@ pub fn parse_number(s : String) -> Double? {
 }
 
 ///|
+/// Replace a chart shape's payload from a parsed series.
+///
+/// Layout: `text = "<type>|label...|"`, plus `"|name...|"` after an empty
+/// segment for multi-series charts (`<type>|labels||names`). `data` is
+/// series-major (all labels of series 0, then series 1, ...); a single-series
+/// chart therefore keeps its original flat layout.
+pub fn chart_apply_series(shape : Shape, s : Series, kind : String) -> Unit {
+  shape.data.clear()
+  let multi = s.columns.length() > 1
+  if multi {
+    for col in s.columns {
+      for v in col {
+        shape.data.push(v)
+      }
+    }
+  } else {
+    for v in s.values {
+      shape.data.push(v)
+    }
+  }
+  let b = StringBuilder(capacity=64)
+  b.write_string(kind)
+  for label in s.labels {
+    b.write_string("|")
+    b.write_string(label.replace_all(old="|", new="/"))
+  }
+  if multi {
+    b.write_string("||")
+    for i = 0; i < s.columns.length(); i = i + 1 {
+      if i > 0 {
+        b.write_string("|")
+      }
+      if i < s.names.length() && s.names[i].length() > 0 {
+        b.write_string(s.names[i].replace_all(old="|", new="/"))
+      } else {
+        b.write_string("系列 " + (i + 1).to_string())
+      }
+    }
+  }
+  shape.set_text(b.to_string())
+}
+
+///|
 /// Bar or line chart as one Chart shape sized `w` x `h` at (x, y).
 pub fn add_chart(
   scene : Scene,
@@ -114,23 +251,13 @@ pub fn add_chart(
   h : Double,
 ) -> Shape {
   let shape = add_shape(scene, Chart, x, y, w, h, kind)
-  for v in s.values {
-    shape.data.push(v)
-  }
-  // text = "<type>|label|label|..." so the scene JSON stays flat while
-  // carrying both the chart type and the category labels.
-  let b = StringBuilder(capacity=64)
-  b.write_string(kind)
-  for label in s.labels {
-    b.write_string("|")
-    b.write_string(label)
-  }
-  shape.set_text(b.to_string())
+  chart_apply_series(shape, s, kind)
   shape
 }
 
 ///|
-/// Labels of a chart shape, decoded from its text payload.
+/// Labels of a chart shape, decoded from its text payload. Stops at the
+/// empty separator that starts the optional series-name list.
 pub fn chart_labels(s : Shape) -> Array[String] {
   let out : Array[String] = []
   let mut first = true
@@ -139,9 +266,110 @@ pub fn chart_labels(s : Shape) -> Array[String] {
       first = false
       continue
     }
-    out.push(part.to_owned())
+    let p = part.to_owned()
+    if p.length() == 0 {
+      break
+    }
+    out.push(p)
   }
   out
+}
+
+///|
+/// Series names of a multi-series chart; empty for a single-series chart.
+pub fn chart_series_names(s : Shape) -> Array[String] {
+  let out : Array[String] = []
+  let mut first = true
+  let mut in_names = false
+  for part in s.text.split("|") {
+    if first {
+      first = false
+      continue
+    }
+    let p = part.to_owned()
+    if !in_names {
+      if p.length() == 0 {
+        in_names = true
+      }
+    } else {
+      out.push(p)
+    }
+  }
+  out
+}
+
+///|
+/// Number of series in a chart shape (1 for legacy single-series charts).
+pub fn chart_series_count(s : Shape) -> Int32 {
+  let names = chart_series_names(s)
+  if names.length() > 0 {
+    names.length()
+  } else {
+    1
+  }
+}
+
+///|
+/// Value of `label` in `series` (series-major indexing; 0 for out of range).
+pub fn chart_value(s : Shape, series : Int32, label : Int32) -> Double {
+  let names = chart_series_names(s)
+  let idx = if names.length() > 0 {
+    let n = chart_labels(s).length()
+    series * n + label
+  } else {
+    label
+  }
+  if series >= 0 && label >= 0 && idx >= 0 && idx < s.data.length() {
+    s.data[idx]
+  } else {
+    0.0
+  }
+}
+
+///|
+/// Stable colour for series `index` (shared by SVG and canvas renderers).
+pub fn chart_color(index : Int32) -> String {
+  let palette = [
+    "#0070f3", "#e2162a", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777",
+    "#65a30d",
+  ]
+  if index < 0 {
+    palette[0]
+  } else {
+    palette[index % palette.length()]
+  }
+}
+
+///|
+/// Render a chart shape back to editable CSV text: `label,v` lines for a
+/// single series; a header row plus `label,v1,v2,...` for multi-series.
+pub fn chart_to_csv(s : Shape) -> String {
+  let labels = chart_labels(s)
+  let names = chart_series_names(s)
+  let ns = if names.length() > 0 { names.length() } else { 1 }
+  let b = StringBuilder(capacity=128)
+  if names.length() > 0 {
+    b.write_string("标签")
+    for nm in names {
+      b.write_string(",")
+      b.write_string(nm)
+    }
+    b.write_string("\n")
+  }
+  for i = 0; i < labels.length(); i = i + 1 {
+    b.write_string(labels[i])
+    for j = 0; j < ns; j = j + 1 {
+      let idx = if names.length() > 0 { j * labels.length() + i } else { i }
+      b.write_string(",")
+      if idx >= 0 && idx < s.data.length() {
+        b.write_string(s.data[idx].to_string())
+      } else {
+        b.write_string("0")
+      }
+    }
+    b.write_string("\n")
+  }
+  b.to_string()
 }
 
 ///|

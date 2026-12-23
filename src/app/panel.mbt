@@ -68,6 +68,9 @@ pub fn selection_panel_json() -> String {
             b.write_string("}")
           }
           b.write_string("]")
+          b.write_string(",\"csv\":\"")
+          b.write_string(@k.json_escape(@k.chart_to_csv(s)))
+          b.write_string("\"")
         }
         @k.GanttBar => {
           b.write_string(",\"payload\":\"gantt\",\"start\":")
@@ -338,12 +341,20 @@ pub fn ui_insert_chart(data : String, kind : String) -> Unit {
   let s = @k.add_chart(app_state.scene, series, kind, cx, cy, 460.0, 260.0)
   sel_only(app_state, s.id)
   persist()
+  let nser = @k.chart_series_count(s)
+  let total = @k.chart_labels(s).length() * nser
+  let extra = if nser > 1 {
+    " · " + nser.to_string() + " 个系列"
+  } else {
+    ""
+  }
   ffi_status(
     "已插入" +
     kind +
     "图表 · " +
-    series.values.length().to_string() +
-    " 个数据点",
+    total.to_string() +
+    " 个数据点" +
+    extra,
   )
   render_all()
 }
@@ -434,22 +445,22 @@ pub fn ui_set_chart_data(text : String) -> Unit {
             return
           }
           snapshot()
-          s.data.clear()
-          for v in series.values {
-            s.data.push(v)
-          }
-          let b = StringBuilder(capacity=64)
-          b.write_string(@k.chart_type(s))
-          for label in series.labels {
-            b.write_string("|")
-            b.write_string(label)
-          }
-          s.set_text(b.to_string())
+          let kind = @k.chart_type(s)
+          @k.chart_apply_series(s, series, kind)
           persist()
+          let nser = series.columns.length()
+          let total = if nser > 1 {
+            series.labels.length() * nser
+          } else {
+            series.values.length()
+          }
+          let extra = if nser > 1 {
+            " · " + nser.to_string() + " 个系列"
+          } else {
+            ""
+          }
           ffi_status(
-            "已更新图表数据 · " +
-            series.values.length().to_string() +
-            " 点",
+            "已更新图表数据 · " + total.to_string() + " 点" + extra,
           )
           render_all()
         }
@@ -469,11 +480,21 @@ pub fn ui_set_chart_type(kind : String) -> Unit {
         @k.Chart => {
           snapshot()
           let labels = @k.chart_labels(s)
+          let names = @k.chart_series_names(s)
           let b = StringBuilder(capacity=64)
           b.write_string(kind)
           for label in labels {
             b.write_string("|")
             b.write_string(label)
+          }
+          if names.length() > 0 {
+            b.write_string("||")
+            for i = 0; i < names.length(); i = i + 1 {
+              if i > 0 {
+                b.write_string("|")
+              }
+              b.write_string(names[i])
+            }
           }
           s.set_text(b.to_string())
           persist()

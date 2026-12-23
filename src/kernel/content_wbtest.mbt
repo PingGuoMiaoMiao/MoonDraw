@@ -352,3 +352,54 @@ test "gantt dependency column parses and becomes edges" {
   let svg = scene_to_svg(sc)
   assert_true(svg.contains("<polyline"))
 }
+
+///|
+test "multi-series chart parses header and encodes series-major" {
+  let s = parse_series(
+    "月份,营收,成本\n一月,12,8\n二月,30,20\n三月,18,14",
+  )
+  assert_eq(s.labels.length(), 3)
+  assert_eq(s.names.length(), 2)
+  assert_eq(s.names[0], "营收")
+  assert_eq(s.values.length(), 3)
+  assert_eq(s.values[1], 30.0)
+  assert_eq(s.columns.length(), 2)
+  assert_eq(s.columns[1][2], 14.0)
+  let sc = new_scene()
+  let chart = add_chart(sc, s, "bar", 0.0, 0.0, 300.0, 200.0)
+  assert_eq(chart.data.length(), 6)
+  assert_eq(chart.data[0], 12.0)
+  assert_eq(chart.data[3], 8.0)
+  assert_eq(chart_type(chart), "bar")
+  assert_eq(chart_labels(chart).length(), 3)
+  assert_eq(chart_series_names(chart).length(), 2)
+  assert_eq(chart_series_count(chart), 2)
+  assert_eq(chart_value(chart, 1, 2), 14.0)
+  assert_eq(chart_max(chart), 30.0)
+  assert_true(chart.text.contains("||营收|成本"))
+  let csv = chart_to_csv(chart)
+  assert_true(csv.contains("标签,营收,成本"))
+  let back = parse_series(csv)
+  assert_eq(back.labels.length(), 3)
+  assert_eq(back.columns.length(), 2)
+  assert_eq(back.columns[1][1], 20.0)
+}
+
+///|
+test "multi-series chart without header gets default names and svg legend" {
+  let s = parse_series("a,1,5\nb,2,6")
+  assert_eq(s.names.length(), 2)
+  assert_eq(s.names[0], "系列 1")
+  let sc = new_scene()
+  let _ = add_chart(sc, s, "line", 0.0, 0.0, 300.0, 200.0)
+  let svg = scene_to_svg(sc)
+  assert_true(svg.contains("<polyline"))
+  assert_true(svg.contains("系列 1"))
+  assert_true(svg.contains(chart_color(0)))
+  assert_true(svg.contains(chart_color(1)))
+  let sc2 = new_scene()
+  let _ = add_chart(sc2, s, "bar", 0.0, 0.0, 300.0, 200.0)
+  let svg2 = scene_to_svg(sc2)
+  assert_true(svg2.contains(chart_color(1)))
+  assert_true(svg2.contains("系列 2"))
+}

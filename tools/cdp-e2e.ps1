@@ -714,6 +714,12 @@ try {
   $ctype = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const c=d.docs[d.active].scene.shapes.find(s=>s.kind==="chart");return c?c.text.split("|")[0]:"";})()'
   Assert 'U4 切换为折线图' ($ctype -eq 'line') "type=$ctype"
 
+  # 多系列 CSV（带表头）写回：数据按系列优先展开，系列名编码在 || 之后
+  Js '(function(){const e=document.getElementById("d-series"); e.value="月份,营收,成本\n一月,10,20\n二月,40,30\n三月,25,15"; document.getElementById("d-apply").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 500
+  $multi = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const c=d.docs[d.active].scene.shapes.find(s=>s.kind==="chart");return c?c.data.join(",")+"|"+c.text:"missing";})()'
+  Assert 'U4b 多系列写回模型' ($multi -ceq '10,40,25,20,30,15|line|月份|一月|二月|三月||营收|成本') "got=$multi"
+
   # 甘特条编辑
   Js 'ui_new_doc()' | Out-Null
   Start-Sleep -Milliseconds 200

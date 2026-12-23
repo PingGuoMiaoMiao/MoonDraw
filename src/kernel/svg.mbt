@@ -317,6 +317,10 @@ pub fn scene_to_svg_in(
         let n = s.data.length()
         let maxv = chart_max(s)
         let baseline = s.y + s.h
+        let labels = chart_labels(s)
+        let names = chart_series_names(s)
+        let multi = names.length() > 0
+        let plot_h = if multi { s.h * 0.78 } else { s.h * 0.92 }
         b.write_string("<rect x=\"")
         b.write_string(fmt(s.x))
         b.write_string("\" y=\"")
@@ -332,7 +336,11 @@ pub fn scene_to_svg_in(
         if n > 0 && maxv > 0.0 {
           for gv in chart_ticks(maxv) {
             let frac = gv / maxv
-            let gy = baseline - frac * s.h * 0.92
+            let gy = if multi {
+              baseline - frac * plot_h
+            } else {
+              baseline - frac * s.h * 0.92
+            }
             b.write_string("<line x1=\"")
             b.write_string(fmt(s.x))
             b.write_string("\" y1=\"")
@@ -355,40 +363,104 @@ pub fn scene_to_svg_in(
         }
         if n > 0 {
           if chart_type(s) == "line" {
-            b.write_string("<polyline fill=\"none\" stroke=\"")
-            b.write_string(s.stroke)
-            b.write_string("\" stroke-width=\"2\" points=\"")
-            for i = 0; i < n; i = i + 1 {
-              let px = if n == 1 {
-                s.x
-              } else {
-                s.x + s.w * i.to_double() / (n - 1).to_double()
+            if !multi {
+              b.write_string("<polyline fill=\"none\" stroke=\"")
+              b.write_string(s.stroke)
+              b.write_string("\" stroke-width=\"2\" points=\"")
+              for i = 0; i < n; i = i + 1 {
+                let px = if n == 1 {
+                  s.x
+                } else {
+                  s.x + s.w * i.to_double() / (n - 1).to_double()
+                }
+                let py = baseline - s.data[i] / maxv * s.h * 0.92
+                b.write_string(fmt(px))
+                b.write_string(",")
+                b.write_string(fmt(py))
+                b.write_string(" ")
               }
-              let py = baseline - s.data[i] / maxv * s.h * 0.92
-              b.write_string(fmt(px))
-              b.write_string(",")
-              b.write_string(fmt(py))
-              b.write_string(" ")
-            }
-            b.write_string("\"/>")
-            for i = 0; i < n; i = i + 1 {
-              let px2 = if n == 1 {
-                s.x
-              } else {
-                s.x + s.w * i.to_double() / (n - 1).to_double()
+              b.write_string("\"/>")
+              for i = 0; i < n; i = i + 1 {
+                let px2 = if n == 1 {
+                  s.x
+                } else {
+                  s.x + s.w * i.to_double() / (n - 1).to_double()
+                }
+                let py2 = baseline - s.data[i] / maxv * s.h * 0.92
+                b.write_string("<text x=\"")
+                b.write_string(fmt(px2))
+                b.write_string("\" y=\"")
+                b.write_string(fmt(py2 - 6.0))
+                b.write_string(
+                  "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">",
+                )
+                b.write_string(fmt(s.data[i]))
+                b.write_string("</text>")
               }
-              let py2 = baseline - s.data[i] / maxv * s.h * 0.92
-              b.write_string("<text x=\"")
-              b.write_string(fmt(px2))
-              b.write_string("\" y=\"")
-              b.write_string(fmt(py2 - 6.0))
-              b.write_string(
-                "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#737373\">",
-              )
-              b.write_string(fmt(s.data[i]))
-              b.write_string("</text>")
+            } else {
+              let nl = labels.length()
+              for ser = 0; ser < names.length(); ser = ser + 1 {
+                let color = chart_color(ser)
+                b.write_string("<polyline fill=\"none\" stroke=\"")
+                b.write_string(color)
+                b.write_string("\" stroke-width=\"2\" points=\"")
+                for i = 0; i < nl; i = i + 1 {
+                  let px = if nl == 1 {
+                    s.x
+                  } else {
+                    s.x + s.w * i.to_double() / (nl - 1).to_double()
+                  }
+                  let v = if ser * nl + i < s.data.length() {
+                    s.data[ser * nl + i]
+                  } else {
+                    0.0
+                  }
+                  let py = baseline - v / maxv * plot_h
+                  b.write_string(fmt(px))
+                  b.write_string(",")
+                  b.write_string(fmt(py))
+                  b.write_string(" ")
+                }
+                b.write_string("\"/>")
+                for i = 0; i < nl; i = i + 1 {
+                  let px2 = if nl == 1 {
+                    s.x
+                  } else {
+                    s.x + s.w * i.to_double() / (nl - 1).to_double()
+                  }
+                  let v = if ser * nl + i < s.data.length() {
+                    s.data[ser * nl + i]
+                  } else {
+                    0.0
+                  }
+                  let py2 = baseline - v / maxv * plot_h
+                  b.write_string("<circle cx=\"")
+                  b.write_string(fmt(px2))
+                  b.write_string("\" cy=\"")
+                  b.write_string(fmt(py2))
+                  b.write_string("\" r=\"2.5\" fill=\"")
+                  b.write_string(color)
+                  b.write_string("\"/>")
+                }
+              }
+              for i = 0; i < nl; i = i + 1 {
+                let cx2 = if nl == 1 {
+                  s.x + s.w * 0.5
+                } else {
+                  s.x + s.w * i.to_double() / (nl - 1).to_double()
+                }
+                b.write_string("<text x=\"")
+                b.write_string(fmt(cx2))
+                b.write_string("\" y=\"")
+                b.write_string(fmt(baseline + 14.0))
+                b.write_string(
+                  "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#8f8f8f\">",
+                )
+                b.write_string(xml_escape(labels[i]))
+                b.write_string("</text>")
+              }
             }
-          } else {
+          } else if !multi {
             let slot = s.w / n.to_double()
             let bw = maxd(slot * 0.62, 2.0)
             for i = 0; i < n; i = i + 1 {
@@ -417,7 +489,6 @@ pub fn scene_to_svg_in(
               b.write_string("</text>")
             }
             // category labels under the axis
-            let labels = chart_labels(s)
             for i = 0; i < labels.length() && i < n; i = i + 1 {
               let cx2 = s.x + slot * i.to_double() + slot * 0.5
               b.write_string("<text x=\"")
@@ -429,6 +500,73 @@ pub fn scene_to_svg_in(
               )
               b.write_string(xml_escape(labels[i]))
               b.write_string("</text>")
+            }
+          } else {
+            let nl = labels.length()
+            let ns = names.length()
+            let slot = s.w / nl.to_double()
+            let group = slot * 0.74
+            let bw = maxd(group / ns.to_double(), 1.5)
+            for i = 0; i < nl; i = i + 1 {
+              for ser = 0; ser < ns; ser = ser + 1 {
+                let v = if ser * nl + i < s.data.length() {
+                  s.data[ser * nl + i]
+                } else {
+                  0.0
+                }
+                let bh = v / maxv * plot_h
+                let bx = s.x +
+                  slot * i.to_double() +
+                  (slot - group) * 0.5 +
+                  bw * ser.to_double()
+                b.write_string("<rect x=\"")
+                b.write_string(fmt(bx))
+                b.write_string("\" y=\"")
+                b.write_string(fmt(baseline - bh))
+                b.write_string("\" width=\"")
+                b.write_string(fmt(bw))
+                b.write_string("\" height=\"")
+                b.write_string(fmt(bh))
+                b.write_string("\" fill=\"")
+                b.write_string(chart_color(ser))
+                b.write_string("\"/>")
+              }
+            }
+            for i = 0; i < nl; i = i + 1 {
+              let cx2 = s.x + slot * i.to_double() + slot * 0.5
+              b.write_string("<text x=\"")
+              b.write_string(fmt(cx2))
+              b.write_string("\" y=\"")
+              b.write_string(fmt(baseline + 14.0))
+              b.write_string(
+                "\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"11\" fill=\"#8f8f8f\">",
+              )
+              b.write_string(xml_escape(labels[i]))
+              b.write_string("</text>")
+            }
+          }
+          if multi {
+            let mut lx = s.x + 8.0
+            let ly = s.y + 13.0
+            for ser = 0; ser < names.length(); ser = ser + 1 {
+              let color = chart_color(ser)
+              b.write_string("<rect x=\"")
+              b.write_string(fmt(lx))
+              b.write_string("\" y=\"")
+              b.write_string(fmt(ly - 4.0))
+              b.write_string("\" width=\"9\" height=\"9\" rx=\"2\" fill=\"")
+              b.write_string(color)
+              b.write_string("\"/>")
+              b.write_string("<text x=\"")
+              b.write_string(fmt(lx + 13.0))
+              b.write_string("\" y=\"")
+              b.write_string(fmt(ly + 4.0))
+              b.write_string(
+                "\" font-family=\"sans-serif\" font-size=\"10\" fill=\"#475569\">",
+              )
+              b.write_string(xml_escape(names[ser]))
+              b.write_string("</text>")
+              lx = lx + 13.0 + text_width_approx(names[ser], 10.0) + 14.0
             }
           }
         }

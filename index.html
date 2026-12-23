@@ -241,7 +241,7 @@
                   <button class="mini wide" data-charttype="line">折线</button>
                 </div>
                 <textarea id="d-series" class="series" rows="6"
-                          placeholder="标签,数值（每行一条）"></textarea>
+                          placeholder="标签,数值（多系列加列，可带表头）"></textarea>
                 <button class="mini wide" id="d-apply" style="margin-top:6px">应用数据</button>
               </div>
               <div id="data-gantt" style="display:none">
@@ -417,7 +417,7 @@
         panel.dataGantt.style.display = isGantt ? "" : "none";
         panel.dataNone.style.display = isChart || isGantt ? "none" : "";
         if (isChart) {
-          panel.series.value = (data.series || [])
+          panel.series.value = data.csv !== undefined ? data.csv : (data.series || [])
             .map((p) => p.label + "," + p.value)
             .join("\n");
         }

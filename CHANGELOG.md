@@ -2,6 +2,12 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.15.0 — 2026-12
+
+- **正交避障路由增强**：`route_avoiding` 在首选走廊被其它图形挡住时改走另一侧；两侧均被挡住时回退到稀疏正交栅格 Dijkstra（障碍边界 + 终端端口，长度 + 拐弯代价），输出端点仍在图形边界上。新增 3 条路由测试，重新生成 `deps.svg` / `gantt-deps.svg` / `ticket-mrtree.svg`。
+- **图表多系列**：`parse_series` 支持 `标签,数值1,数值2,...` 多列与可选表头（`月份,营收,成本`）；`add_chart` / `chart_apply_series` 按系列优先编码，新增 `chart_series_names` / `chart_series_count` / `chart_value` / `chart_color` / `chart_to_csv`。
+- SVG 与 Canvas 支持多系列分组柱、多条折线 + 图例；CLI `chart`、编辑器数据面板与 `index.html` 支持多系列 CSV 回显与编辑；新增示例 `sales-multi.csv`、`chart-multi-bar.svg`、`chart-multi-line.svg`，e2e 新增多系列写回断言。
+
 ## 0.14.0 — 2026-12
 
 - **布局基准矩阵**：CLI 新增第十一个子命令 `moondraw bench [--nodes N] [--algorithm name]`，对 ELK 实际注册的全部算法输出耗时/状态表，并附带 `kernel_bench` 的 JSON/SVG 序列化基准。

@@ -18,7 +18,7 @@ $e2e = Get-E2eAssertionCount -Root $root
 $block = @(
   '<!-- metrics:begin — 由 tools/sync-metrics.ps1 生成，勿手改 -->'
   (Format-MetricsLine $m) + '；'
-  ("端到端 {0} 条断言；CLI 11 个子命令、3.6 MB；提交历史完整且全部已推送。" -f $e2e)
+  ("端到端 {0} 条断言；CLI 11 个子命令、3.7 MB；提交历史完整且全部已推送。" -f $e2e)
   '<!-- metrics:end -->'
 ) -join "`r`n"
 

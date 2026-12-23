@@ -81,3 +81,75 @@ test "touching boxes do not trigger a detour" {
   let base = route(a, b)
   assert_eq(pts[1].1, base[1].1)
 }
+
+///|
+test "a blocked preferred corridor falls back to the clear side" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 80.0, 50.0, "a")
+  let b = add_shape(sc, Rect, 600.0, 0.0, 80.0, 50.0, "b")
+  let blocker = add_shape(sc, Rect, 200.0, 0.0, 80.0, 50.0, "blocker")
+  // Sits on the old "above" corridor (y = -24) but not on the base path.
+  let top_block = add_shape(sc, Rect, 100.0, -45.0, 300.0, 20.0, "top")
+  let pts = route_avoiding(sc, a, b)
+  assert_false(polyline_hits(pts, blocker))
+  assert_false(polyline_hits(pts, top_block))
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let p = pts[i]
+    let q = pts[i + 1]
+    assert_true(absd(p.0 - q.0) < 0.001 || absd(p.1 - q.1) < 0.001)
+  }
+}
+
+///|
+test "grid fallback clears corridors blocked on both sides" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 80.0, 50.0, "a")
+  let b = add_shape(sc, Rect, 600.0, 0.0, 80.0, 50.0, "b")
+  let blocker = add_shape(sc, Rect, 200.0, 0.0, 100.0, 50.0, "blocker")
+  let top_wall = add_shape(sc, Rect, -100.0, -40.0, 900.0, 12.0, "top")
+  let bottom_wall = add_shape(sc, Rect, -100.0, 70.0, 900.0, 12.0, "bottom")
+  let pts = route_avoiding(sc, a, b)
+  assert_false(polyline_hits(pts, blocker))
+  assert_false(polyline_hits(pts, top_wall))
+  assert_false(polyline_hits(pts, bottom_wall))
+  assert_true(pts.length() >= 4)
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let p = pts[i]
+    let q = pts[i + 1]
+    assert_true(absd(p.0 - q.0) < 0.001 || absd(p.1 - q.1) < 0.001)
+  }
+  // Endpoints stay on the terminal borders.
+  let start = pts[0]
+  let last = pts[pts.length() - 1]
+  assert_true(
+    absd(start.0 - a.x) < 0.001 ||
+    absd(start.0 - (a.x + a.w)) < 0.001 ||
+    absd(start.1 - a.y) < 0.001 ||
+    absd(start.1 - (a.y + a.h)) < 0.001,
+  )
+  assert_true(
+    absd(last.0 - b.x) < 0.001 ||
+    absd(last.0 - (b.x + b.w)) < 0.001 ||
+    absd(last.1 - b.y) < 0.001 ||
+    absd(last.1 - (b.y + b.h)) < 0.001,
+  )
+}
+
+///|
+test "vertical grid fallback also clears walls on both sides" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 80.0, 50.0, "a")
+  let b = add_shape(sc, Rect, 0.0, 600.0, 80.0, 50.0, "b")
+  let blocker = add_shape(sc, Rect, 0.0, 200.0, 80.0, 100.0, "blocker")
+  let left_wall = add_shape(sc, Rect, -40.0, -100.0, 12.0, 900.0, "left")
+  let right_wall = add_shape(sc, Rect, 110.0, -100.0, 12.0, 900.0, "right")
+  let pts = route_avoiding(sc, a, b)
+  assert_false(polyline_hits(pts, blocker))
+  assert_false(polyline_hits(pts, left_wall))
+  assert_false(polyline_hits(pts, right_wall))
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let p = pts[i]
+    let q = pts[i + 1]
+    assert_true(absd(p.0 - q.0) < 0.001 || absd(p.1 - q.1) < 0.001)
+  }
+}
