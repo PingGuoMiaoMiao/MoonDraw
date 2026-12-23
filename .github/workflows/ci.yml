@@ -170,8 +170,12 @@ jobs:
         # CRLF vs LF is a platform artefact of the build host, not staleness, so
         # both sides are normalised before comparing.
         run: |
-          tr -d '\r' < docs/index.html > /tmp/page.new
-          git show HEAD:docs/index.html | tr -d '\r' > /tmp/page.head
+          # Normalise platform artefacts of the build host before comparing:
+          # CRLF vs LF, and Windows vs Linux zero-padding of JS float exponents
+          # in the compiled bundle (e+012 vs e+12).
+          sedx='s/([eE])([+-])0+([0-9])/\1\2\3/g; s/([eE])([+-])0+([0-9])/\1\2\3/g'
+          tr -d '\r' < docs/index.html | sed -E "$sedx" > /tmp/page.new
+          git show HEAD:docs/index.html | tr -d '\r' | sed -E "$sedx" > /tmp/page.head
           if ! cmp -s /tmp/page.new /tmp/page.head; then
             echo "::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit"
             cmp /tmp/page.new /tmp/page.head || true
