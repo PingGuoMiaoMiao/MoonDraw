@@ -10,7 +10,7 @@
 - **形状示例**：新增 `examples/flow/shapes.mmd`、`shapes.svg`、`shapes-export.mmd`，覆盖 8 种图形的解析与 Mermaid 往返。
 - 子包补齐 README：`src/kernel/README.md`、`src/elk_layout/README.md`、`src/app/README.md`；`docs/README.md` 增加包文档索引。
 - `tools/check-versions.ps1` 增加 CHANGELOG 顶部版本与 `moon.mod` 的一致性校验。
-- `tools/release.ps1` 发布前先跑 `moon publish --dry-run` 校验打包 zip；CI `verify` 同步加入该步骤。
+- `tools/release.ps1` 发布前先跑 `moon publish --dry-run` 校验打包 zip（需已登录 mooncakes）。
 - `docs/feature-gap.md` 同步已落地能力（思维导图 / 甘特 / 白板 / 撤销）。
 
 ## 0.13.0 — 2026-12

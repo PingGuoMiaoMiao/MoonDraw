@@ -65,9 +65,6 @@ jobs:
         # the top CHANGELOG entry.
         run: pwsh -NoProfile -File tools/check-versions.ps1
 
-      - name: Packaged module validates (moon publish --dry-run)
-        run: moon publish --dry-run
-
       - name: Check (warnings are errors) - js
         run: moon check --deny-warn --target js
 
