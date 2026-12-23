@@ -175,6 +175,12 @@ jobs:
           if ! cmp -s /tmp/page.new /tmp/page.head; then
             echo "::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit"
             cmp /tmp/page.new /tmp/page.head || true
+            LINE=$(cmp /tmp/page.new /tmp/page.head 2>&1 | sed -n 's/.*line //p' | head -n1)
+            echo "first differing line: $LINE"
+            if [ -n "$LINE" ]; then
+              sed -n "${LINE}p" /tmp/page.new | cut -c1-400
+              sed -n "${LINE}p" /tmp/page.head | cut -c1-400
+            fi
             exit 1
           fi
 
