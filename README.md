@@ -311,13 +311,14 @@ moon run src/kernel_demo --target native   # 与 js 目标输出一致
 
 持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**权威清单以该文件为准**。
 工具链装当前发行版，并**强制 `moonc` 不低于 0.10.7**（低于即失败）；每次运行都会打印实际版本，
-结果可据日志复现。CI 共三个 job：
+结果可据日志复现。CI 共四个 job：
 
 | job | 平台 | 覆盖内容 |
 |---|---|---|
 | `verify` | ubuntu | `moon fmt --check`；`moon check --deny-warn`（js + native）；`moon test`（js + native）；CLI 冒烟与退出码契约；申报书度量一致；`deps` 数字与申报书一致；版本号四处一致；示例 SVG 与当前 CLI 输出一致；纯内核示例双后端输出逐字节一致 |
 | `licence` | ubuntu | 重建 `docs/index.html` 并校验与仓库版本一致；检查许可正文与声明字符串、5 个随附许可文件 |
 | `e2e` | ubuntu | `moon build --target js --release` 后用 headless Chrome（CDP）跑 `tools/cdp-e2e.ps1` |
+| `windows` | windows-latest | `tools/verify.ps1 -SkipE2E -SkipBuild`：check / test / CLI 退出码契约 / `deps` 数字 / 度量 / 版本 / 示例（便携 exe 需 MSVC 链接环境，windows runner 跳过） |
 
 本地一键验证（与 CI 同一条命令链）：
 
