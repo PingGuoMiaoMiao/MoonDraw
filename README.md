@@ -139,8 +139,8 @@ moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
 pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                # 163 个用例（含内核 doc-tests）
-moon test --target native            # 111 个用例（内核与 DOM 无关的证明）
+moon test --target js                # 164 个用例（含内核 doc-tests）
+moon test --target native            # 112 个用例（内核与 DOM 无关的证明）
 moon build --target native           # 内核 + 命令行示例，不需要浏览器
 moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
 moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
@@ -221,7 +221,7 @@ shell/
 
 ## 验证结果（可复现）
 
-单元测试：`moon test --target js` → **163 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **111 passed / 0 failed**。
+单元测试：`moon test --target js` → **164 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **112 passed / 0 failed**。
 端到端：`tools/cdp-e2e.ps1` → **119/119 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
@@ -246,7 +246,7 @@ shell/
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
 | 内核性能 | 1000 节点：JSON 1.9–10 ms / 152 KB，SVG 4–24 ms / 274 KB（Node，冷启） |
-| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 111 项测试通过 |
+| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 112 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 

@@ -403,3 +403,15 @@ test "multi-series chart without header gets default names and svg legend" {
   assert_true(svg2.contains(chart_color(1)))
   assert_true(svg2.contains("系列 2"))
 }
+
+///|
+test "chart_to_csv emits editable text without a trailing newline" {
+  let sc = new_scene()
+  let s = parse_series("a,10\nb,20")
+  let chart = add_chart(sc, s, "bar", 0.0, 0.0, 200.0, 100.0)
+  assert_eq(chart_to_csv(chart), "a,10\nb,20")
+  let sc2 = new_scene()
+  let s2 = parse_series("k,x,y\na,1,2\nb,3,4")
+  let chart2 = add_chart(sc2, s2, "line", 0.0, 0.0, 200.0, 100.0)
+  assert_eq(chart_to_csv(chart2), "标签,x,y\na,1,2\nb,3,4")
+}

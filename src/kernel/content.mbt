@@ -348,15 +348,20 @@ pub fn chart_to_csv(s : Shape) -> String {
   let names = chart_series_names(s)
   let ns = if names.length() > 0 { names.length() } else { 1 }
   let b = StringBuilder(capacity=128)
+  let mut first_line = true
   if names.length() > 0 {
     b.write_string("标签")
     for nm in names {
       b.write_string(",")
       b.write_string(nm)
     }
-    b.write_string("\n")
+    first_line = false
   }
   for i = 0; i < labels.length(); i = i + 1 {
+    if !first_line {
+      b.write_string("\n")
+    }
+    first_line = false
     b.write_string(labels[i])
     for j = 0; j < ns; j = j + 1 {
       let idx = if names.length() > 0 { j * labels.length() + i } else { i }
@@ -367,7 +372,6 @@ pub fn chart_to_csv(s : Shape) -> String {
         b.write_string("0")
       }
     }
-    b.write_string("\n")
   }
   b.to_string()
 }
