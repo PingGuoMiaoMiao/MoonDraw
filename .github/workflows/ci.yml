@@ -170,23 +170,36 @@ jobs:
         # CRLF vs LF is a platform artefact of the build host, not staleness, so
         # both sides are normalised before comparing.
         run: |
-          # Normalise platform artefacts of the build host before comparing:
-          # CRLF vs LF, and Windows vs Linux zero-padding of JS float exponents
-          # in the compiled bundle (e+012 vs e+12).
-          sedx='s/([eE])([+-])0+([0-9])/\1\2\3/g; s/([eE])([+-])0+([0-9])/\1\2\3/g'
-          tr -d '\r' < docs/index.html | sed -E "$sedx" > /tmp/page.new
-          git show HEAD:docs/index.html | tr -d '\r' | sed -E "$sedx" > /tmp/page.head
-          if ! cmp -s /tmp/page.new /tmp/page.head; then
-            echo "::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit"
-            cmp /tmp/page.new /tmp/page.head || true
-            LINE=$(cmp /tmp/page.new /tmp/page.head 2>&1 | sed -n 's/.*line //p' | head -n1)
-            echo "first differing line: $LINE"
-            if [ -n "$LINE" ]; then
-              sed -n "${LINE}p" /tmp/page.new | cut -c1-400
-              sed -n "${LINE}p" /tmp/page.head | cut -c1-400
-            fi
-            exit 1
-          fi
+          # Fresh build vs committed page. The MoonBit JS backend prints double
+          # literals with platform-dependent digits/padding (e.g. Linux
+          # 1.57079632679489656 vs Windows 1.5707963267948966, e+012 vs e+12),
+          # so canonicalise every float literal through Python's shortest-repr
+          # on both sides before comparing. Any real difference (sources,
+          # markup, licence text) still fails.
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+
+          num = re.compile(r'-?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?')
+
+          def canon(data: bytes) -> bytes:
+              text = data.replace(b'\r', b'').decode('utf-8')
+              def repl(m):
+                  tok = m.group(0)
+                  if '.' not in tok and 'e' not in tok.lower():
+                      return tok
+                  try:
+                      return repr(float(tok))
+                  except ValueError:
+                      return tok
+              return num.sub(repl, text).encode('utf-8')
+
+          fresh = pathlib.Path('docs/index.html').read_bytes()
+          head = subprocess.check_output(['git', 'show', 'HEAD:docs/index.html'])
+          if canon(fresh) != canon(head):
+              print('::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit')
+              sys.exit(1)
+          print('docs/index.html matches a fresh build')
+          PY
 
       - name: Distribution notice is present in the shipped page
         run: |
