@@ -197,6 +197,15 @@ jobs:
           head = subprocess.check_output(['git', 'show', 'HEAD:docs/index.html'])
           if canon(fresh) != canon(head):
               print('::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit')
+              import difflib
+              a = canon(fresh).decode('utf-8', 'replace').splitlines()
+              b = canon(head).decode('utf-8', 'replace').splitlines()
+              shown = 0
+              for line in difflib.unified_diff(b, a, 'HEAD', 'fresh', n=0):
+                  print(line[:300])
+                  shown += 1
+                  if shown >= 40:
+                      break
               sys.exit(1)
           print('docs/index.html matches a fresh build')
           PY
