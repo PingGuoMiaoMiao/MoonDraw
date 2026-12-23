@@ -14,6 +14,10 @@ fn empty_docs() -> Unit {
       cam_x: 90.0,
       cam_y: 70.0,
       zoom: 1.0,
+      undo: [],
+      undo_len: 0,
+      redo: [],
+      redo_len: 0,
     },
   ]
   app_state.active = 0
@@ -159,4 +163,30 @@ test "tab summary lists names and the active index" {
   assert_true(summary.contains("\"active\":1"))
   assert_true(summary.contains("甲"))
   assert_true(summary.contains("乙"))
+}
+
+///|
+test "undo history belongs to each tab" {
+  empty_docs()
+  let _ = @k.add_shape(app_state.scene, @k.Rect, 0.0, 0.0, 10.0, 10.0, "A")
+  snapshot()
+  let _ = @k.add_shape(app_state.scene, @k.Rect, 20.0, 0.0, 10.0, 10.0, "A2")
+  new_doc_state()
+  let _ = @k.add_shape(app_state.scene, @k.Rect, 0.0, 0.0, 10.0, 10.0, "B")
+  snapshot()
+  let _ = @k.add_shape(app_state.scene, @k.Rect, 20.0, 0.0, 10.0, 10.0, "B2")
+  assert_true(switch_doc_state(0))
+  assert_eq(app_state.scene.shapes.length(), 2)
+  assert_eq(app_state.undo_len, 1)
+  assert_true(app_state.undo[0].contains("\"text\":\"A\""))
+  assert_true(switch_doc_state(1))
+  assert_eq(app_state.scene.shapes.length(), 2)
+  assert_eq(app_state.undo_len, 1)
+  assert_true(app_state.undo[0].contains("\"text\":\"B\""))
+  app_state.redo.push(@k.scene_to_json(app_state.scene))
+  app_state.redo_len = 1
+  assert_true(switch_doc_state(0))
+  assert_eq(app_state.redo_len, 0)
+  assert_true(switch_doc_state(1))
+  assert_eq(app_state.redo_len, 1)
 }

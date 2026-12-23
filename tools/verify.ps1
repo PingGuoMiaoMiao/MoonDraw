@@ -113,6 +113,14 @@ if ($LASTEXITCODE -ne 0) {
       Fail ('cli mermaid unexpected: ' + ($mmdRes -join ' '))
     }
     Remove-Item $mmdOut -Force -ErrorAction SilentlyContinue
+    # bench: layout algorithm matrix + kernel serialisation
+    $benchRes = & $cli bench --nodes 16 2>&1
+    $benchCode = $LASTEXITCODE
+    if ($benchCode -eq 0 -and (($benchRes -join ' ') -match 'layered') -and (($benchRes -join ' ') -match '内核序列化') -and (($benchRes -join ' ') -match '基准 · 节点 16')) {
+      Ok 'cli bench -> algorithm matrix printed'
+    } else {
+      Fail ('cli bench unexpected: ' + ($benchRes -join ' '))
+    }
 
   # The proposal quotes the deps numbers; a new package changes them. Compare
   # against what the CLI just reported so a stale document fails here.

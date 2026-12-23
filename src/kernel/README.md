@@ -1,0 +1,27 @@
+# moondraw/kernel
+
+纯 MoonBit 图表内核：零 FFI、零 DOM，`js` / `native` / `wasm` 均可构建与测试。编辑器、CLI 与第三方 MoonBit 项目共用这一份内核。
+
+## 能力
+
+- 文档模型：`Shape` / `Edge` / `Scene` / `View`，含 10 种图形与图表 / 甘特 / 笔迹载荷。
+- 输入：Mermaid flowchart 解析（含 `[/平行四边形/]`、`{{六边形}}`、`[(圆柱)]`、`(((圆)))`）、缩进大纲、项目依赖图、CSV 图表 / 甘特（可带依赖列）、白板笔迹。
+- 输出：`scene_to_mermaid` / `scene_to_mermaid_dir`（Mermaid 往返）、`scene_to_svg` / `scene_to_svg_in`（SVG）、`scene_to_json` / `parse_json_text` / `scene_from_json_val`（`.moondraw` JSON）。
+- 布局后备 `layout.mbt`、正交路由与避障 `geom.mbt`、基准 `kernel_bench`。
+
+## 最小用法
+
+```moonbit
+import {
+  "PingGuoMiaoMiao/moondraw/kernel" @k,
+}
+
+let doc = @k.parse_mermaid("flowchart TD\n A[开始] --> B{判断}")
+let scene = @k.scene_from_mermaid(doc)
+let svg = @k.scene_to_svg(scene)          // 零 FFI / 零 DOM
+let mmd = @k.scene_to_mermaid(scene)      // 可选：导回 Mermaid
+```
+
+更完整的消费示例见 [`src/kernel_demo`](../kernel_demo/README.md) 与根目录 `README.md`。
+`scene_to_svg` / `scene_from_mermaid` / `scene_to_mermaid` 的文档注释中带有 `mbt check` 测试，`moon test` 会直接执行。
+公开接口以 `pkg.generated.mbti` 为准。

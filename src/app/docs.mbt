@@ -14,6 +14,56 @@ pub fn active_doc() -> Doc {
 }
 
 ///|
+/// Save the live undo/redo stacks (trimmed to their lengths) into tab `d`.
+fn stash_tab_undo(d : Doc) -> Unit {
+  d.undo = []
+  for i = 0; i < app_state.undo_len && i < app_state.undo.length(); i = i + 1 {
+    d.undo.push(app_state.undo[i])
+  }
+  d.undo_len = d.undo.length()
+  d.redo = []
+  for i = 0; i < app_state.redo_len && i < app_state.redo.length(); i = i + 1 {
+    d.redo.push(app_state.redo[i])
+  }
+  d.redo_len = d.redo.length()
+}
+
+///|
+/// Load tab `d`'s undo/redo stacks back into the live editor state.
+fn restore_tab_undo(d : Doc) -> Unit {
+  let mut n = 0
+  let limit = if d.undo_len < d.undo.length() {
+    d.undo_len
+  } else {
+    d.undo.length()
+  }
+  while n < limit {
+    if n < app_state.undo.length() {
+      app_state.undo[n] = d.undo[n]
+    } else {
+      app_state.undo.push(d.undo[n])
+    }
+    n = n + 1
+  }
+  app_state.undo_len = n
+  let mut r = 0
+  let rlimit = if d.redo_len < d.redo.length() {
+    d.redo_len
+  } else {
+    d.redo.length()
+  }
+  while r < rlimit {
+    if r < app_state.redo.length() {
+      app_state.redo[r] = d.redo[r]
+    } else {
+      app_state.redo.push(d.redo[r])
+    }
+    r = r + 1
+  }
+  app_state.redo_len = r
+}
+
+///|
 /// Copy the live editor state into the active tab record.
 pub fn stash_active() -> Unit {
   if app_state.docs.length() == 0 {
@@ -24,11 +74,22 @@ pub fn stash_active() -> Unit {
   d.cam_x = app_state.cam_x
   d.cam_y = app_state.cam_y
   d.zoom = app_state.zoom
+  stash_tab_undo(d)
 }
 
 ///|
 fn make_doc(name : String, scene_json : String) -> Doc {
-  Doc::{ name, json: scene_json, cam_x: 90.0, cam_y: 70.0, zoom: 1.0, }
+  Doc::{
+    name,
+    json: scene_json,
+    cam_x: 90.0,
+    cam_y: 70.0,
+    zoom: 1.0,
+    undo: [],
+    undo_len: 0,
+    redo: [],
+    redo_len: 0,
+  }
 }
 
 ///|
@@ -52,9 +113,7 @@ fn load_doc(d : Doc) -> Unit {
   app_state.drag = Idle
   app_state.drag_from = []
   app_state.guides = []
-  // Undo history belongs to the tab, so it resets on switch. Documented.
-  app_state.undo_len = 0
-  app_state.redo_len = 0
+  restore_tab_undo(d)
 }
 
 ///|
@@ -238,6 +297,10 @@ pub fn docs_from_json(text : String) -> Bool {
           1.0
         }
       },
+      undo: [],
+      undo_len: 0,
+      redo: [],
+      redo_len: 0,
     })
   }
   let act = ffi_num(ffi_get(root, "active")).to_int()

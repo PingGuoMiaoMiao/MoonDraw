@@ -10,6 +10,11 @@ pub struct Doc {
   mut cam_x : Double
   mut cam_y : Double
   mut zoom : Double
+  /// Per-tab undo/redo stacks; swapped into `app_state` on tab switch.
+  mut undo : Array[String]
+  mut undo_len : Int32
+  mut redo : Array[String]
+  mut redo_len : Int32
 }
 
 ///|

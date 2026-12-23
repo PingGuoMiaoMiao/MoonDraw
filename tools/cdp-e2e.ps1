@@ -370,6 +370,15 @@ try {
   Start-Sleep -Milliseconds 500
   Assert 'M7 第二个文档内容保留' ((ActiveShapes) -eq $drawn) "shapes=$(ActiveShapes)"
 
+  # undo history survives the tab switch (tab 1 -> tab 0 -> tab 1): undo must
+  # remove the shape drawn in tab 1, redo must bring it back.
+  Js 'ui_undo()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Assert 'M7b 切回后撤销栈仍有效' ((ActiveShapes) -eq 0) "shapes=$(ActiveShapes)"
+  Js 'ui_redo()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Assert 'M7c 重做恢复当前标签' ((ActiveShapes) -eq $drawn) "shapes=$(ActiveShapes)"
+
   # close the second tab
   Js 'document.querySelectorAll(".tab .close")[1].click()' | Out-Null
   Start-Sleep -Milliseconds 500

@@ -326,3 +326,29 @@ test "bar chart svg carries gridlines and axis labels" {
   assert_true(svg.contains("<line"))
   assert_true(svg.contains(">20</text>") || svg.contains(">20<"))
 }
+
+///|
+test "gantt dependency column parses and becomes edges" {
+  let tasks = parse_gantt(
+    "设计,0,3\n开发,3,5,设计\n测试,8,2,开发;设计",
+  )
+  assert_eq(tasks.length(), 3)
+  assert_eq(tasks[0].deps.length(), 0)
+  assert_eq(tasks[1].deps.length(), 1)
+  assert_eq(tasks[1].deps[0], "设计")
+  assert_eq(tasks[2].deps.length(), 2)
+  let sc = new_scene()
+  add_gantt(sc, tasks, 0.0, 0.0, 400.0)
+  assert_eq(sc.edges.length(), 3)
+  for e in sc.edges {
+    match (find_shape(sc, e.from), find_shape(sc, e.to)) {
+      (Some(a), Some(b)) => {
+        assert_eq(kind_name(a.kind), "gantt")
+        assert_eq(kind_name(b.kind), "gantt")
+      }
+      _ => fail("gantt edge references a missing bar")
+    }
+  }
+  let svg = scene_to_svg(sc)
+  assert_true(svg.contains("<polyline"))
+}

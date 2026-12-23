@@ -61,8 +61,12 @@ jobs:
         run: pwsh -NoProfile -File tools/sync-metrics.ps1 -Check
 
       - name: Version strings agree with moon.mod
-        # The version is pinned in moon.mod, README.md (x2) and the proposal.
+        # The version is pinned in moon.mod, README.md (x2), the proposal and
+        # the top CHANGELOG entry.
         run: pwsh -NoProfile -File tools/check-versions.ps1
+
+      - name: Packaged module validates (moon publish --dry-run)
+        run: moon publish --dry-run
 
       - name: Check (warnings are errors) - js
         run: moon check --deny-warn --target js
@@ -116,6 +120,10 @@ jobs:
           grep -qF 'N1[收到工单]' /tmp/exported.mmd
           "$CLI" mermaid /tmp/exported.mmd /tmp/exported-lr.mmd --direction LR
           grep -q '^flowchart LR' /tmp/exported-lr.mmd
+          "$CLI" bench --nodes 16 > /tmp/bench.txt
+          grep -q '基准 · 节点 16' /tmp/bench.txt
+          grep -q 'layered' /tmp/bench.txt
+          grep -q '内核序列化:' /tmp/bench.txt
 
       - name: Proposal deps numbers match the tree
         # The proposal quotes "N 包 / N 依赖 / 最大入度 N / 最大出度 N" from this

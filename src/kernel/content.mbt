@@ -222,15 +222,17 @@ pub fn add_stroke(
 // ---------------------------------------------------------------------------
 
 ///|
-/// A gantt task: text, start, duration (in abstract units).
+/// A gantt task: text, start, duration (in abstract units), and prerequisite
+/// task names (optional 4th CSV column, `;`-separated).
 pub struct GanttTask {
   name : String
   start : Double
   duration : Double
+  deps : Array[String]
 }
 
 ///|
-/// Parse `task,start,duration` lines.
+/// Parse `task,start,duration[,dep;dep]` lines.
 pub fn parse_gantt(src : String) -> Array[GanttTask] {
   let out : Array[GanttTask] = []
   for part in src.split("\n") {
@@ -255,10 +257,22 @@ pub fn parse_gantt(src : String) -> Array[GanttTask] {
     } else {
       parse_number(substr_range(line, cuts[1] + 1, cs.length()))
     }
+    let deps : Array[String] = []
+    if cuts.length() >= 3 {
+      let raw_deps = substr_range(line, cuts[2] + 1, cs.length())
+        .trim()
+        .to_owned()
+      for part in raw_deps.split(";") {
+        let dep = part.to_owned().trim().to_owned()
+        if dep.length() > 0 {
+          deps.push(dep)
+        }
+      }
+    }
     match (st, du) {
       (Some(s), Some(d)) =>
         if name.length() > 0 && d > 0.0 {
-          out.push(GanttTask::{ name, start: s, duration: d, })
+          out.push(GanttTask::{ name, start: s, duration: d, deps, })
         }
       _ => ()
     }
@@ -306,6 +320,7 @@ pub fn add_gantt(
     tick.start = unit
     tick.restyle("#d4d4d4", "#d4d4d4")
   }
+  let bar_ids : Array[Int32] = []
   for i = 0; i < tasks.length(); i = i + 1 {
     let t = tasks[i]
     let ty = y + i.to_double() * row_h
@@ -319,6 +334,17 @@ pub fn add_gantt(
     bar.end = t.start + t.duration
     bar.lane = i
     bar.restyle("#ebf5ff", "#0070f3")
+    bar_ids.push(bar.id)
+  }
+  // Dependency arrows: prerequisite bar -> dependent bar (one per listed name).
+  for i = 0; i < tasks.length(); i = i + 1 {
+    for dep in tasks[i].deps {
+      for j = 0; j < tasks.length(); j = j + 1 {
+        if j != i && tasks[j].name == dep {
+          let _ = add_edge(scene, bar_ids[j], bar_ids[i], "")
+        }
+      }
+    }
   }
 }
 

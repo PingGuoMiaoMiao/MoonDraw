@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.13.0`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.14.0`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -22,7 +22,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.13.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.14.0`
 
 ## 快速开始 / Quickstart
 
@@ -37,7 +37,7 @@ _build/native/release/build/cli/cli.exe render examples/flow/ticket.mmd out.svg
 已写入 out.svg · 节点 7 · 边 7 · 无环
 ```
 
-CLI 共十个子命令：
+CLI 共十一个子命令：
 
 ```bash
 moondraw render     <in.mmd>  <out.svg>  # Mermaid 流程图
@@ -50,9 +50,12 @@ moondraw poster     <out.svg> [--algorithm A4|A3|16:9]
 moondraw layout     <in.mmd>             # 打印每个节点的派生坐标
 moondraw check      <in.mmd>             # 图体检：节点/边数、孤立节点、是否成环
 moondraw mermaid    <in.mmd|.moondraw> <out.mmd> [--direction TD|LR]  # 场景导出为 Mermaid
+moondraw bench      [--nodes 120] [--algorithm <name>]  # 布局算法耗时矩阵 + 内核序列化基准
 ```
 
 `mermaid` 把场景导回 Mermaid flowchart（节点键 `N<id>`）：矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱可往返，`--direction TD|LR` 指定方向；`.moondraw` / `.json` 同样可导出。
+
+`bench` 在同一组合成图上运行 ELK 实际注册的全部算法，输出耗时与状态表，并附带 `kernel_bench` 的 JSON/SVG 序列化基准：`moondraw bench --nodes 120`，或用 `--algorithm layered` 只看单个算法。
 
 **退出码**：`0` 成功；`1` 输入/内容问题（解析失败、或 `check` 发现环）；`2` 用法错误
 （未知命令、缺参数）。脚本可直接据此判断：
@@ -70,7 +73,7 @@ moondraw check cycle.mmd; echo $?        # 有环 -> 1
 | 缩进大纲 | 树 | mrtree 横向 |
 | 项目源码 | 包 + import 边 | layered |
 | 数据表 | 柱状 / 折线 | 无（自绘坐标轴） |
-| 任务表 | 甘特条 | 按时间比例排布 |
+| 任务表 | 甘特条（可选第 4 列 `前置任务;前置任务` 生成依赖箭头） | 按时间比例排布 |
 | 笔迹 | 自由折线 | 无 |
 | 画板 | 固定尺寸 | 无 |
 
@@ -136,12 +139,12 @@ moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
 pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                # 156 个用例（含内核 doc-tests）
-moon test --target native            # 105 个用例（内核与 DOM 无关的证明）
+moon test --target js                # 158 个用例（含内核 doc-tests）
+moon test --target native            # 106 个用例（内核与 DOM 无关的证明）
 moon build --target native           # 内核 + 命令行示例，不需要浏览器
 moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
 moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
-pwsh tools/cdp-e2e.ps1               # 116 项端到端断言（需要本机 Chrome）
+pwsh tools/cdp-e2e.ps1               # 118 项端到端断言（需要本机 Chrome）
 pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 ```
 
@@ -198,7 +201,7 @@ src/app/            JS 后端：交互状态机 + Canvas 渲染 + 文件 IO
   *_wbtest.mbt
 tools/
   build-exe.ps1  内联前端 + 编译便携壳 → dist/moondraw.html、dist/MoonDraw.exe
-  cdp-e2e.ps1    116 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
+  cdp-e2e.ps1    118 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
   cdp-shot.ps1   抓取 board / multi-select / band-select / mermaid-import 截图
 shell/
   launcher/      零依赖 Rust 便携壳（9.5 MB，内嵌前端 + ELK，Edge/Chrome app 模式）
@@ -218,8 +221,8 @@ shell/
 
 ## 验证结果（可复现）
 
-单元测试：`moon test --target js` → **156 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **105 passed / 0 failed**。
-端到端：`tools/cdp-e2e.ps1` → **116/116 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
+单元测试：`moon test --target js` → **158 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **106 passed / 0 failed**。
+端到端：`tools/cdp-e2e.ps1` → **118/118 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
 | --- | --- |
@@ -243,7 +246,7 @@ shell/
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
 | 内核性能 | 1000 节点：JSON 1.9–10 ms / 152 KB，SVG 4–24 ms / 274 KB（Node，冷启） |
-| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 105 项测试通过 |
+| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 106 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 
@@ -252,7 +255,7 @@ shell/
 - 中文 IME 的**候选框与真实上屏**（自动化已覆盖 `compositionstart/update/end` 事件链路，但输入法候选窗只能人工看）。
 - Canvas 帧时间：headless 虚拟时钟下 `performance.now()` 不推进，测不出可信帧率；需 DevTools 手测。
 - 触摸 / 触控笔。
-- 撤销栈随标签切换重置（每个标签的几何内容会保留，但切回来不能撤销切走前的操作）。
+- 撤销 / 重做栈按标签独立保留，但不写入 localStorage（刷新页面后清空）。
 - Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`、`|标签|` 与 `-- 标签 -->`，以及引号内括号。`scene_to_mermaid` 可导回上述图形（`Text` / `Document` 等无对应语法的类型导出为矩形；样式与坐标不导出）。`subgraph` 的分组语义、`style`/`classDef`、`click`、时序图/类图等其它图类型都不支持。
 - 打开文件走浏览器文件选择框，端到端测试无法驱动（该路径只在单测层面覆盖）。
 - **便携 exe 的窗口弹出**：`MoonDraw.cmd` 已验证出窗口（像素已核对）；`MoonDraw.exe` 自解包与浏览器解析正确，但**它自己拉起浏览器的那一步在本机被拦**——同一条命令行从 shell 执行正常，从 GUI 子进程执行时 Chrome 以 `0x80000003` 退出、Edge 报 `%TEMP% is not writable` 后停白页。这是环境限制，不是命令拼写问题。

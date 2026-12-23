@@ -32,12 +32,15 @@ $cases = @(
   @{ Sub = 'chart';      Out = 'chart-bar.svg';      Args = @('{IN:sales.csv}', '{OUT}') }
   @{ Sub = 'chart';      Out = 'chart-line.svg';     Args = @('{IN:sales.csv}', '{OUT}', '--algorithm', 'line') }
   @{ Sub = 'gantt';      Out = 'gantt.svg';          Args = @('{IN:plan.csv}', '{OUT}') }
+  @{ Sub = 'gantt';      Out = 'gantt-deps.svg';     Args = @('{IN:plan-deps.csv}', '{OUT}') }
+  @{ Sub = 'render';     Out = 'shapes.svg';         Args = @('{IN:shapes.mmd}', '{OUT}') }
   @{ Sub = 'whiteboard'; Out = 'whiteboard.svg';     Args = @('{IN:sketch.txt}', '{OUT}') }
   @{ Sub = 'render';     Out = 'rotated.svg';        Args = @('{IN:rotated.moondraw}', '{OUT}') }
   @{ Sub = 'render';     Out = '_from_moondraw.svg'; Args = @('{IN:sample.moondraw}', '{OUT}') }
   @{ Sub = 'poster';     Out = 'poster.svg';         Args = @('{OUT}') }
   @{ Sub = 'deps';       Out = 'deps.svg';           Args = @('{ROOT}', '{OUT}') }
   @{ Sub = 'mermaid';    Out = 'ticket-export.mmd'; Args = @('{IN:ticket.mmd}', '{OUT}') }
+  @{ Sub = 'mermaid';    Out = 'shapes-export.mmd'; Args = @('{IN:shapes.mmd}', '{OUT}') }
 )
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('moondraw-regen-' + [guid]::NewGuid().ToString('N').Substring(0, 8))

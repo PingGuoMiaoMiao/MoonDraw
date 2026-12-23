@@ -2,6 +2,17 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.14.0 — 2026-12
+
+- **布局基准矩阵**：CLI 新增第十一个子命令 `moondraw bench [--nodes N] [--algorithm name]`，对 ELK 实际注册的全部算法输出耗时/状态表，并附带 `kernel_bench` 的 JSON/SVG 序列化基准。
+- **每标签撤销/重做**：`Doc` 保存各自的撤销 / 重做栈，切换标签时互换，不再随切换重置；新增单元测试。
+- **甘特依赖箭头**：任务 CSV 支持可选第 4 列 `前置任务;前置任务`，`add_gantt` 为依赖生成连接条形的边；新增示例 `examples/flow/plan-deps.csv` 与 `gantt-deps.svg`。
+- **形状示例**：新增 `examples/flow/shapes.mmd`、`shapes.svg`、`shapes-export.mmd`，覆盖 8 种图形的解析与 Mermaid 往返。
+- 子包补齐 README：`src/kernel/README.md`、`src/elk_layout/README.md`、`src/app/README.md`；`docs/README.md` 增加包文档索引。
+- `tools/check-versions.ps1` 增加 CHANGELOG 顶部版本与 `moon.mod` 的一致性校验。
+- `tools/release.ps1` 发布前先跑 `moon publish --dry-run` 校验打包 zip；CI `verify` 同步加入该步骤。
+- `docs/feature-gap.md` 同步已落地能力（思维导图 / 甘特 / 白板 / 撤销）。
+
 ## 0.13.0 — 2026-12
 
 - **Mermaid 导出**：新增 `scene_to_mermaid` / `scene_to_mermaid_dir`（`kernel`），把场景导回可读的 Mermaid flowchart（节点键 `N<id>`，支持矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱的往返；非图形内容自动跳过）。

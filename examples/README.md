@@ -35,3 +35,11 @@ SVG: 2742 字节
 moon build --target js --release
 # 浏览器打开 index.html
 ```
+
+## shapes.mmd / shapes.svg / shapes-export.mmd
+
+覆盖 8 种可往返的 Mermaid 图形（矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱）的解析、ELK 布局与 `scene_to_mermaid` 导出。
+
+## plan-deps.csv / gantt-deps.svg
+
+甘特任务表可选第 4 列写前置任务（`;` 分隔），`add_gantt` 会为依赖关系生成连接条形的箭头。

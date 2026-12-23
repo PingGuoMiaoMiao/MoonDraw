@@ -294,6 +294,9 @@ fn usage() -> Unit {
   println(
     "  moondraw mermaid <in.mmd|.moondraw> <out.mmd> [--direction TD|LR]  # 场景导出为 Mermaid",
   )
+  println(
+    "  moondraw bench [--nodes 120] [--algorithm <name>]       # 布局算法基准矩阵",
+  )
   println("")
   println("算法: layered / force / stress / mrtree / radial / rectpacking")
   println("mindmap 默认使用 mrtree + RIGHT（树形横向展开）")
@@ -309,7 +312,7 @@ fn usage() -> Unit {
 fn is_known_command(cmd : String) -> Bool {
   let names = [
     "render", "layout", "check", "mindmap", "deps", "chart", "gantt", "poster", "whiteboard",
-    "mermaid",
+    "mermaid", "bench",
   ]
   names.contains(cmd)
 }
@@ -364,6 +367,9 @@ async fn run(args : Array[String]) -> Int32 {
     println("未知命令: " + cmd)
     usage()
     return 2
+  }
+  if cmd == "bench" {
+    return run_bench(rest)
   }
   if pos.length() < 2 {
     println("缺少输入文件")
@@ -671,4 +677,118 @@ async fn main {
   if code != 0 {
     @env.exit(code)
   }
+}
+
+///|
+fn bench_arg(args : Array[String], flag : String) -> String? {
+  let mut i = 0
+  while i + 1 < args.length() {
+    if args[i] == flag {
+      return Some(args[i + 1])
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+/// Synthetic graph used by `moondraw bench`: a grid of nodes in chain order.
+fn bench_scene(count : Int32) -> @k.Scene {
+  let sc = @k.new_scene()
+  let cols = 10
+  let ids : Array[Int32] = []
+  for i = 0; i < count; i = i + 1 {
+    let col = i % cols
+    let row = i / cols
+    let s = @k.add_shape(
+      sc,
+      @k.Rect,
+      col.to_double() * 180.0,
+      row.to_double() * 110.0,
+      130.0,
+      56.0,
+      "节点 " + i.to_string(),
+    )
+    ids.push(s.id)
+    if i > 0 {
+      let _ = @k.add_edge(sc, ids[i - 1], s.id, "")
+    }
+  }
+  sc
+}
+
+///|
+fn algo_list(all : Array[String]) -> String {
+  let b = StringBuilder(capacity=64)
+  for i = 0; i < all.length(); i = i + 1 {
+    if i > 0 {
+      b.write_string(", ")
+    }
+    b.write_string(all[i])
+  }
+  b.to_string()
+}
+
+///|
+/// `moondraw bench [--nodes N] [--algorithm name]`.
+///
+/// Runs every algorithm ELK actually registers over the same synthetic scene,
+/// prints elapsed milliseconds and success/failure per algorithm, then the
+/// kernel's own JSON/SVG serialisation bench. Timings are machine-specific;
+/// the table structure and algorithm names are stable.
+fn run_bench(rest : Array[String]) -> Int32 {
+  let nodes = match bench_arg(rest, "--nodes") {
+    Some(raw) =>
+      match @k.parse_number(raw) {
+        Some(v) =>
+          if v >= 2.0 && v <= 5000.0 {
+            v.to_int()
+          } else {
+            println("无效的节点数: " + raw + "（范围 2..5000）")
+            return 2
+          }
+        None => {
+          println("无效的节点数: " + raw)
+          return 2
+        }
+      }
+    None => 120
+  }
+  let all = @elk_layout.known_algorithms()
+  let algos : Array[String] = []
+  match bench_arg(rest, "--algorithm") {
+    Some(name) =>
+      if all.contains(name) {
+        algos.push(name)
+      } else {
+        println(
+          "未知算法: " + name + "（可用: " + algo_list(all) + "）",
+        )
+        return 2
+      }
+    None =>
+      for a in all {
+        algos.push(a)
+      }
+  }
+  println(
+    "基准 · 节点 " +
+    nodes.to_string() +
+    " · 边 " +
+    (nodes - 1).to_string() +
+    " · 算法 " +
+    algos.length().to_string(),
+  )
+  println("算法\t耗时(ms)\t状态")
+  for a in algos {
+    let sc = bench_scene(nodes)
+    let t0 = @async.now()
+    let err = @elk_layout.layout_with_elk(sc, a, "DOWN")
+    let t1 = @async.now()
+    let status = if err.length() == 0 { "ok" } else { err }
+    println(a + "\t" + (t1 - t0).to_string() + "\t" + status)
+  }
+  let report = @k.kernel_bench(nodes, () => @async.now().to_double())
+  println("内核序列化: " + report)
+  0
 }

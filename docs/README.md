@@ -21,6 +21,16 @@
 | [ai-usage.md](ai-usage.md) | AI 使用说明 |
 | [adr/0001-ai-assisted-development.md](adr/0001-ai-assisted-development.md) | ADR：AI 辅助开发 |
 
+## 包文档
+
+| 文件 | 内容 |
+|---|---|
+| [src/kernel/README.md](../src/kernel/README.md) | 图内核：模型、解析 / 导出、最小 API 与文档测试 |
+| [src/elk_layout/README.md](../src/elk_layout/README.md) | ELK 桥接与 `moondraw bench` 用法 |
+| [src/cli/README.md](../src/cli/README.md) | 命令行入口与退出码契约 |
+| [src/kernel_demo/README.md](../src/kernel_demo/README.md) | 纯内核消费示例 |
+| [src/app/README.md](../src/app/README.md) | 浏览器参考前端与 FFI 边界 |
+
 ## 许可与合规
 
 | 文件 | 内容 |

@@ -631,6 +631,10 @@ pub fn boot() -> Unit {
         cam_x: app_state.cam_x,
         cam_y: app_state.cam_y,
         zoom: app_state.zoom,
+        undo: [],
+        undo_len: 0,
+        redo: [],
+        redo_len: 0,
       },
     ]
     app_state.active = 0

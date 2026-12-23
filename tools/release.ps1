@@ -4,7 +4,7 @@
 # stopped moving. The formatter is part of "stopped moving": it rewrote the demo
 # and shifted the total by 8 lines. So the order here is fixed:
 #
-#   fmt -> sync metrics -> verify -> publish
+#   fmt -> sync metrics -> verify -> publish --dry-run -> publish
 #
 # Publishing earlier is what produced the 83/84 mismatch; skipping the sync is
 # what produced the stale counts.
@@ -16,25 +16,29 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-Write-Host '[1/4] moon fmt'
+Write-Host '[1/5] moon fmt'
 moon fmt | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'moon fmt failed' }
 moon fmt --check | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'moon fmt --check still dirty after formatting' }
 
-Write-Host '[2/4] sync proposal metrics'
+Write-Host '[2/5] sync proposal metrics'
 & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'sync-metrics.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'sync-metrics failed' }
 & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'sync-metrics.ps1') -Check | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'proposal metrics still stale after sync' }
 
-Write-Host '[3/4] verify'
+Write-Host '[3/5] verify'
 $vArgs = @()
 if ($SkipTests) { $vArgs += '-SkipE2E' }
 & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify.ps1') @vArgs
 if ($LASTEXITCODE -ne 0) { throw 'verify failed' }
 
-Write-Host '[4/4] moon publish'
+Write-Host '[4/5] moon publish --dry-run'
+moon publish --dry-run
+if ($LASTEXITCODE -ne 0) { throw 'moon publish --dry-run failed' }
+
+Write-Host '[5/5] moon publish'
 moon publish
 if ($LASTEXITCODE -ne 0) { throw 'moon publish failed' }
 
