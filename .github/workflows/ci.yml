@@ -166,11 +166,15 @@ jobs:
 
       - name: Committed page matches a fresh build
         # publish-pages.ps1 just rebuilt docs/index.html from this checkout.
-        # Any diff means the committed page is stale and Pages would serve it.
+        # Any real diff means the committed page is stale and Pages would serve it.
+        # CRLF vs LF is a platform artefact of the build host, not staleness, so
+        # both sides are normalised before comparing.
         run: |
-          if ! git diff --quiet -- docs/index.html; then
+          tr -d '\r' < docs/index.html > /tmp/page.new
+          git show HEAD:docs/index.html | tr -d '\r' > /tmp/page.head
+          if ! cmp -s /tmp/page.new /tmp/page.head; then
             echo "::error::docs/index.html is stale; rebuild with tools/publish-pages.ps1 and commit"
-            git --no-pager diff --stat -- docs/index.html
+            cmp /tmp/page.new /tmp/page.head || true
             exit 1
           fi
 
@@ -247,4 +251,7 @@ jobs:
         run: moon update
 
       - name: Verify on Windows (CLI, exit codes, deps numbers, scripts; no browser e2e)
-        run: pwsh -NoProfile -File tools/verify.ps1 -SkipE2E
+        # -SkipBuild: the portable-exe step needs the MSVC linker environment
+        # (vcvars64) that a bare windows runner does not set up. Everything else
+        # (check/test/CLI/exit codes/deps numbers/scripts) runs.
+        run: pwsh -NoProfile -File tools/verify.ps1 -SkipE2E -SkipBuild

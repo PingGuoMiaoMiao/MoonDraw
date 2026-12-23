@@ -174,7 +174,11 @@ $inputs = @(Get-ChildItem src -Filter *.mbt) + @(
 )
 $artifacts = @(Get-Item dist\moondraw.html, dist\MoonDraw.exe -ErrorAction SilentlyContinue)
 if ($artifacts.Count -lt 2) {
-  Fail 'dist artifacts missing (run tools/build-exe.ps1)'
+  if ($SkipBuild) {
+    Ok 'dist artifacts not built (skipped with -SkipBuild)'
+  } else {
+    Fail 'dist artifacts missing (run tools/build-exe.ps1)'
+  }
 } else {
   $newestInput = $inputs | Sort-Object LastWriteTime -Descending | Select-Object -First 1
   $oldestArtifact = $artifacts | Sort-Object LastWriteTime | Select-Object -First 1
