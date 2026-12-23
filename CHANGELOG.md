@@ -2,6 +2,15 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.12.12 — 2026-12
+
+- CLI 读/写失败改为可读中文提示（含路径），不再抛裸 `OSError`；`verify.ps1` 与 CI 增加负向断言。
+- README「开发与验证」与 `ci.yml` 四个 job 对齐（verify / licence / e2e / windows），并移除正文中的手写测试数。
+- CI 新增 `Committed page matches a fresh build`：重建 `docs/index.html` 后与仓库版本比较（归一化换行与平台浮点字面量差异）。
+- CI 新增 `windows-latest` job（`verify.ps1 -SkipE2E -SkipBuild`）。
+- 三个子包新增 README（`cli` / `cmd_mermaid_preview` / `kernel_demo`）；`docs/README.md` 索引补根目录 `CHANGELOG`。
+- 仓库 `git gc`：松散对象 880 → 1 个 pack，27.56 MiB → 6.52 MiB。
+
 ## 0.12.11 — 2026-12
 
 - 修复 `deps` 的跨平台不确定性：目录遍历先排序，包顺序（及渲染出的依赖图）不再依赖文件系统顺序。
