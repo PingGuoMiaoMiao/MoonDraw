@@ -117,7 +117,8 @@ test "scene json round-trip keeps special text and chart payloads" {
   s.set_angle(45.0)
   let series = parse_series("k,A,B\nx,1,2\ny,3,4")
   let chart = add_chart(sc, series, "bar", 0.0, 100.0, 200.0, 120.0)
-  let _ = add_edge(sc, s.id, chart.id, "l\"x\\y\nz")
+  let edge = add_edge(sc, s.id, chart.id, "l\"x\\y\nz")
+  edge.via.push((12.5, 34.5))
   let json = scene_to_json(sc)
   match parse_json_text(json) {
     Some(v) => {
@@ -130,6 +131,8 @@ test "scene json round-trip keeps special text and chart payloads" {
       assert_true(back.shapes[1].text.contains("||A|B"))
       assert_eq(back.edges.length(), 1)
       assert_eq(back.edges[0].label, "l\"x\\y\nz")
+      assert_eq(back.edges[0].via.length(), 1)
+      assert_eq(back.edges[0].via[0], (12.5, 34.5))
       assert_eq(back.next_id, 4)
     }
     None => fail("expected round-trip JSON to parse")

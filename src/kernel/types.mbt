@@ -47,12 +47,14 @@ pub(all) struct Shape {
 }
 
 ///|
-/// A directed connector between two nodes.
+/// A directed connector between two nodes. `via` holds optional user-placed
+/// orthogonal waypoints (empty = automatic routing).
 pub(all) struct Edge {
   mut id : Int32
   from : Int32
   to : Int32
   mut label : String
+  mut via : Array[(Double, Double)]
 }
 
 ///|

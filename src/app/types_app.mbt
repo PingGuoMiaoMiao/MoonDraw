@@ -29,6 +29,8 @@ pub enum Drag {
   Resize(Int32, Int32)
   Pan(Double, Double, Double, Double)
   Connect(Int32)
+  /// Dragging waypoint `index` of edge `id`.
+  Waypoint(Int32, Int32)
 }
 
 ///|

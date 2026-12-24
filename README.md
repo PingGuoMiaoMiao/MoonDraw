@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.16.0`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.17.0`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -22,7 +22,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.16.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.17.0`
 
 ## 快速开始 / Quickstart
 
@@ -139,8 +139,8 @@ moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
 pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                # 172 个用例（含内核 doc-tests）
-moon test --target native            # 120 个用例（内核与 DOM 无关的证明）
+moon test --target js                # 176 个用例（含内核 doc-tests）
+moon test --target native            # 124 个用例（内核与 DOM 无关的证明）
 moon build --target native           # 内核 + 命令行示例，不需要浏览器
 moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
 moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
@@ -162,6 +162,7 @@ pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 | 缩放图形 | 拖拽四角控制点（仅单选时出现） |
 | 新建图形 | 选矩形/圆角/菱形/椭圆后拖拽；单击给默认尺寸，落点吸附 8px 网格 |
 | 连线 | 连线工具：从 A 拖到 B；单击连线可选中（高亮），Delete 删除 |
+| 连线折点 | 选中连线后 Shift+点击添加折点，拖动折点调整，双击折点删除；同一对图形的多条连线自动分散 |
 | 改文字 / 连线标签 | 双击图形改文字，双击连线改标签，双击空白处插入文本 |
 | 平移 / 缩放画布 | H 或中键拖拽 / 滚轮（以指针为锚点） |
 | 撤销 / 重做 | Ctrl+Z / Ctrl+Shift+Z |
@@ -221,7 +222,7 @@ shell/
 
 ## 验证结果（可复现）
 
-单元测试：`moon test --target js` → **172 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **120 passed / 0 failed**。
+单元测试：`moon test --target js` → **176 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **124 passed / 0 failed**。
 端到端：`tools/cdp-e2e.ps1` → **119/119 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
@@ -246,7 +247,7 @@ shell/
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
 | 内核性能 | `moondraw bench --nodes 120` 输出各布局算法耗时矩阵；`kernel_bench` 附带 JSON / SVG 序列化耗时与体积（每次数字随机器变化，CI 验证输出结构） |
-| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 120 项测试通过 |
+| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 124 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 
@@ -256,7 +257,7 @@ shell/
 - Canvas 帧时间：headless 虚拟时钟下 `performance.now()` 不推进，测不出可信帧率；需 DevTools 手测。
 - 触摸 / 触控笔。
 - 撤销 / 重做栈按标签独立保留，但不写入 localStorage（刷新页面后清空）。
-- Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`、`|标签|` 与 `-- 标签 -->`，以及引号内括号。`scene_to_mermaid` 可导回上述图形（`Text` / `Document` 等无对应语法的类型导出为矩形；样式与坐标不导出）。`subgraph` 的分组语义、`style`/`classDef`、`click`、时序图/类图等其它图类型都不支持。
+- Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`、`|标签|` 与 `-- 标签 -->`，以及引号内括号；`subgraph` 映射为组（导出为 `subgraph G<id>`）；`style` / `classDef` / `class` 支持 `fill` / `stroke` 并导回 `style N<id> ...`。`linkStyle`、`color` / `stroke-width` 等其余样式属性、`click`、时序图/类图等其它图类型不支持；`scene_to_mermaid` 对 `Text` / `Document` 导出为矩形且不导出坐标。
 - 图表支持单系列与多系列（`标签,数值1,数值2`，首行非数字即表头；分组柱 / 多折线 + 图例）；饼图、面积图、堆叠柱等其它图型不支持。
 - 正交路由避障使用简单走廊 + 稀疏障碍栅格 Dijkstra（最多 48 个障碍、4096 个网格点，超出回退简单走廊），未实现 libavoid 的全局通道优化与端口分配。
 - 打开文件走浏览器文件选择框，端到端测试无法驱动（该路径只在单测层面覆盖）。

@@ -68,51 +68,53 @@ pub fn draw_arrow(
 pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
   ffi_set_dash(ctx, false)
   for e in scene.edges {
-    match (@k.find_shape(scene, e.from), @k.find_shape(scene, e.to)) {
-      (Some(sa), Some(sb)) => {
-        let pts = @k.route_avoiding(scene, sa, sb)
-        ffi_set_stroke(ctx, "#a3a3a3")
-        ffi_set_line_width(ctx, 1.6)
-        ffi_begin_path(ctx)
-        let mut first = true
-        for p in pts {
-          let x = @k.sx(v, p.0)
-          let y = @k.sy(v, p.1)
-          if first {
-            ffi_move_to(ctx, x, y)
-            first = false
-          } else {
-            ffi_line_to(ctx, x, y)
-          }
-        }
-        ffi_stroke(ctx)
-        let last = pts[pts.length() - 1]
-        let prev = pts[pts.length() - 2]
-        ffi_set_fill(ctx, "#a3a3a3")
-        draw_arrow(
-          ctx,
-          @k.sx(v, prev.0),
-          @k.sy(v, prev.1),
-          @k.sx(v, last.0),
-          @k.sy(v, last.1),
-        )
-        if e.label.length() > 0 {
-          let mid = pts[1]
-          let mid2 = pts[2]
-          let lx = @k.sx(v, (mid.0 + mid2.0) * 0.5)
-          let ly = @k.sy(v, (mid.1 + mid2.1) * 0.5)
-          set_font(ctx, 12.0, "500")
-          let tw = ffi_measure_text(ctx, e.label) + 14.0
-          ffi_set_fill(ctx, "#ffffff")
-          ffi_begin_path(ctx)
-          ffi_round_rect(ctx, lx - tw * 0.5, ly - 10.0, tw, 20.0, 6.0)
-          ffi_fill(ctx)
-          ffi_set_fill(ctx, "#737373")
-          ffi_set_text_align(ctx, "center")
-          ffi_fill_text(ctx, e.label, lx, ly)
+    let pts = @k.route_edge(scene, e)
+    if pts.length() >= 2 {
+      ffi_set_stroke(ctx, "#a3a3a3")
+      ffi_set_line_width(ctx, 1.6)
+      ffi_begin_path(ctx)
+      let mut first = true
+      for p in pts {
+        let x = @k.sx(v, p.0)
+        let y = @k.sy(v, p.1)
+        if first {
+          ffi_move_to(ctx, x, y)
+          first = false
+        } else {
+          ffi_line_to(ctx, x, y)
         }
       }
-      _ => ()
+      ffi_stroke(ctx)
+      let last = pts[pts.length() - 1]
+      let prev = pts[pts.length() - 2]
+      ffi_set_fill(ctx, "#a3a3a3")
+      draw_arrow(
+        ctx,
+        @k.sx(v, prev.0),
+        @k.sy(v, prev.1),
+        @k.sx(v, last.0),
+        @k.sy(v, last.1),
+      )
+      if e.label.length() > 0 {
+        let (mx, my) = if e.via.length() > 0 || pts.length() < 3 {
+          @k.path_midpoint(pts)
+        } else {
+          let mid = pts[1]
+          let mid2 = pts[2]
+          ((mid.0 + mid2.0) * 0.5, (mid.1 + mid2.1) * 0.5)
+        }
+        let lx = @k.sx(v, mx)
+        let ly = @k.sy(v, my)
+        set_font(ctx, 12.0, "500")
+        let tw = ffi_measure_text(ctx, e.label) + 14.0
+        ffi_set_fill(ctx, "#ffffff")
+        ffi_begin_path(ctx)
+        ffi_round_rect(ctx, lx - tw * 0.5, ly - 10.0, tw, 20.0, 6.0)
+        ffi_fill(ctx)
+        ffi_set_fill(ctx, "#737373")
+        ffi_set_text_align(ctx, "center")
+        ffi_fill_text(ctx, e.label, lx, ly)
+      }
     }
   }
 }
@@ -380,32 +382,37 @@ pub fn draw_scene(
 ///|
 pub fn draw_overlay(ctx : Ctx, app : App) -> Unit {
   let v = app.view()
-  // Highlight the selected connector.
+  // Highlight the selected connector and its waypoint handles.
   if app.sel_edge >= 0 {
     for e in app.scene.edges {
       if e.id == app.sel_edge {
-        match
-          (@k.find_shape(app.scene, e.from), @k.find_shape(app.scene, e.to)) {
-          (Some(a), Some(b)) => {
-            let pts = @k.route_avoiding(app.scene, a, b)
-            ffi_set_dash(ctx, false)
-            ffi_set_stroke(ctx, "#0070f3")
-            ffi_set_line_width(ctx, 3.0)
-            ffi_begin_path(ctx)
-            let mut first = true
-            for p in pts {
-              let x = @k.sx(v, p.0)
-              let y = @k.sy(v, p.1)
-              if first {
-                ffi_move_to(ctx, x, y)
-                first = false
-              } else {
-                ffi_line_to(ctx, x, y)
-              }
+        let pts = @k.route_edge(app.scene, e)
+        if pts.length() >= 2 {
+          ffi_set_dash(ctx, false)
+          ffi_set_stroke(ctx, "#0070f3")
+          ffi_set_line_width(ctx, 3.0)
+          ffi_begin_path(ctx)
+          let mut first = true
+          for p in pts {
+            let x = @k.sx(v, p.0)
+            let y = @k.sy(v, p.1)
+            if first {
+              ffi_move_to(ctx, x, y)
+              first = false
+            } else {
+              ffi_line_to(ctx, x, y)
             }
-            ffi_stroke(ctx)
           }
-          _ => ()
+          ffi_stroke(ctx)
+        }
+        for p in e.via {
+          let hx = @k.sx(v, p.0)
+          let hy = @k.sy(v, p.1)
+          ffi_set_fill(ctx, "#ffffff")
+          ffi_fill_rect(ctx, hx - 4.0, hy - 4.0, 8.0, 8.0)
+          ffi_set_stroke(ctx, "#0070f3")
+          ffi_set_line_width(ctx, 1.5)
+          ffi_stroke_rect(ctx, hx - 4.0, hy - 4.0, 8.0, 8.0)
         }
       }
     }

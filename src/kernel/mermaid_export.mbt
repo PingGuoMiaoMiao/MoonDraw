@@ -78,6 +78,43 @@ pub fn scene_to_mermaid(scene : Scene) -> String {
 }
 
 ///|
+fn mermaid_write_node(b : StringBuilder, s : Shape, indent : String) -> Bool {
+  match mermaid_node_delims(s.kind) {
+    Some((open, close)) => {
+      b.write_string(indent)
+      b.write_string("N")
+      b.write_string(s.id.to_string())
+      b.write_string(open)
+      b.write_string(mermaid_node_text(s.text))
+      b.write_string(close)
+      b.write_string("\n")
+      true
+    }
+    None => false
+  }
+}
+
+///|
+/// Mermaid style properties for a shape whose fill/stroke differ from defaults.
+fn mermaid_shape_style_props(s : Shape) -> String {
+  let b = StringBuilder(capacity=32)
+  let mut first = true
+  if s.fill != fill_for(s.kind) {
+    b.write_string("fill:")
+    b.write_string(s.fill)
+    first = false
+  }
+  if s.stroke != stroke_for(s.kind) {
+    if !first {
+      b.write_string(",")
+    }
+    b.write_string("stroke:")
+    b.write_string(s.stroke)
+  }
+  b.to_string()
+}
+
+///|
 /// Export with an explicit direction header (`flowchart TD` / `flowchart LR`).
 pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
   let b = StringBuilder(capacity=256)
@@ -85,18 +122,35 @@ pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
   b.write_string(dir_name(direction))
   b.write_string("\n")
   let emitted : Array[Int32] = []
+  let group_order : Array[Int32] = []
   for s in scene.shapes {
     match mermaid_node_delims(s.kind) {
-      Some((open, close)) => {
-        b.write_string("  N")
-        b.write_string(s.id.to_string())
-        b.write_string(open)
-        b.write_string(mermaid_node_text(s.text))
-        b.write_string(close)
-        b.write_string("\n")
-        emitted.push(s.id)
-      }
+      Some(_) =>
+        if s.group != 0 && !group_order.contains(s.group) {
+          group_order.push(s.group)
+        }
       None => ()
+    }
+  }
+  for gid in group_order {
+    b.write_string("  subgraph G")
+    b.write_string(gid.to_string())
+    b.write_string("\n")
+    let mut member_count = 0
+    for s in scene.shapes {
+      if s.group == gid && mermaid_write_node(b, s, "    ") {
+        emitted.push(s.id)
+        member_count = member_count + 1
+      }
+    }
+    if member_count == 0 {
+      ()
+    }
+    b.write_string("  end\n")
+  }
+  for s in scene.shapes {
+    if s.group == 0 && mermaid_write_node(b, s, "  ") {
+      emitted.push(s.id)
     }
   }
   for e in scene.edges {
@@ -113,6 +167,18 @@ pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
       }
       b.write_string(e.to.to_string())
       b.write_string("\n")
+    }
+  }
+  for s in scene.shapes {
+    if emitted.contains(s.id) {
+      let props = mermaid_shape_style_props(s)
+      if props.length() > 0 {
+        b.write_string("  style N")
+        b.write_string(s.id.to_string())
+        b.write_string(" ")
+        b.write_string(props)
+        b.write_string("\n")
+      }
     }
   }
   b.to_string()

@@ -786,3 +786,155 @@ pub fn hit_polyline(
   }
   false
 }
+
+///|
+/// Point on the shape border facing `(tx, ty)` (side chosen by dominant axis).
+fn port_toward(s : Shape, tx : Double, ty : Double) -> (Double, Double) {
+  let cx = center_x(s)
+  let cy = center_y(s)
+  if absd(tx - cx) >= absd(ty - cy) {
+    if tx >= cx {
+      (s.x + s.w, cy)
+    } else {
+      (s.x, cy)
+    }
+  } else if ty >= cy {
+    (cx, s.y + s.h)
+  } else {
+    (cx, s.y)
+  }
+}
+
+///|
+/// Orthogonal polyline through explicit waypoints (border -> via... -> border).
+fn route_via(
+  a : Shape,
+  b : Shape,
+  via : Array[(Double, Double)],
+) -> Array[(Double, Double)] {
+  let start = port_toward(a, via[0].0, via[0].1)
+  let last = via[via.length() - 1]
+  let goal = port_toward(b, last.0, last.1)
+  let points : Array[(Double, Double)] = []
+  points.push(start)
+  for p in via {
+    points.push(p)
+  }
+  points.push(goal)
+  let raw : Array[(Double, Double)] = []
+  raw.push(points[0])
+  let start_vertical = absd(start.0 - center_x(a)) < 0.01
+  let mut prev_horizontal = !start_vertical
+  for i = 0; i + 1 < points.length(); i = i + 1 {
+    let p = points[i]
+    let q = points[i + 1]
+    let same_x = absd(p.0 - q.0) < 0.001
+    let same_y = absd(p.1 - q.1) < 0.001
+    if same_x || same_y {
+      raw.push(q)
+      if same_y {
+        prev_horizontal = true
+      } else {
+        prev_horizontal = false
+      }
+    } else {
+      if prev_horizontal {
+        raw.push((q.0, p.1))
+      } else {
+        raw.push((p.0, q.1))
+      }
+      raw.push(q)
+      prev_horizontal = !prev_horizontal
+    }
+  }
+  compress_ortho(raw)
+}
+
+///|
+/// Route one edge: explicit waypoints if present, else obstacle-aware routing
+/// with parallel edges (same unordered node pair, including reversed) fanned
+/// out along the terminal border so they do not overlap.
+pub fn route_edge(scene : Scene, edge : Edge) -> Array[(Double, Double)] {
+  match (find_shape(scene, edge.from), find_shape(scene, edge.to)) {
+    (Some(a), Some(b)) => {
+      if edge.via.length() > 0 {
+        return route_via(a, b, edge.via)
+      }
+      let base = route_avoiding(scene, a, b)
+      let peers : Array[Edge] = []
+      for e in scene.edges {
+        if (e.from == edge.from && e.to == edge.to) ||
+          (e.from == edge.to && e.to == edge.from) {
+          peers.push(e)
+        }
+      }
+      if peers.length() <= 1 {
+        return base
+      }
+      let mut index = -1
+      for i = 0; i < peers.length(); i = i + 1 {
+        if peers[i].id == edge.id {
+          index = i
+        }
+      }
+      if index < 0 || base.length() < 2 {
+        return base
+      }
+      let n = base.length()
+      let start_vertical = absd(base[0].0 - base[1].0) < 0.01
+      let end_vertical = absd(base[n - 2].0 - base[n - 1].0) < 0.01
+      if start_vertical != end_vertical {
+        return base
+      }
+      let dim = if start_vertical { mind(a.w, b.w) } else { mind(a.h, b.h) }
+      let allowed = maxd(dim * 0.32 - 2.0, 0.0)
+      let count = peers.length()
+      let span = if count > 1 { (count - 1).to_double() } else { 1.0 }
+      let step = mind(12.0, allowed * 2.0 / span)
+      let off = (index.to_double() - (count - 1).to_double() * 0.5) * step
+      if absd(off) < 0.01 {
+        return base
+      }
+      let out : Array[(Double, Double)] = []
+      for p in base {
+        if start_vertical {
+          out.push((p.0 + off, p.1))
+        } else {
+          out.push((p.0, p.1 + off))
+        }
+      }
+      out
+    }
+    _ => []
+  }
+}
+
+///|
+/// Arc-length midpoint of a polyline (used for labels on waypoint routes).
+pub fn path_midpoint(pts : Array[(Double, Double)]) -> (Double, Double) {
+  if pts.length() == 0 {
+    return (0.0, 0.0)
+  }
+  if pts.length() == 1 {
+    return pts[0]
+  }
+  let mut total = 0.0
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    total = total +
+      absd(pts[i + 1].0 - pts[i].0) +
+      absd(pts[i + 1].1 - pts[i].1)
+  }
+  let half = total * 0.5
+  let mut acc = 0.0
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let a = pts[i]
+    let b = pts[i + 1]
+    let seg = absd(b.0 - a.0) + absd(b.1 - a.1)
+    if acc + seg >= half && seg > 0.0001 {
+      let t = (half - acc) / seg
+      return (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+    }
+    acc = acc + seg
+  }
+  pts[pts.length() - 1]
+}

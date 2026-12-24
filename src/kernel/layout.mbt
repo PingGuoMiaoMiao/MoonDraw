@@ -80,6 +80,19 @@ fn compute_depths(
 }
 
 ///|
+/// Apply the optional Mermaid style and subgraph membership to a new shape.
+fn apply_parsed_node_style(s : Shape, nd : ParsedNode) -> Unit {
+  if nd.group > 0 {
+    s.set_group(nd.group)
+  }
+  let fill = if nd.fill.length() > 0 { nd.fill } else { s.fill }
+  let stroke = if nd.stroke.length() > 0 { nd.stroke } else { s.stroke }
+  if fill != s.fill || stroke != s.stroke {
+    s.restyle(fill, stroke)
+  }
+}
+
+///|
 /// Build an editable Scene from a parsed Mermaid document.
 ///
 /// ```mbt check
@@ -159,6 +172,7 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
         TopDown => {
           let y = d.to_double() * (row_height + gap_y)
           let s = add_shape(sc, nd.kind, x, y, w, h, nd.text)
+          apply_parsed_node_style(s, nd)
           shape_id[idx] = s.id
           if h > row_height {
             row_height = h
@@ -167,6 +181,7 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
         LeftRight => {
           let x2 = d.to_double() * (row_height + gap_y)
           let s = add_shape(sc, nd.kind, x2, x, w, h, nd.text)
+          apply_parsed_node_style(s, nd)
           shape_id[idx] = s.id
         }
       }

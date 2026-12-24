@@ -153,3 +153,69 @@ test "vertical grid fallback also clears walls on both sides" {
     assert_true(absd(p.0 - q.0) < 0.001 || absd(p.1 - q.1) < 0.001)
   }
 }
+
+///|
+test "parallel edges fan out along terminal borders" {
+  let sc = new_scene()
+  let _ = add_shape(sc, Rect, 0.0, 0.0, 100.0, 60.0, "a")
+  let _ = add_shape(sc, Rect, 400.0, 0.0, 100.0, 60.0, "b")
+  let e1 = add_edge(sc, 1, 2, "")
+  let e2 = add_edge(sc, 1, 2, "")
+  let e3 = add_edge(sc, 2, 1, "")
+  let r1 = route_edge(sc, e1)
+  let r2 = route_edge(sc, e2)
+  let r3 = route_edge(sc, e3)
+  assert_eq(r1.length(), 4)
+  assert_eq(r2.length(), 4)
+  assert_eq(r3.length(), 4)
+  assert_true(absd(r1[0].1 - r2[0].1) > 1.0)
+  assert_true(absd(r2[0].1 - r3[0].1) > 1.0)
+  assert_true(absd(r1[0].1 - r3[0].1) > 1.0)
+  assert_true(absd(r2[0].1 - 30.0) < 0.01)
+  for r in [r1, r2, r3] {
+    assert_true(absd(r[0].0 - 100.0) < 0.01 || absd(r[0].0 - 400.0) < 0.01)
+    assert_true(r[0].1 >= 0.0 && r[0].1 <= 60.0)
+    assert_true(r[3].1 >= 0.0 && r[3].1 <= 60.0)
+    for i = 0; i + 1 < r.length(); i = i + 1 {
+      assert_true(
+        absd(r[i].0 - r[i + 1].0) < 0.001 || absd(r[i].1 - r[i + 1].1) < 0.001,
+      )
+    }
+  }
+}
+
+///|
+test "edge waypoints produce an orthogonal path through the point" {
+  let sc = new_scene()
+  let _ = add_shape(sc, Rect, 0.0, 0.0, 100.0, 60.0, "a")
+  let _ = add_shape(sc, Rect, 400.0, 200.0, 100.0, 60.0, "b")
+  let e = add_edge(sc, 1, 2, "")
+  e.via.push((230.0, 140.0))
+  let pts = route_edge(sc, e)
+  assert_true(pts.length() >= 3)
+  let mut best = 1.0e9
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let p = pts[i]
+    let q = pts[i + 1]
+    assert_true(absd(p.0 - q.0) < 0.001 || absd(p.1 - q.1) < 0.001)
+    let d = seg_dist2(230.0, 140.0, p.0, p.1, q.0, q.1)
+    if d < best {
+      best = d
+    }
+  }
+  assert_true(best < 0.01)
+  let start = pts[0]
+  let last = pts[pts.length() - 1]
+  assert_true(
+    absd(start.0) < 0.01 ||
+    absd(start.0 - 100.0) < 0.01 ||
+    absd(start.1) < 0.01 ||
+    absd(start.1 - 60.0) < 0.01,
+  )
+  assert_true(
+    absd(last.0 - 400.0) < 0.01 ||
+    absd(last.0 - 500.0) < 0.01 ||
+    absd(last.1 - 200.0) < 0.01 ||
+    absd(last.1 - 260.0) < 0.01,
+  )
+}

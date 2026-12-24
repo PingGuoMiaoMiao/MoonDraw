@@ -5,9 +5,9 @@
 ## 能力
 
 - 文档模型：`Shape` / `Edge` / `Scene` / `View`，含 10 种图形与图表 / 甘特 / 笔迹载荷。
-- 输入：Mermaid flowchart 解析（含 `[/平行四边形/]`、`{{六边形}}`、`[(圆柱)]`、`(((圆)))`）、缩进大纲、项目依赖图、CSV 图表（单系列 / 多系列，多列即可选表头）/ 甘特（可带依赖列）、白板笔迹。
-- 输出：`scene_to_mermaid` / `scene_to_mermaid_dir`（Mermaid 往返）、`scene_to_svg` / `scene_to_svg_in`（SVG）、`scene_to_json` / `parse_json_text` / `scene_from_json_val`（`.moondraw` JSON）；图表辅助 `chart_labels` / `chart_series_names` / `chart_value` / `chart_to_csv` / `chart_color`。
-- 布局后备 `layout.mbt`；正交路由与避障 `geom.mbt`（简单走廊被挡时换侧，两侧都挡时走稀疏正交栅格 Dijkstra）；基准 `kernel_bench`。
+- 输入：Mermaid flowchart 解析（含 `[/平行四边形/]`、`{{六边形}}`、`[(圆柱)]`、`(((圆)))`，以及 `subgraph` 分组与 `style` / `classDef` / `class` 的 fill/stroke）、缩进大纲、项目依赖图、CSV 图表（单系列 / 多系列，多列即可选表头）/ 甘特（可带依赖列）、白板笔迹。
+- 输出：`scene_to_mermaid` / `scene_to_mermaid_dir`（Mermaid 往返，含子图与样式）、`scene_to_svg` / `scene_to_svg_in`（SVG）、`scene_to_json` / `parse_json_text` / `scene_from_json_val`（`.moondraw` JSON）；图表辅助 `chart_labels` / `chart_series_names` / `chart_value` / `chart_to_csv` / `chart_color`。
+- 布局后备 `layout.mbt`；正交路由与避障 `geom.mbt`（简单走廊被挡时换侧，两侧都挡时走稀疏正交栅格 Dijkstra）；`route_edge` 处理 `Edge.via` 折点与平行边分散；基准 `kernel_bench`。
 
 ## 最小用法
 

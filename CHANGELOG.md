@@ -2,6 +2,12 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.17.0 — 2026-12
+
+- **Mermaid 子图与样式导入导出**：`subgraph` 映射为组（导出为 `subgraph G<id>`，往返保留组号与成员）；`style` / `classDef` / `class` 的 `fill`、`stroke` 写回 Shape 颜色并导回 `style N<id> ...`；`linkStyle` / `color` / `stroke-width` / `click` 仍忽略。
+- **连线折点与平行边**：`Edge` 新增 `via` 折点（JSON 可选 `via` 字段、剪贴板复制粘贴偏移、`.moondraw` 读写）；新增 `route_edge`（折点正交路径 + 同一节点对平行边沿端口分散）与 `path_midpoint`；SVG、Canvas、选中高亮与命中测试统一使用 `route_edge`。
+- **编辑器交互**：选中连线后 Shift+点击添加折点、拖动折点调整、双击折点删除，选中连线显示折点手柄；同步更新 README、`docs/moondraw-format.md`、`docs/feature-gap.md` 与 kernel README。
+
 ## 0.16.0 — 2026-12
 
 - **文档校订**：README 更新过期的验证数字（画布像素、PNG 尺寸、内核性能改为命令说明）、「后续」方向与 CI 表；`docs/feature-gap.md` 按当前能力复核；`docs/moondraw-format.md` 补充多系列图表编码（`||系列名` + 系列优先 `data`）。

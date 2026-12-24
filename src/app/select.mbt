@@ -140,12 +140,8 @@ pub fn edge_at(scene : @k.Scene, x : Double, y : Double) -> @k.Edge? {
   let mut i = scene.edges.length() - 1
   while i >= 0 {
     let e = scene.edges[i]
-    match (@k.find_shape(scene, e.from), @k.find_shape(scene, e.to)) {
-      (Some(a), Some(b)) =>
-        if @k.hit_polyline(@k.route_avoiding(scene, a, b), x, y) {
-          return Some(e)
-        }
-      _ => ()
+    if @k.hit_polyline(@k.route_edge(scene, e), x, y) {
+      return Some(e)
     }
     i = i - 1
   }

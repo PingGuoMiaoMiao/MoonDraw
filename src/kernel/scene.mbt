@@ -69,7 +69,7 @@ pub fn add_edge(
   to : Int32,
   label : String,
 ) -> Edge {
-  let e = Edge::{ id: scene.next_id, from, to, label, }
+  let e = Edge::{ id: scene.next_id, from, to, label, via: [], }
   scene.next_id = scene.next_id + 1
   scene.edges.push(e)
   e
@@ -81,6 +81,17 @@ pub fn find_shape(scene : Scene, id : Int32) -> Shape? {
   for s in scene.shapes {
     if s.id == id {
       return Some(s)
+    }
+  }
+  None
+}
+
+///|
+/// Look up an edge by id.
+pub fn find_edge(scene : Scene, id : Int32) -> Edge? {
+  for e in scene.edges {
+    if e.id == id {
+      return Some(e)
     }
   }
   None
@@ -284,7 +295,23 @@ pub fn scene_to_json(scene : Scene) -> String {
     b.write_string(e.to.to_string())
     b.write_string(",\"label\":\"")
     b.write_string(json_escape(e.label))
-    b.write_string("\"}")
+    b.write_string("\"")
+    if e.via.length() > 0 {
+      b.write_string(",\"via\":[")
+      for i = 0; i < e.via.length(); i = i + 1 {
+        if i > 0 {
+          b.write_string(",")
+        }
+        let p = e.via[i]
+        b.write_string("[")
+        b.write_string(p.0.to_string())
+        b.write_string(",")
+        b.write_string(p.1.to_string())
+        b.write_string("]")
+      }
+      b.write_string("]")
+    }
+    b.write_string("}")
   }
   b.write_string("],\"next_id\":")
   b.write_string(scene.next_id.to_string())
@@ -623,6 +650,19 @@ pub fn scene_from_json_val(root : JVal) -> Scene {
         )
         let id = jnum(jobj_get(ev, "id")).to_int()
         e.reassign_id(id)
+        match jobj_get(ev, "via") {
+          Some(JArr(vs)) =>
+            for vv in vs {
+              match vv {
+                JArr(pair) =>
+                  if pair.length() >= 2 {
+                    e.via.push((jnum(Some(pair[0])), jnum(Some(pair[1]))))
+                  }
+                _ => ()
+              }
+            }
+          _ => ()
+        }
         if id > max_id {
           max_id = id
         }

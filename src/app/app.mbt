@@ -280,6 +280,28 @@ fn begin_move(grab_x : Double, grab_y : Double) -> Unit {
 }
 
 ///|
+/// Waypoint handle of the selected edge near a world point, if any.
+fn waypoint_at(app : App, wx : Double, wy : Double) -> (Int32, Int32)? {
+  if app.sel_edge < 0 {
+    return None
+  }
+  match @k.find_edge(app.scene, app.sel_edge) {
+    Some(e) => {
+      let z = if app.zoom <= 0.0 { 1.0 } else { app.zoom }
+      let tol = 8.0 / z
+      for i = 0; i < e.via.length(); i = i + 1 {
+        let p = e.via[i]
+        if @k.absd(p.0 - wx) <= tol && @k.absd(p.1 - wy) <= tol {
+          return Some((e.id, i))
+        }
+      }
+      None
+    }
+    None => None
+  }
+}
+
+///|
 fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
   app_state.mx = x
   app_state.my = y
@@ -298,6 +320,15 @@ fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
         app_state.drag = Resize(primary_id(app_state), h)
         render_all()
         return
+      }
+      match waypoint_at(app_state, wx, wy) {
+        Some((eid, idx)) => {
+          snapshot()
+          app_state.drag = Waypoint(eid, idx)
+          render_all()
+          return
+        }
+        None => ()
       }
       match @k.shape_at(app_state.scene, wx, wy) {
         Some(s) => {
@@ -318,9 +349,21 @@ fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
         None =>
           match edge_at(app_state.scene, wx, wy) {
             Some(e) => {
+              if shift && app_state.sel_edge == e.id {
+                snapshot()
+                e.via.push((wx, wy))
+                app_state.drag = Waypoint(e.id, e.via.length() - 1)
+                ffi_status(
+                  "已添加折点 · 拖动调整，双击折点删除",
+                )
+                render_all()
+                return
+              }
               sel_clear(app_state)
               app_state.sel_edge = e.id
-              ffi_status("已选中连线 · 双击改标签，Delete 删除")
+              ffi_status(
+                "已选中连线 · 双击改标签，Shift+点击加折点，Delete 删除",
+              )
             }
             None => {
               if !shift {
@@ -459,6 +502,15 @@ fn on_move(x : Double, y : Double) -> Unit {
       render_all()
     }
     Connect(_) => render_all()
+    Waypoint(eid, idx) =>
+      match @k.find_edge(app_state.scene, eid) {
+        Some(e) =>
+          if idx >= 0 && idx < e.via.length() {
+            e.via[idx] = (wx, wy)
+            render_all()
+          }
+        None => ()
+      }
     Idle => ()
   }
 }
@@ -498,6 +550,7 @@ fn on_up(x : Double, y : Double) -> Unit {
         "位置已更新 · " + sel_count(app_state).to_string() + " 个图形",
       )
     Resize(_, _) => ffi_status("尺寸已更新")
+    Waypoint(_, _) => ffi_status("折点已更新")
     _ => ()
   }
   app_state.drag = Idle
@@ -514,9 +567,29 @@ fn on_dbl(x : Double, y : Double) -> Unit {
   match @k.shape_at(app_state.scene, wx, wy) {
     Some(s) => open_editor_for(s.id)
     None =>
-      match edge_at(app_state.scene, wx, wy) {
-        Some(e) => open_editor_for_edge(e.id)
-        None => open_editor_at(wx, wy)
+      match waypoint_at(app_state, wx, wy) {
+        Some((eid, idx)) =>
+          match @k.find_edge(app_state.scene, eid) {
+            Some(e) => {
+              snapshot()
+              let kept : Array[(Double, Double)] = []
+              for i = 0; i < e.via.length(); i = i + 1 {
+                if i != idx {
+                  kept.push(e.via[i])
+                }
+              }
+              e.via = kept
+              ffi_status("已删除折点")
+              persist()
+              render_all()
+            }
+            None => ()
+          }
+        None =>
+          match edge_at(app_state.scene, wx, wy) {
+            Some(e) => open_editor_for_edge(e.id)
+            None => open_editor_at(wx, wy)
+          }
       }
   }
 }

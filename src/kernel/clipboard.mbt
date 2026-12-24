@@ -55,7 +55,17 @@ pub fn copy_selection(scene : Scene, ids : Array[Int32]) -> Clipboard {
   }
   for e in scene.edges {
     if ids.contains(e.from) && ids.contains(e.to) {
-      edges.push(Edge::{ id: e.id, from: e.from, to: e.to, label: e.label, })
+      let via_copy : Array[(Double, Double)] = []
+      for p in e.via {
+        via_copy.push(p)
+      }
+      edges.push(Edge::{
+        id: e.id,
+        from: e.from,
+        to: e.to,
+        label: e.label,
+        via: via_copy,
+      })
     }
   }
   Clipboard::{ shapes, edges, }
@@ -116,7 +126,10 @@ pub fn paste_clipboard(
       }
     }
     if from >= 0 && to >= 0 {
-      let _ = add_edge(scene, from, to, e.label)
+      let ne = add_edge(scene, from, to, e.label)
+      for p in e.via {
+        ne.via.push((p.0 + dx, p.1 + dy))
+      }
     }
   }
   new_ids

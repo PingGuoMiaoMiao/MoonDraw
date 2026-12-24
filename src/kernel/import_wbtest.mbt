@@ -99,3 +99,54 @@ test "depth computation tolerates cycles" {
   assert_true(d[1] >= 0)
   assert_true(d[2] >= 0)
 }
+
+///|
+test "mermaid subgraphs become groups and round-trip" {
+  let src = "flowchart TD\n subgraph G1\n A[开始] --> B[处理]\n end\n subgraph G2\n C[结束]\n end\n B --> C"
+  let doc = parse_mermaid(src)
+  assert_eq(doc.nodes.length(), 3)
+  assert_eq(doc.nodes[0].group, 1)
+  assert_eq(doc.nodes[1].group, 1)
+  assert_eq(doc.nodes[2].group, 2)
+  let sc = scene_from_mermaid(doc)
+  assert_eq(sc.shapes[0].group, 1)
+  assert_eq(sc.shapes[1].group, 1)
+  assert_eq(sc.shapes[2].group, 2)
+  let out = scene_to_mermaid(sc)
+  assert_true(out.contains("subgraph G1"))
+  assert_true(out.contains("subgraph G2"))
+  let doc2 = parse_mermaid(out)
+  assert_eq(doc2.nodes.length(), 3)
+  let sc2 = scene_from_mermaid(doc2)
+  assert_eq(sc2.shapes[0].group, 1)
+  assert_eq(sc2.shapes[1].group, 1)
+  assert_eq(sc2.shapes[2].group, 2)
+}
+
+///|
+test "mermaid styles and classes become shape colors and round-trip" {
+  let src = "flowchart TD\n classDef hot fill:#ffeeee,stroke:#cc0000\n A[开始] --> B{判断}\n B --> C[结束]\n class A hot\n style B fill:#eef,stroke:#00f\n style C fill:#00ff00"
+  let doc = parse_mermaid(src)
+  assert_eq(doc.nodes[0].fill, "#ffeeee")
+  assert_eq(doc.nodes[0].stroke, "#cc0000")
+  assert_eq(doc.nodes[1].fill, "#eef")
+  assert_eq(doc.nodes[1].stroke, "#00f")
+  assert_eq(doc.nodes[2].fill, "#00ff00")
+  assert_eq(doc.nodes[2].stroke, "")
+  let sc = scene_from_mermaid(doc)
+  assert_eq(sc.shapes[0].fill, "#ffeeee")
+  assert_eq(sc.shapes[0].stroke, "#cc0000")
+  assert_eq(sc.shapes[1].fill, "#eef")
+  assert_eq(sc.shapes[2].fill, "#00ff00")
+  assert_eq(sc.shapes[2].stroke, "#d4d4d4")
+  let out = scene_to_mermaid(sc)
+  assert_true(out.contains("style N1 fill:#ffeeee,stroke:#cc0000"))
+  assert_true(out.contains("style N2 fill:#eef,stroke:#00f"))
+  assert_true(out.contains("style N3 fill:#00ff00"))
+  let doc2 = parse_mermaid(out)
+  assert_eq(doc2.nodes[0].fill, "#ffeeee")
+  assert_eq(doc2.nodes[0].stroke, "#cc0000")
+  assert_eq(doc2.nodes[1].fill, "#eef")
+  assert_eq(doc2.nodes[1].stroke, "#00f")
+  assert_eq(doc2.nodes[2].fill, "#00ff00")
+}

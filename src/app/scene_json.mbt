@@ -65,6 +65,14 @@ pub fn scene_from_json(root : JsValue) -> @k.Scene {
     )
     let id = ffi_num(ffi_get(o, "id")).to_int()
     e.reassign_id(id)
+    let via = ffi_get(o, "via")
+    let vn = ffi_len(via)
+    for k = 0; k < vn; k = k + 1 {
+      let pair = ffi_index(via, k)
+      if ffi_len(pair) >= 2 {
+        e.via.push((ffi_num(ffi_index(pair, 0)), ffi_num(ffi_index(pair, 1))))
+      }
+    }
     if id > max_id {
       max_id = id
     }

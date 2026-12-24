@@ -21,11 +21,15 @@ pub fn dir_name(d : Direction) -> String {
 }
 
 ///|
-/// A node parsed from a Mermaid flowchart line.
+/// A node parsed from a Mermaid flowchart line, plus optional style and
+/// subgraph membership (`group` 0 = not in a subgraph).
 pub struct ParsedNode {
   key : String
   mut text : String
   kind : ShapeKind
+  mut fill : String
+  mut stroke : String
+  mut group : Int32
 }
 
 ///|
@@ -319,6 +323,83 @@ fn contains_node(nodes : Array[ParsedNode], key : String) -> Bool {
 }
 
 ///|
+fn style_prop(props : String, key : String) -> String {
+  let prefix = key + ":"
+  for part in props.split(",") {
+    let p = part.to_owned().trim().to_owned()
+    if p.has_prefix(prefix) {
+      return p[prefix.length():].trim().to_owned()
+    }
+  }
+  ""
+}
+
+///|
+fn split_first_word(s : String) -> (String, String) {
+  let t = s.trim().to_owned()
+  let cs = t.to_array()
+  let mut i = 0
+  while i < cs.length() && cs[i] != ' ' && cs[i] != '\t' {
+    i = i + 1
+  }
+  (slice_str(cs, 0, i), slice_str(cs, i, cs.length()).trim().to_owned())
+}
+
+///|
+fn split_last_word(s : String) -> (String, String) {
+  let t = s.trim().to_owned()
+  let cs = t.to_array()
+  let mut i = cs.length() - 1
+  while i >= 0 && cs[i] != ' ' && cs[i] != '\t' {
+    i = i - 1
+  }
+  if i < 0 {
+    return ("", t)
+  }
+  (
+    slice_str(cs, 0, i).trim().to_owned(),
+    slice_str(cs, i + 1, cs.length()).trim().to_owned(),
+  )
+}
+
+///|
+fn split_commas(s : String) -> Array[String] {
+  let out : Array[String] = []
+  let cs = s.to_array()
+  let mut start = 0
+  for i = 0; i < cs.length(); i = i + 1 {
+    if cs[i] == ',' {
+      out.push(slice_str(cs, start, i).trim().to_owned())
+      start = i + 1
+    }
+  }
+  out.push(slice_str(cs, start, cs.length()).trim().to_owned())
+  out
+}
+
+///|
+/// Parse `G12` (the deterministic id form the exporter emits); -1 otherwise.
+fn parse_group_id(title : String) -> Int32 {
+  let cs = title.trim().to_owned().to_array()
+  if cs.length() < 2 || (cs[0] != 'G' && cs[0] != 'g') {
+    return -1
+  }
+  let mut v = 0
+  for i = 1; i < cs.length(); i = i + 1 {
+    let d = cs[i].to_int() - '0'.to_int()
+    if d < 0 || d > 9 {
+      return -1
+    }
+    v = v * 10 + d
+  }
+  if v > 0 {
+    v
+  } else {
+    -1
+  }
+}
+
+///|
 /// Lines that carry presentation or grouping only.
 fn should_skip(lower : String) -> Bool {
   if lower == "end" || lower.has_prefix("subgraph") {
@@ -344,6 +425,11 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   let warnings : Array[String] = []
   let mut direction = TopDown
   let mut seen_header = false
+  let class_defs : Array[(String, String, String)] = []
+  let class_assign : Array[(String, String)] = []
+  let direct_styles : Array[(String, String, String)] = []
+  let group_stack : Array[Int32] = []
+  let mut next_group = 1
   for raw in src.split("\n") {
     let mut line = raw.trim().to_owned()
     // `%%` starts a comment line; inside a quoted label it is plain text.
@@ -369,8 +455,72 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
     if !seen_header {
       seen_header = true
     }
+    if lower == "end" {
+      if group_stack.length() > 0 {
+        let _ = group_stack.pop()
+      }
+      continue
+    }
+    if lower.has_prefix("subgraph") {
+      let mut title = line[8:].trim().to_owned()
+      let cs = title.to_array()
+      let mut cut = -1
+      for i = 0; i < cs.length(); i = i + 1 {
+        if cs[i] == '[' {
+          cut = i
+          break
+        }
+      }
+      if cut >= 0 {
+        title = slice_str(cs, 0, cut).trim().to_owned()
+      }
+      let mut gid = parse_group_id(title)
+      if gid <= 0 {
+        gid = next_group
+      }
+      if gid >= next_group {
+        next_group = gid + 1
+      }
+      group_stack.push(gid)
+      continue
+    }
+    if lower.has_prefix("classdef ") {
+      let (cls, props) = split_first_word(line[8:].to_owned())
+      if cls.length() > 0 {
+        class_defs.push(
+          (cls, style_prop(props, "fill"), style_prop(props, "stroke")),
+        )
+      }
+      continue
+    }
+    if lower.has_prefix("class ") {
+      let rest = line[6:].trim().to_owned()
+      let (node_list, cls) = split_last_word(rest)
+      if cls.length() > 0 && node_list.length() > 0 {
+        for key in split_commas(node_list) {
+          if key.length() > 0 {
+            class_assign.push((key, cls))
+          }
+        }
+      }
+      continue
+    }
+    if lower.has_prefix("style ") {
+      let (key, props) = split_first_word(line[6:].trim().to_owned())
+      if key.length() > 0 {
+        direct_styles.push(
+          (key, style_prop(props, "fill"), style_prop(props, "stroke")),
+        )
+      }
+      continue
+    }
     if should_skip(lower) {
       continue
+    }
+    let cur_group = if group_stack.length() > 0 {
+      group_stack[group_stack.length() - 1]
+    } else {
+      0
     }
     let parts = split_links(line)
     if parts.tokens.length() == 0 {
@@ -398,11 +548,19 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
             key
           },
           kind,
+          fill: "",
+          stroke: "",
+          group: cur_group,
         })
-      } else if text.length() > 0 {
+      } else {
         for n in nodes {
           if n.key == key {
-            n.text = text
+            if text.length() > 0 {
+              n.text = text
+            }
+            if cur_group != 0 && n.group == 0 {
+              n.group = cur_group
+            }
           }
         }
       }
@@ -420,6 +578,37 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
       }
       prev_key = key
     }
+  }
+  // Apply class styles first, then direct `style` lines (later ones win).
+  for n in nodes {
+    let mut fill = ""
+    let mut stroke = ""
+    for ca in class_assign {
+      if ca.0 == n.key {
+        for cd in class_defs {
+          if cd.0 == ca.1 {
+            if cd.1.length() > 0 {
+              fill = cd.1
+            }
+            if cd.2.length() > 0 {
+              stroke = cd.2
+            }
+          }
+        }
+      }
+    }
+    for ds in direct_styles {
+      if ds.0 == n.key {
+        if ds.1.length() > 0 {
+          fill = ds.1
+        }
+        if ds.2.length() > 0 {
+          stroke = ds.2
+        }
+      }
+    }
+    n.fill = fill
+    n.stroke = stroke
   }
   MermaidDoc::{ direction, nodes, edges, warnings, }
 }

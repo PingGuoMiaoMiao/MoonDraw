@@ -59,73 +59,71 @@ pub fn scene_to_svg_in(
   b.write_string(fmt(vh))
   b.write_string("\" fill=\"#ffffff\"/>")
   for e in scene.edges {
-    let a = find_shape(scene, e.from)
-    let bnode = find_shape(scene, e.to)
-    match (a, bnode) {
-      (Some(sa), Some(sb)) => {
-        let pts = route_avoiding(scene, sa, sb)
-        b.write_string(
-          "<polyline fill=\"none\" stroke=\"#a3a3a3\" stroke-width=\"1.6\" points=\"",
-        )
-        for p in pts {
-          b.write_string(fmt(p.0))
-          b.write_string(",")
-          b.write_string(fmt(p.1))
-          b.write_string(" ")
-        }
+    let pts = route_edge(scene, e)
+    if pts.length() >= 2 {
+      b.write_string(
+        "<polyline fill=\"none\" stroke=\"#a3a3a3\" stroke-width=\"1.6\" points=\"",
+      )
+      for p in pts {
+        b.write_string(fmt(p.0))
+        b.write_string(",")
+        b.write_string(fmt(p.1))
+        b.write_string(" ")
+      }
+      b.write_string("\"/>")
+      let last = pts[pts.length() - 1]
+      let prev = pts[pts.length() - 2]
+      let dx = last.0 - prev.0
+      let dy = last.1 - prev.1
+      let len = sqrt_d(dx * dx + dy * dy)
+      if len > 0.01 {
+        let ux = dx / len
+        let uy = dy / len
+        let size = 9.0
+        let bx = last.0 - ux * size
+        let by = last.1 - uy * size
+        let px = -uy * size * 0.45
+        let py = ux * size * 0.45
+        b.write_string("<polygon fill=\"#a3a3a3\" points=\"")
+        b.write_string(fmt(last.0))
+        b.write_string(",")
+        b.write_string(fmt(last.1))
+        b.write_string(" ")
+        b.write_string(fmt(bx + px))
+        b.write_string(",")
+        b.write_string(fmt(by + py))
+        b.write_string(" ")
+        b.write_string(fmt(bx - px))
+        b.write_string(",")
+        b.write_string(fmt(by - py))
         b.write_string("\"/>")
-        let last = pts[pts.length() - 1]
-        let prev = pts[pts.length() - 2]
-        let dx = last.0 - prev.0
-        let dy = last.1 - prev.1
-        let len = sqrt_d(dx * dx + dy * dy)
-        if len > 0.01 {
-          let ux = dx / len
-          let uy = dy / len
-          let size = 9.0
-          let bx = last.0 - ux * size
-          let by = last.1 - uy * size
-          let px = -uy * size * 0.45
-          let py = ux * size * 0.45
-          b.write_string("<polygon fill=\"#a3a3a3\" points=\"")
-          b.write_string(fmt(last.0))
-          b.write_string(",")
-          b.write_string(fmt(last.1))
-          b.write_string(" ")
-          b.write_string(fmt(bx + px))
-          b.write_string(",")
-          b.write_string(fmt(by + py))
-          b.write_string(" ")
-          b.write_string(fmt(bx - px))
-          b.write_string(",")
-          b.write_string(fmt(by - py))
-          b.write_string("\"/>")
-        }
-        if e.label.length() > 0 {
+      }
+      if e.label.length() > 0 {
+        let (lx, ly) = if e.via.length() > 0 || pts.length() < 3 {
+          path_midpoint(pts)
+        } else {
           let mid = pts[1]
           let mid2 = pts[2]
-          let lx = (mid.0 + mid2.0) * 0.5
-          let ly = (mid.1 + mid2.1) * 0.5
-          let tw = text_width_approx(e.label, 12.0) + 14.0
-          b.write_string("<rect x=\"")
-          b.write_string(fmt(lx - tw * 0.5))
-          b.write_string("\" y=\"")
-          b.write_string(fmt(ly - 10.0))
-          b.write_string("\" width=\"")
-          b.write_string(fmt(tw))
-          b.write_string("\" height=\"20\" rx=\"6\" fill=\"#ffffff\"/>")
-          b.write_string("<text x=\"")
-          b.write_string(fmt(lx))
-          b.write_string("\" y=\"")
-          b.write_string(fmt(ly))
-          b.write_string(
-            "\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#475569\">",
-          )
-          b.write_string(xml_escape(e.label))
-          b.write_string("</text>")
+          ((mid.0 + mid2.0) * 0.5, (mid.1 + mid2.1) * 0.5)
         }
+        let tw = text_width_approx(e.label, 12.0) + 14.0
+        b.write_string("<rect x=\"")
+        b.write_string(fmt(lx - tw * 0.5))
+        b.write_string("\" y=\"")
+        b.write_string(fmt(ly - 10.0))
+        b.write_string("\" width=\"")
+        b.write_string(fmt(tw))
+        b.write_string("\" height=\"20\" rx=\"6\" fill=\"#ffffff\"/>")
+        b.write_string("<text x=\"")
+        b.write_string(fmt(lx))
+        b.write_string("\" y=\"")
+        b.write_string(fmt(ly))
+        b.write_string(
+          "\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#475569\">",
+        )
+        b.write_string(xml_escape(e.label))
+        b.write_string("</text>")
       }
-      _ => ()
     }
   }
   for s in scene.shapes {
