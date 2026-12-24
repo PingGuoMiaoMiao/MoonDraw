@@ -2,6 +2,13 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.16.0 — 2026-12
+
+- **文档校订**：README 更新过期的验证数字（画布像素、PNG 尺寸、内核性能改为命令说明）、「后续」方向与 CI 表；`docs/feature-gap.md` 按当前能力复核；`docs/moondraw-format.md` 补充多系列图表编码（`||系列名` + 系列优先 `data`）。
+- **WASM 守卫**：CI 的 `verify` 与 `tools/verify.ps1` 新增 `moon check --deny-warn --target wasm-gc` 与 `--target wasm`，兑现内核跨后端声明。
+- **健壮性测试**：新增 `src/kernel/robustness_wbtest.mbt`：Mermaid 全图形/边标签往返、引号/管道/换行转义、CRLF/semicolon/注释容错；JSON 畸形输入、转义/未知字段/大数/往返；障碍网格上的路由不变量。同步修复 `route` 在水平或垂直对齐时产生重复顶点的问题（仍保持四个不同顶点）。
+- **发布自动化**：新增 `.github/workflows/release.yml`（`vX.Y.Z` 标签或手动触发，使用 `MOONCAKES_CREDENTIALS` secret 执行 dry-run/publish 并创建 GitHub Release）与 `tools/release-notes.ps1`（从 CHANGELOG 提取版本说明，verify 校验）。
+
 ## 0.15.0 — 2026-12
 
 - **正交避障路由增强**：`route_avoiding` 在首选走廊被其它图形挡住时改走另一侧；两侧均被挡住时回退到稀疏正交栅格 Dijkstra（障碍边界 + 终端端口，长度 + 拐弯代价），输出端点仍在图形边界上。新增 3 条路由测试，重新生成 `deps.svg` / `gantt-deps.svg` / `ticket-mrtree.svg`。

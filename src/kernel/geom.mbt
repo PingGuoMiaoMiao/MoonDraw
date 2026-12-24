@@ -143,27 +143,29 @@ pub fn route(a : Shape, b : Shape) -> Array[(Double, Double)] {
   let dx = bcx - acx
   let dy = bcy - acy
   if absd(dx) >= absd(dy) {
-    if dx >= 0.0 {
-      let sx = a.x + a.w
-      let ex = b.x
-      let mx = (sx + ex) * 0.5
-      [(sx, acy), (mx, acy), (mx, bcy), (ex, bcy)]
+    let sx = if dx >= 0.0 { a.x + a.w } else { a.x }
+    let ex = if dx >= 0.0 { b.x } else { b.x + b.w }
+    if absd(acy - bcy) < 0.001 {
+      // Keep four distinct vertices even when the shapes are horizontally
+      // aligned: label placement and arrow drawing read pts[1]/pts[2].
+      let x1 = sx + (ex - sx) * 0.34
+      let x2 = sx + (ex - sx) * 0.66
+      [(sx, acy), (x1, acy), (x2, bcy), (ex, bcy)]
     } else {
-      let sx = a.x
-      let ex = b.x + b.w
       let mx = (sx + ex) * 0.5
       [(sx, acy), (mx, acy), (mx, bcy), (ex, bcy)]
     }
-  } else if dy >= 0.0 {
-    let sy = a.y + a.h
-    let ey = b.y
-    let my = (sy + ey) * 0.5
-    [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
   } else {
-    let sy = a.y
-    let ey = b.y + b.h
-    let my = (sy + ey) * 0.5
-    [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
+    let sy = if dy >= 0.0 { a.y + a.h } else { a.y }
+    let ey = if dy >= 0.0 { b.y } else { b.y + b.h }
+    if absd(acx - bcx) < 0.001 {
+      let y1 = sy + (ey - sy) * 0.34
+      let y2 = sy + (ey - sy) * 0.66
+      [(acx, sy), (acx, y1), (bcx, y2), (bcx, ey)]
+    } else {
+      let my = (sy + ey) * 0.5
+      [(acx, sy), (acx, my), (bcx, my), (bcx, ey)]
+    }
   }
 }
 

@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.15.0`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.16.0`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -22,7 +22,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.15.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.16.0`
 
 ## 快速开始 / Quickstart
 
@@ -139,8 +139,8 @@ moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
 pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                # 164 个用例（含内核 doc-tests）
-moon test --target native            # 112 个用例（内核与 DOM 无关的证明）
+moon test --target js                # 172 个用例（含内核 doc-tests）
+moon test --target native            # 120 个用例（内核与 DOM 无关的证明）
 moon build --target native           # 内核 + 命令行示例，不需要浏览器
 moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
 moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
@@ -221,7 +221,7 @@ shell/
 
 ## 验证结果（可复现）
 
-单元测试：`moon test --target js` → **164 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **112 passed / 0 failed**。
+单元测试：`moon test --target js` → **172 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **120 passed / 0 failed**。
 端到端：`tools/cdp-e2e.ps1` → **119/119 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
@@ -233,10 +233,10 @@ shell/
 | 双击连线改标签 | `activeElement=inline-editor`，写入后标签为「是」 |
 | 新建图形吸附 | (184,520)，w=120 h=72 |
 | Mermaid 导入 | 7 节点 / 7 连线，形状映射为 rect/diamond/round/ellipse |
-| 导入后画布重绘 | 非背景像素 220,423 |
+| 导入后画布重绘 | 非背景像素 764,940 |
 | `.moondraw` 落盘 | JSON 可解析，shapes=7 |
 | 打开 `.moondraw` | 通过 `DOM.setFileInputFiles` 注入文件 → 场景替换为 2 个图形 + 1 条连线 |
-| 整图 PNG 落盘 | 文件头有效、尺寸 1292×1556（= 2× 包围盒）、84 KB 非空白 |
+| 整图 PNG 落盘 | 文件头有效、尺寸 852×1120（= 2× 包围盒）、约 47 KB 非空白 |
 | SVG 落盘 | 含中文节点文本「上报工单」 |
 | 中文组合输入 | `Input.imeSetComposition` 组合中文本进入 textarea，回车后落成图形文字「中文」 |
 | **真实 app 窗口** | `MoonDraw.cmd` 双击 → Chromium app 窗口 2160×1350，canvas 背景 510,552 采样点、菱形节点色 5,695 点（`docs/app-window.png`） |
@@ -245,8 +245,8 @@ shell/
 | 等间距分布 | 三图形拖拽后点横分布 → 间距 220/220，两端 104..784 不变；撤销能恢复 200/240 的不均匀原状 |
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
-| 内核性能 | 1000 节点：JSON 1.9–10 ms / 152 KB，SVG 4–24 ms / 274 KB（Node，冷启） |
-| 跨后端 | moon build --target native 成功，产物 cmd_mermaid_preview.exe；native 112 项测试通过 |
+| 内核性能 | `moondraw bench --nodes 120` 输出各布局算法耗时矩阵；`kernel_bench` 附带 JSON / SVG 序列化耗时与体积（每次数字随机器变化，CI 验证输出结构） |
+| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 120 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 
@@ -273,7 +273,7 @@ shell/
 
 ## 后续
 
-- P2 剩余：连线折点编辑、图形旋转。
+- 功能方向见 [docs/feature-gap.md](docs/feature-gap.md)：Mermaid 子图/样式、连线折点与端口锚点、PDF 导出、图片插入等。
 - 想要真正的独立窗口而不依赖系统浏览器：在能联网的机器上跑 `shell/tauri`，产物约 5–15 MB。
 - 想要零依赖且不依赖浏览器：需要自己实现 WebView2 COM 绑定或原生自绘渲染，代价见最初的风险表。
 
@@ -305,7 +305,7 @@ moon run src/kernel_demo --target native   # 与 js 目标输出一致
 
 | job | 平台 | 覆盖内容 |
 |---|---|---|
-| `verify` | ubuntu | `moon fmt --check`；`moon check --deny-warn`（js + native）；`moon test`（js + native）；CLI 冒烟与退出码契约；申报书度量一致；`deps` 数字与申报书一致；版本号四处一致；示例 SVG 与当前 CLI 输出一致；纯内核示例双后端输出逐字节一致 |
+| `verify` | ubuntu | `moon fmt --check`；`moon check --deny-warn`（js / native / wasm-gc / wasm）；`moon test`（js + native）；CLI 冒烟与退出码契约；申报书度量一致；`deps` 数字与申报书一致；版本号四处一致；示例 SVG 与当前 CLI 输出一致；纯内核示例双后端输出逐字节一致 |
 | `licence` | ubuntu | 重建 `docs/index.html` 并校验与仓库版本一致；检查许可正文与声明字符串、5 个随附许可文件 |
 | `e2e` | ubuntu | `moon build --target js --release` 后用 headless Chrome（CDP）跑 `tools/cdp-e2e.ps1` |
 | `windows` | windows-latest | `tools/verify.ps1 -SkipE2E -SkipBuild`：check / test / CLI 退出码契约 / `deps` 数字 / 度量 / 版本 / 示例（便携 exe 需 MSVC 链接环境，windows runner 跳过） |
@@ -318,6 +318,10 @@ pwsh tools/verify.ps1            # 全量；没有 Chrome 时用 -SkipE2E
 
 `verify.ps1` 许可一节校验：分发物构建后检查许可正文与声明字符串（Apache-2.0、NOTICE、
 EPL、MIT）与 5 个随附许可文件，缺一即失败；发布脚本写入前对 16 项字符串做断言。
+
+发布：打 `vX.Y.Z` 标签（或手动触发 `.github/workflows/release.yml`）会校验版本与全量检查，
+用仓库 Secret `MOONCAKES_CREDENTIALS`（`moon login` 后 `~/.moon/credentials.json` 的内容）
+执行 `moon publish --dry-run` / `moon publish`，并用 `tools/release-notes.ps1` 从 CHANGELOG 生成 GitHub Release 说明。
 
 ## 提交身份
 

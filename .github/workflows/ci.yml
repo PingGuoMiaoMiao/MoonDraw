@@ -71,6 +71,12 @@ jobs:
       - name: Check (warnings are errors) - native
         run: moon check --deny-warn --target native
 
+      - name: Check (warnings are errors) - wasm-gc
+        run: moon check --deny-warn --target wasm-gc
+
+      - name: Check (warnings are errors) - wasm
+        run: moon check --deny-warn --target wasm
+
       - name: Unit tests - js
         run: moon test --target js
 

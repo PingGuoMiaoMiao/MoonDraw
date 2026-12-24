@@ -30,6 +30,12 @@ Section 'moon check'
 moon check --target js
 if ($LASTEXITCODE -ne 0) { Fail 'moon check' }
 
+Section 'moon check (wasm targets)'
+moon check --deny-warn --target wasm-gc
+if ($LASTEXITCODE -ne 0) { Fail 'moon check wasm-gc' }
+moon check --deny-warn --target wasm
+if ($LASTEXITCODE -ne 0) { Fail 'moon check wasm' }
+
 Section 'moon test'
 moon test --target js
 if ($LASTEXITCODE -ne 0) { Fail 'moon test' }
@@ -353,6 +359,12 @@ if ($LASTEXITCODE -eq 0) {
 Section 'versions and examples'
 $out = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'check-versions.ps1') 2>&1
 if ($LASTEXITCODE -eq 0) { Ok 'version consistent' } else { Fail ('version mismatch: ' + ($out -join ' ')) }
+$notes = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'release-notes.ps1') 2>&1
+if ($LASTEXITCODE -eq 0 -and (($notes -join "`n") -match '(?m)^##\s+\d+\.\d+\.\d+')) {
+  Ok 'release notes extract from CHANGELOG'
+} else {
+  Fail ('release notes extraction failed: ' + ($notes -join ' '))
+}
 $out = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'regen-examples.ps1') -Check 2>&1
 if ($LASTEXITCODE -eq 0) { Ok 'examples match current CLI output' } else { Fail ('stale examples: ' + (($out | Where-Object { $_ -match 'STALE|FAIL' }) -join '; ')) }
 # --- end-to-end -------------------------------------------------------------

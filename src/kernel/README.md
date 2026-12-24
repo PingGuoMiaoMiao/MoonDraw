@@ -24,4 +24,4 @@ let mmd = @k.scene_to_mermaid(scene)      // 可选：导回 Mermaid
 
 更完整的消费示例见 [`src/kernel_demo`](../kernel_demo/README.md) 与根目录 `README.md`。
 `scene_to_svg` / `scene_from_mermaid` / `scene_to_mermaid` 的文档注释中带有 `mbt check` 测试，`moon test` 会直接执行。
-公开接口以 `pkg.generated.mbti` 为准。
+公开接口以 `pkg.generated.mbti` 为准；CI 对 js / native / wasm-gc / wasm 四个目标都做 `moon check --deny-warn`。

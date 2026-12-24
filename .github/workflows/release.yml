@@ -1,0 +1,111 @@
+name: release
+
+# Publish a version when a `vX.Y.Z` tag is pushed, or manually via
+# workflow_dispatch. The tag must match the version in moon.mod.
+#
+# Requires one repository secret:
+#   MOONCAKES_CREDENTIALS = contents of ~/.moon/credentials.json after `moon login`
+# (Settings -> Secrets and variables -> Actions -> New repository secret).
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (defaults to v<version in moon.mod>)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve and validate release version
+        id: ver
+        run: |
+          ver="$(grep -E '^version[[:space:]]*=' moon.mod | sed -E 's/.*"([^"]+)".*/\1/')"
+          if [ -z "$ver" ]; then
+            echo "::error::cannot read moon.mod version"
+            exit 1
+          fi
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            tag="${{ github.ref_name }}"
+          else
+            tag="${{ inputs.tag }}"
+            if [ -z "$tag" ]; then tag="v$ver"; fi
+          fi
+          if [ "${tag#v}" != "$ver" ]; then
+            echo "::error::tag $tag does not match moon.mod version $ver"
+            exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "releasing $ver as $tag"
+
+      - name: Sync mooncakes registry
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon update
+
+      - name: Verify tree (format, metrics, versions, tests, examples)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon fmt --check
+          pwsh -NoProfile -File tools/sync-metrics.ps1 -Check
+          pwsh -NoProfile -File tools/check-versions.ps1
+          moon check --deny-warn --target js
+          moon check --deny-warn --target native
+          moon check --deny-warn --target wasm-gc
+          moon check --deny-warn --target wasm
+          moon test --target js
+          moon test --target native
+          pwsh -NoProfile -File tools/regen-examples.ps1 -Check
+
+      - name: Write mooncakes credentials
+        env:
+          MOONCAKES_CREDENTIALS: ${{ secrets.MOONCAKES_CREDENTIALS }}
+        run: |
+          if [ -z "$MOONCAKES_CREDENTIALS" ]; then
+            echo "::error::MOONCAKES_CREDENTIALS secret is not configured (copy ~/.moon/credentials.json after moon login)"
+            exit 1
+          fi
+          mkdir -p "$HOME/.moon"
+          printf '%s' "$MOONCAKES_CREDENTIALS" > "$HOME/.moon/credentials.json"
+          chmod 600 "$HOME/.moon/credentials.json"
+
+      - name: Publish to mooncakes
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon publish --dry-run
+          moon publish
+
+      - name: Build release notes from CHANGELOG
+        run: |
+          pwsh -NoProfile -File tools/release-notes.ps1 -Version "${{ steps.ver.outputs.version }}" -OutFile release-notes.md
+          head -n 5 release-notes.md
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.ver.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$tag" --notes-file release-notes.md
+          elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "$tag" --notes-file release-notes.md
+          else
+            gh release create "$tag" --title "$tag" --notes-file release-notes.md --target "$GITHUB_SHA"
+          fi
