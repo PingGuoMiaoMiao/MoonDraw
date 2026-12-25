@@ -738,7 +738,7 @@ try {
   Start-Sleep -Milliseconds 200
   Js '(function(){ui_insert_image("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%2710%27%3E%3Crect width=%2710%27 height=%2710%27 fill=%27%23e2162a%27/%3E%3C/svg%3E");})()' | Out-Null
   Start-Sleep -Milliseconds 400
-  $img = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.kind==="image");return s ? s.text.slice(0,18) : "missing";})()'
+  $img = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes.find(x=>x.kind==="image");return s ? s.text.slice(0,19) : "missing";})()'
   Assert 'U6 插入图片写回模型' ($img -ceq 'data:image/svg+xml,') "src=$img"
   $imgPanel = Js '(function(){const j=JSON.parse(ui_selection_panel());return j&&j.payload?j.payload:"none";})()'
   Assert 'U6b 图片显示图片面板' ($imgPanel -eq 'image') "payload=$imgPanel"
