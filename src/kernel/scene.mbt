@@ -181,6 +181,7 @@ pub fn kind_name(k : ShapeKind) -> String {
     Cylinder => "cylinder"
     Document => "document"
     Circle => "circle"
+    Image => "image"
     Chart => "chart"
     Stroke => "stroke"
     GanttBar => "gantt"
@@ -209,6 +210,8 @@ pub fn kind_from_name(name : String) -> ShapeKind {
     Document
   } else if name == "circle" {
     Circle
+  } else if name == "image" {
+    Image
   } else if name == "chart" {
     Chart
   } else if name == "stroke" {

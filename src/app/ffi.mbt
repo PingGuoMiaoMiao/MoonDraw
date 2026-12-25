@@ -147,6 +147,55 @@ extern "js" fn ffi_stroke(ctx : Ctx) -> Unit =
   #| (ctx) => ctx.stroke()
 
 ///|
+/// Draw an image shape (URL or data URI) with an in-memory cache; while the
+/// bitmap loads a light placeholder is drawn, then ui_redraw() refreshes.
+extern "js" fn ffi_draw_image(
+  ctx : Ctx,
+  src : String,
+  x : Double,
+  y : Double,
+  w : Double,
+  h : Double,
+) -> Unit =
+  #| (ctx, src, x, y, w, h) => {
+  #|   const cache = (globalThis.__moondrawImages ||= new Map());
+  #|   let entry = cache.get(src);
+  #|   if (!entry) {
+  #|     const img = new Image();
+  #|     entry = { img, ready: false, failed: false };
+  #|     img.onload = () => {
+  #|       entry.ready = true;
+  #|       if (typeof window !== "undefined" && typeof window.ui_redraw === "function") window.ui_redraw();
+  #|     };
+  #|     img.onerror = () => {
+  #|       entry.failed = true;
+  #|       if (typeof window !== "undefined" && typeof window.ui_redraw === "function") window.ui_redraw();
+  #|     };
+  #|     img.src = src;
+  #|     cache.set(src, entry);
+  #|   }
+  #|   if (entry.ready) {
+  #|     ctx.save();
+  #|     ctx.drawImage(entry.img, x, y, w, h);
+  #|     ctx.restore();
+  #|   } else {
+  #|     ctx.save();
+  #|     ctx.fillStyle = "#fafafa";
+  #|     ctx.fillRect(x, y, w, h);
+  #|     ctx.strokeStyle = entry.failed ? "#e2162a" : "#d4d4d4";
+  #|     ctx.setLineDash([4, 3]);
+  #|     ctx.strokeRect(x, y, w, h);
+  #|     ctx.setLineDash([]);
+  #|     ctx.fillStyle = "#8f8f8f";
+  #|     ctx.font = "11px sans-serif";
+  #|     ctx.textAlign = "center";
+  #|     ctx.textBaseline = "middle";
+  #|     ctx.fillText(entry.failed ? "图片加载失败" : "图片加载中…", x + w / 2, y + h / 2);
+  #|     ctx.restore();
+  #|   }
+  #| }
+
+///|
 extern "js" fn ffi_round_rect(
   ctx : Ctx,
   x : Double,
@@ -345,6 +394,30 @@ extern "js" fn ffi_open_file(
   #|     };
   #|     reader.onerror = () => { input.remove(); };
   #|     reader.readAsText(f);
+  #|   });
+  #|   input.click();
+  #| }
+
+///|
+/// Pick a local image and hand its data URI + filename to MoonBit.
+extern "js" fn ffi_open_image(on_data : (String, String) -> Unit) -> Unit =
+  #| (cb) => {
+  #|   const input = document.createElement("input");
+  #|   input.type = "file";
+  #|   input.accept = "image/*";
+  #|   input.id = "image-input";
+  #|   input.style.display = "none";
+  #|   document.body.appendChild(input);
+  #|   input.addEventListener("change", () => {
+  #|     const f = input.files && input.files[0];
+  #|     if (!f) { input.remove(); return; }
+  #|     const reader = new FileReader();
+  #|     reader.onload = () => {
+  #|       input.remove();
+  #|       cb(String(reader.result ?? ""), f.name);
+  #|     };
+  #|     reader.onerror = () => { input.remove(); };
+  #|     reader.readAsDataURL(f);
   #|   });
   #|   input.click();
   #| }

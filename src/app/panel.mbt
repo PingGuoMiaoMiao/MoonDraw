@@ -78,6 +78,7 @@ pub fn selection_panel_json() -> String {
           b.write_string(",\"end\":")
           b.write_string(s.end.to_string())
         }
+        @k.Image => b.write_string(",\"payload\":\"image\"")
         _ => ()
       }
       b.write_string("}")
@@ -357,6 +358,64 @@ pub fn ui_insert_chart(data : String, kind : String) -> Unit {
     extra,
   )
   render_all()
+}
+
+///|
+/// Insert an image shape from a URL or data URI at the view centre.
+#export_name("ui_insert_image")
+pub fn ui_insert_image(data : String) -> Unit {
+  let src = data.trim().to_owned()
+  if src.length() == 0 {
+    ffi_status("图片为空：请选择图片文件或填写图片地址")
+    return
+  }
+  snapshot()
+  let c = ffi_dom_canvas("board")
+  let w = ffi_client_width(c)
+  let h = ffi_client_height(c)
+  let v = app_state.view()
+  let cx = @k.wx_of(v, w * 0.5) - 120.0
+  let cy = @k.wy_of(v, h * 0.5) - 80.0
+  let s = @k.add_shape(app_state.scene, @k.Image, cx, cy, 240.0, 160.0, src)
+  sel_only(app_state, s.id)
+  persist()
+  ffi_status("已插入图片 · 选中后可拖动 / 缩放 / 删除")
+  render_all()
+}
+
+///|
+/// Pick a local image file and insert it as a data-URI image shape.
+#export_name("ui_open_image")
+pub fn ui_open_image() -> Unit {
+  ffi_open_image((data, name) => {
+    let _ = name
+    ui_insert_image(data)
+  })
+}
+
+///|
+/// Replace the source of the selected image shape.
+#export_name("ui_set_image_src")
+pub fn ui_set_image_src(src : String) -> Unit {
+  match selected_one() {
+    Some(s) =>
+      match s.kind {
+        @k.Image => {
+          let next = src.trim().to_owned()
+          if next.length() == 0 {
+            ffi_status("图片地址为空")
+            return
+          }
+          snapshot()
+          s.set_text(next)
+          persist()
+          ffi_status("已更新图片地址")
+          render_all()
+        }
+        _ => ffi_status("当前选中的不是图片")
+      }
+    None => ffi_status("请先选中一张图片")
+  }
 }
 
 ///|

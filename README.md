@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.17.0`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.18.0`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -22,7 +22,7 @@
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.17.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.18.0`
 
 ## 快速开始 / Quickstart
 
@@ -37,7 +37,7 @@ _build/native/release/build/cli/cli.exe render examples/flow/ticket.mmd out.svg
 已写入 out.svg · 节点 7 · 边 7 · 无环
 ```
 
-CLI 共十一个子命令：
+CLI 共十三个子命令：
 
 ```bash
 moondraw render     <in.mmd>  <out.svg>  # Mermaid 流程图
@@ -50,12 +50,16 @@ moondraw poster     <out.svg> [--algorithm A4|A3|16:9]
 moondraw layout     <in.mmd>             # 打印每个节点的派生坐标
 moondraw check      <in.mmd>             # 图体检：节点/边数、孤立节点、是否成环
 moondraw mermaid    <in.mmd|.moondraw> <out.mmd> [--direction TD|LR]  # 场景导出为 Mermaid
+moondraw pdf        <in.mmd|.moondraw|.drawio> <out.pdf>  # 单页矢量 PDF
+moondraw drawio     <in.mmd|.moondraw|.drawio> <out.drawio>  # draw.io XML
 moondraw bench      [--nodes 120] [--algorithm <name>]  # 布局算法耗时矩阵 + 内核序列化基准
 ```
 
 `mermaid` 把场景导回 Mermaid flowchart（节点键 `N<id>`）：矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱可往返，`--direction TD|LR` 指定方向；`.moondraw` / `.json` 同样可导出。
 
 `bench` 在同一组合成图上运行 ELK 实际注册的全部算法，输出耗时与状态表，并附带 `kernel_bench` 的 JSON/SVG 序列化基准：`moondraw bench --nodes 120`，或用 `--algorithm layered` 只看单个算法。
+
+`pdf` 输出单页矢量 PDF（中文以 STSong-Light CID 字体的 UTF-16BE 十六进制文本写入，图像为占位框）；`drawio` 输出 draw.io XML（含节点样式与连线折点，跳过图表/甘特/笔迹/图片），`.drawio` 也可直接作为 `render` / `layout` / `check` / `mermaid` / `pdf` 的输入。
 
 **退出码**：`0` 成功；`1` 输入/内容问题（解析失败、或 `check` 发现环）；`2` 用法错误
 （未知命令、缺参数）。脚本可直接据此判断：
@@ -130,6 +134,9 @@ let scene = @k.scene_from_mermaid(doc)
 let _ = @elk_layout.layout_with_elk(scene, "layered", "DOWN")
 let svg = @k.scene_to_svg(scene)
 let mmd = @k.scene_to_mermaid(scene)      // 可选：导回 Mermaid flowchart
+let pdf = @k.scene_to_pdf(scene)          // 纯 MoonBit 单页矢量 PDF
+let xml = @k.scene_to_drawio(scene)       // draw.io XML
+let scene2 = @k.parse_drawio(xml)         // draw.io 导入
 ```
 
 ### 4. 验证与构建
@@ -139,12 +146,12 @@ moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
 pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                # 176 个用例（含内核 doc-tests）
-moon test --target native            # 124 个用例（内核与 DOM 无关的证明）
+moon test --target js                # 180 个用例（含内核 doc-tests）
+moon test --target native            # 128 个用例（内核与 DOM 无关的证明）
 moon build --target native           # 内核 + 命令行示例，不需要浏览器
 moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
 moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
-pwsh tools/cdp-e2e.ps1               # 119 项端到端断言（需要本机 Chrome）
+pwsh tools/cdp-e2e.ps1               # 121 项端到端断言（需要本机 Chrome）
 pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 ```
 
@@ -167,10 +174,10 @@ pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 | 平移 / 缩放画布 | H 或中键拖拽 / 滚轮（以指针为锚点） |
 | 撤销 / 重做 | Ctrl+Z / Ctrl+Shift+Z |
 | 适配视图 | F |
-| 打开 / 保存 | 打开 `.moondraw` / `.json` / `.mmd`；保存为 `.moondraw` |
+| 打开 / 保存 | 打开 `.moondraw` / `.json` / `.drawio` / `.mmd`；保存为 `.moondraw` |
 | 导入 Mermaid | 工具栏「Mermaid」按钮导入示例；`打开` 也支持 `.mmd` 文件 |
 | 导出 | 先选范围（整图 / 选区 / 视口），再点 SVG 或 PNG；PNG 固定 2x，Ctrl+S 存本地 |
-| 插入内容 | 顶栏「插入 ▾」：柱状图 / 折线图 / 甘特图 / 白板笔迹 / 海报画板 |
+| 插入内容 | 顶栏「插入 ▾」：柱状图 / 折线图 / 甘特图 / 图片…（本地文件转 data URI）/ 白板笔迹 / 海报画板；图片选中后可在属性面板改图片地址 |
 | 复制粘贴 | Ctrl+C / Ctrl+V / Ctrl+X / Ctrl+D；方向键 1px 微调，Shift 10px |
 | 旋转 | 属性面板「旋转」输入框 + 逆/顺时针 15° 按钮；SVG 导出带 transform |
 | 编辑数据 | 选中图表：改「标签,数值」文本或切柱状/折线；选中甘特条：改开始与时长 |
@@ -202,7 +209,7 @@ src/app/            JS 后端：交互状态机 + Canvas 渲染 + 文件 IO
   *_wbtest.mbt
 tools/
   build-exe.ps1  内联前端 + 编译便携壳 → dist/moondraw.html、dist/MoonDraw.exe
-  cdp-e2e.ps1    119 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
+  cdp-e2e.ps1    121 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
   cdp-shot.ps1   抓取 board / multi-select / band-select / mermaid-import 截图
 shell/
   launcher/      零依赖 Rust 便携壳（9.5 MB，内嵌前端 + ELK，Edge/Chrome app 模式）
@@ -222,8 +229,8 @@ shell/
 
 ## 验证结果（可复现）
 
-单元测试：`moon test --target js` → **176 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **124 passed / 0 failed**。
-端到端：`tools/cdp-e2e.ps1` → **119/119 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
+单元测试：`moon test --target js` → **180 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **128 passed / 0 failed**。
+端到端：`tools/cdp-e2e.ps1` → **121/121 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
 | --- | --- |
@@ -247,7 +254,7 @@ shell/
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
 | 内核性能 | `moondraw bench --nodes 120` 输出各布局算法耗时矩阵；`kernel_bench` 附带 JSON / SVG 序列化耗时与体积（每次数字随机器变化，CI 验证输出结构） |
-| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 124 项测试通过 |
+| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 128 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 
@@ -260,6 +267,7 @@ shell/
 - Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`、`|标签|` 与 `-- 标签 -->`，以及引号内括号；`subgraph` 映射为组（导出为 `subgraph G<id>`）；`style` / `classDef` / `class` 支持 `fill` / `stroke` 并导回 `style N<id> ...`。`linkStyle`、`color` / `stroke-width` 等其余样式属性、`click`、时序图/类图等其它图类型不支持；`scene_to_mermaid` 对 `Text` / `Document` 导出为矩形且不导出坐标。
 - 图表支持单系列与多系列（`标签,数值1,数值2`，首行非数字即表头；分组柱 / 多折线 + 图例）；饼图、面积图、堆叠柱等其它图型不支持。
 - 正交路由避障使用简单走廊 + 稀疏障碍栅格 Dijkstra（最多 48 个障碍、4096 个网格点，超出回退简单走廊），未实现 libavoid 的全局通道优化与端口分配。
+- PDF 导出为单页无压缩矢量：文本依赖查看器的 STSong-Light CID 字体支持，旋转简化为不旋转，图片只画占位框；draw.io 导出覆盖图形与连线（含 `via` 折点），跳过图表/甘特/笔迹/图片与组容器；图片以 URL/data URI 存入 Shape `text`，Canvas 异步加载完成前显示占位框。
 - 打开文件走浏览器文件选择框，端到端测试无法驱动（该路径只在单测层面覆盖）。
 - **便携 exe 的窗口弹出**：`MoonDraw.cmd` 已验证出窗口（像素已核对）；`MoonDraw.exe` 自解包与浏览器解析正确，但**它自己拉起浏览器的那一步在本机被拦**——同一条命令行从 shell 执行正常，从 GUI 子进程执行时 Chrome 以 `0x80000003` 退出、Edge 报 `%TEMP% is not writable` 后停白页。这是环境限制，不是命令拼写问题。
 - Tauri 壳未构建：本机 `cargo`、MSVC、WebView2 157 都在，但 crates.io 的 TLS 被拦，拉不到依赖。

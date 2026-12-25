@@ -21,7 +21,7 @@ fn mermaid_node_delims(kind : ShapeKind) -> (String, String)? {
     Parallelogram => Some(("[/", "/]"))
     Hexagon => Some(("{{", "}}"))
     Cylinder => Some(("[(", ")]"))
-    Chart | Stroke | GanttBar | GanttAxis => None
+    Image | Chart | Stroke | GanttBar | GanttAxis => None
   }
 }
 

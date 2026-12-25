@@ -127,6 +127,12 @@ jobs:
           grep -q '基准 · 节点 16' /tmp/bench.txt
           grep -q 'layered' /tmp/bench.txt
           grep -q '内核序列化:' /tmp/bench.txt
+          "$CLI" pdf examples/flow/ticket.mmd /tmp/out.pdf
+          head -c 8 /tmp/out.pdf | grep -qF '%PDF-1.4'
+          "$CLI" drawio examples/flow/ticket.mmd /tmp/out.drawio
+          grep -q '<mxfile' /tmp/out.drawio
+          "$CLI" render /tmp/out.drawio /tmp/from-drawio.svg
+          grep -q '<svg' /tmp/from-drawio.svg
 
       - name: Proposal deps numbers match the tree
         # The proposal quotes "N 包 / N 依赖 / 最大入度 N / 最大出度 N" from this

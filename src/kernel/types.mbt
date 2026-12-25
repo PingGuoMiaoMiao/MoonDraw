@@ -11,6 +11,8 @@ pub(all) enum ShapeKind {
   Cylinder
   Document
   Circle
+  /// Raster/SVG image; `text` holds the URL or data URI.
+  Image
   // --- non-diagram content; same Scene, different payload ---
   /// A chart (bar / line). `data` holds the series.
   Chart

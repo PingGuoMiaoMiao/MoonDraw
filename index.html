@@ -61,6 +61,7 @@
             <button data-insert="chart-bar">柱状图</button>
             <button data-insert="chart-line">折线图</button>
             <button data-insert="gantt">甘特图</button>
+            <button data-insert="image">图片…</button>
             <button data-insert="whiteboard">白板笔迹</button>
             <button data-insert="poster-a4">海报 A4</button>
             <button data-insert="poster-16-9">海报 16:9</button>
@@ -251,7 +252,12 @@
                 </div>
                 <button class="mini wide" id="d-gantt-apply" style="margin-top:6px">应用时间</button>
               </div>
-              <p class="panel-empty" id="d-none">选中图表或甘特条后可编辑</p>
+              <div id="data-image" style="display:none">
+                <textarea id="d-image-src" class="series" rows="3"
+                          placeholder="https://… 或 data:image/..."></textarea>
+                <button class="mini wide" id="d-image-apply" style="margin-top:6px">应用图片</button>
+              </div>
+              <p class="panel-empty" id="d-none">选中图表、甘特条或图片后可编辑</p>
             </section>
 
             <section class="panel-sec" id="panel-kind">
@@ -355,8 +361,10 @@
         dataSec: document.getElementById("panel-data"),
         dataChart: document.getElementById("data-chart"),
         dataGantt: document.getElementById("data-gantt"),
+        dataImage: document.getElementById("data-image"),
         dataNone: document.getElementById("d-none"),
         series: document.getElementById("d-series"),
+        imageSrc: document.getElementById("d-image-src"),
         dStart: document.getElementById("d-start"),
         dDur: document.getElementById("d-dur"),
         angle: document.getElementById("p-angle"),
@@ -413,9 +421,14 @@
         show(panel.dataSec, true);
         const isChart = data.payload === "chart";
         const isGantt = data.payload === "gantt";
+        const isImage = data.payload === "image";
         panel.dataChart.style.display = isChart ? "" : "none";
         panel.dataGantt.style.display = isGantt ? "" : "none";
-        panel.dataNone.style.display = isChart || isGantt ? "none" : "";
+        panel.dataImage.style.display = isImage ? "" : "none";
+        panel.dataNone.style.display = isChart || isGantt || isImage ? "none" : "";
+        if (isImage) {
+          panel.imageSrc.value = data.text || "";
+        }
         if (isChart) {
           panel.series.value = data.csv !== undefined ? data.csv : (data.series || [])
             .map((p) => p.label + "," + p.value)
@@ -472,6 +485,10 @@
         const d = parseFloat(panel.dDur.value) || 1;
         ui_set_gantt_span(s, d);
       });
+      document.getElementById("d-image-apply").addEventListener("click", () => {
+        lastPanelJson = null;
+        ui_set_image_src(panel.imageSrc.value);
+      });
 
       // ----------------------------------------------------- insert menu
       const insertBtn = document.getElementById("insert-btn");
@@ -492,6 +509,7 @@
         "chart-bar": () => ui_insert_chart(SAMPLE_SERIES, "bar"),
         "chart-line": () => ui_insert_chart(SAMPLE_SERIES, "line"),
         gantt: () => ui_insert_gantt(SAMPLE_GANTT),
+        image: () => ui_open_image(),
         whiteboard: () => ui_insert_strokes(SAMPLE_STROKES),
         "poster-a4": () => ui_new_poster("A4"),
         "poster-16-9": () => ui_new_poster("16:9"),

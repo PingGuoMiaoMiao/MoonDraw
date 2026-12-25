@@ -55,6 +55,7 @@
 | `ellipse` | 椭圆 | — |
 | `text` | 纯文本 | — |
 | `parallelogram` `hexagon` `cylinder` `document` `circle` | 对应几何形 | — |
+| `image` | 图片（按框等比缩放，SVG `<image>` / Canvas） | `text` = URL 或 `data:image/...` |
 | `chart` | 柱状 / 折线 | `data` 数值；`text` 见下 |
 | `stroke` | 笔迹折线 | `data` = `[x0,y0,x1,y1,...]` |
 | `gantt` | 甘特条 | `start` `end` `lane` |

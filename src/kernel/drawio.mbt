@@ -1,0 +1,493 @@
+// draw.io (.drawio / mxGraph XML) import + export.
+//
+// Export covers the diagram shapes and edges (including edge waypoints);
+// charts/gantt/stroke/image shapes have no simple mxGraph counterpart and are
+// skipped. Import is a small tag/attribute reader for mxCell / mxGeometry /
+// mxPoint: enough for files written by draw.io and by this exporter.
+
+///|
+fn drawio_chars_to_string(
+  cs : Array[Char],
+  start : Int32,
+  stop : Int32,
+) -> String {
+  let b = StringBuilder(capacity=32)
+  let mut i = start
+  while i < stop && i < cs.length() {
+    b.write_char(cs[i])
+    i = i + 1
+  }
+  b.to_string()
+}
+
+///|
+fn xml_unescape(s : String) -> String {
+  let cs = s.to_array()
+  let b = StringBuilder(capacity=32)
+  let mut i = 0
+  while i < cs.length() {
+    let c = cs[i]
+    if c == '&' {
+      let mut end = -1
+      let mut j = i + 1
+      while j < cs.length() && j < i + 10 {
+        if cs[j] == ';' {
+          end = j
+          break
+        }
+        j = j + 1
+      }
+      if end > i + 1 {
+        let ent = drawio_chars_to_string(cs, i + 1, end)
+        let decoded = match ent {
+          "quot" => Some("\"")
+          "apos" => Some("'")
+          "lt" => Some("<")
+          "gt" => Some(">")
+          "amp" => Some("&")
+          "nbsp" => Some(" ")
+          _ => None
+        }
+        match decoded {
+          Some(d) => {
+            b.write_string(d)
+            i = end + 1
+            continue
+          }
+          None => ()
+        }
+      }
+    }
+    b.write_char(c)
+    i = i + 1
+  }
+  b.to_string()
+}
+
+///|
+fn drawio_strip_html(s : String) -> String {
+  let lower = s.to_lower()
+  let has_html = lower.contains("<div") ||
+    lower.contains("<span") ||
+    lower.contains("<br") ||
+    lower.contains("<p") ||
+    lower.contains("<b>") ||
+    lower.contains("<i>") ||
+    lower.contains("<font")
+  if !has_html {
+    return s.trim().to_owned()
+  }
+  let cs = s.to_array()
+  let b = StringBuilder(capacity=32)
+  let mut in_tag = false
+  for c in cs {
+    if c == '<' {
+      in_tag = true
+    } else if c == '>' {
+      in_tag = false
+      b.write_char(' ')
+    } else if !in_tag {
+      b.write_char(c)
+    }
+  }
+  b.to_string().trim().to_owned()
+}
+
+///|
+/// Parse the attributes of a tag body (without `<` / `>` / `/`).
+fn drawio_attrs(tag : String) -> Array[(String, String)] {
+  let out : Array[(String, String)] = []
+  let cs = tag.to_array()
+  let n = cs.length()
+  let mut i = 0
+  // Skip the tag name.
+  while i < n && cs[i] != ' ' && cs[i] != '\t' && cs[i] != '\n' && cs[i] != '\r' {
+    i = i + 1
+  }
+  while i < n {
+    while i < n &&
+          (cs[i] == ' ' || cs[i] == '\t' || cs[i] == '\n' || cs[i] == '\r') {
+      i = i + 1
+    }
+    if i >= n {
+      break
+    }
+    let key_start = i
+    while i < n && cs[i] != '=' && cs[i] != ' ' && cs[i] != '\t' {
+      i = i + 1
+    }
+    let key = drawio_chars_to_string(cs, key_start, i)
+    while i < n && (cs[i] == ' ' || cs[i] == '\t') {
+      i = i + 1
+    }
+    if i >= n || cs[i] != '=' {
+      continue
+    }
+    i = i + 1
+    while i < n && (cs[i] == ' ' || cs[i] == '\t') {
+      i = i + 1
+    }
+    if i >= n || (cs[i] != '"' && cs[i] != '\'') {
+      continue
+    }
+    let quote = cs[i]
+    i = i + 1
+    let val_start = i
+    while i < n && cs[i] != quote {
+      i = i + 1
+    }
+    let raw = drawio_chars_to_string(cs, val_start, i)
+    out.push((key, xml_unescape(raw)))
+    if i < n {
+      i = i + 1
+    }
+  }
+  out
+}
+
+///|
+fn attr_get(attrs : Array[(String, String)], key : String) -> String {
+  for a in attrs {
+    if a.0 == key {
+      return a.1
+    }
+  }
+  ""
+}
+
+///|
+fn drawio_style_get(style : String, key : String) -> String {
+  let prefix = key + "="
+  for part in style.split(";") {
+    let p = part.to_owned().trim().to_owned()
+    if p.has_prefix(prefix) {
+      return p[prefix.length():].trim().to_owned()
+    }
+  }
+  ""
+}
+
+///|
+fn drawio_kind(style : String) -> ShapeKind {
+  let s = style.to_lower()
+  if s.contains("rhombus") {
+    Diamond
+  } else if s.contains("shape=circle") || s.contains("ellipse") {
+    Ellipse
+  } else if s.contains("shape=hexagon") {
+    Hexagon
+  } else if s.contains("parallelogram") {
+    Parallelogram
+  } else if s.contains("cylinder") {
+    Cylinder
+  } else if s.contains("document") {
+    Document
+  } else if s.contains("shape=image") {
+    Image
+  } else if s.contains("text;") || s.has_prefix("text") {
+    Text
+  } else if s.contains("rounded=1") {
+    Round
+  } else {
+    Rect
+  }
+}
+
+///|
+fn drawio_number(
+  attrs : Array[(String, String)],
+  key : String,
+  default : Double,
+) -> Double {
+  match parse_number(attr_get(attrs, key)) {
+    Some(v) => v
+    None => default
+  }
+}
+
+///|
+priv struct DrawioCell {
+  id : String
+  value : String
+  style : String
+  is_vertex : Bool
+  is_edge : Bool
+  source : String
+  target : String
+  mut x : Double
+  mut y : Double
+  mut w : Double
+  mut h : Double
+  via : Array[(Double, Double)]
+}
+
+///|
+/// Parse a `.drawio` / mxGraph XML document into a Scene.
+pub fn parse_drawio(xml : String) -> Scene {
+  let cells : Array[DrawioCell] = []
+  let cs = xml.to_array()
+  let n = cs.length()
+  let mut i = 0
+  let mut cur = -1
+  let mut in_points = false
+  while i < n {
+    if cs[i] != '<' {
+      i = i + 1
+      continue
+    }
+    let start = i + 1
+    let mut j = start
+    let mut quote : Char = ' '
+    while j < n {
+      let c = cs[j]
+      if quote != ' ' {
+        if c == quote {
+          quote = ' '
+        }
+      } else if c == '"' || c == '\'' {
+        quote = c
+      } else if c == '>' {
+        break
+      }
+      j = j + 1
+    }
+    if j >= n {
+      break
+    }
+    let raw_tag = drawio_chars_to_string(cs, start, j).trim().to_owned()
+    i = j + 1
+    if raw_tag.length() == 0 ||
+      raw_tag.has_prefix("?") ||
+      raw_tag.has_prefix("!") {
+      continue
+    }
+    let closing = raw_tag.has_prefix("/")
+    let mut body = if closing { raw_tag[1:].trim().to_owned() } else { raw_tag }
+    if body.has_suffix("/") {
+      body = body[:body.length() - 1].trim().to_owned()
+    }
+    let ccs = body.to_array()
+    let mut k = 0
+    while k < ccs.length() && ccs[k] != ' ' && ccs[k] != '\t' {
+      k = k + 1
+    }
+    let name = drawio_chars_to_string(ccs, 0, k)
+    let attrs = if closing { [] } else { drawio_attrs(body) }
+    if name == "mxCell" && !closing {
+      let value = drawio_strip_html(attr_get(attrs, "value"))
+      cells.push(DrawioCell::{
+        id: attr_get(attrs, "id"),
+        value,
+        style: attr_get(attrs, "style"),
+        is_vertex: attr_get(attrs, "vertex") == "1",
+        is_edge: attr_get(attrs, "edge") == "1",
+        source: attr_get(attrs, "source"),
+        target: attr_get(attrs, "target"),
+        x: 0.0,
+        y: 0.0,
+        w: 80.0,
+        h: 40.0,
+        via: [],
+      })
+      cur = cells.length() - 1
+    } else if name == "mxCell" && closing {
+      cur = -1
+    } else if name == "mxGeometry" && cur >= 0 {
+      cells[cur].x = drawio_number(attrs, "x", cells[cur].x)
+      cells[cur].y = drawio_number(attrs, "y", cells[cur].y)
+      cells[cur].w = drawio_number(attrs, "width", cells[cur].w)
+      cells[cur].h = drawio_number(attrs, "height", cells[cur].h)
+    } else if name == "Array" && cur >= 0 && attr_get(attrs, "as") == "points" {
+      in_points = true
+    } else if name == "Array" && closing {
+      in_points = false
+    } else if name == "mxPoint" && cur >= 0 && in_points {
+      cells[cur].via.push(
+        (drawio_number(attrs, "x", 0.0), drawio_number(attrs, "y", 0.0)),
+      )
+    }
+  }
+  let sc = new_scene()
+  let id_map : Array[(String, Int32)] = []
+  for cell in cells {
+    if cell.is_vertex && !cell.is_edge {
+      let lower = cell.style.to_lower()
+      if lower.trim().has_prefix("group") {
+        continue
+      }
+      let kind = drawio_kind(cell.style)
+      let text = match kind {
+        Image => ""
+        _ => cell.value
+      }
+      let s = add_shape(
+        sc,
+        kind,
+        cell.x,
+        cell.y,
+        maxd(cell.w, 1.0),
+        maxd(cell.h, 1.0),
+        text,
+      )
+      let fill = drawio_style_get(cell.style, "fillColor")
+      let stroke = drawio_style_get(cell.style, "strokeColor")
+      if fill.length() > 0 || stroke.length() > 0 {
+        s.restyle(
+          if fill.length() > 0 {
+            fill
+          } else {
+            s.fill
+          },
+          if stroke.length() > 0 {
+            stroke
+          } else {
+            s.stroke
+          },
+        )
+      }
+      id_map.push((cell.id, s.id))
+    }
+  }
+  for cell in cells {
+    if cell.is_edge {
+      let mut from = -1
+      let mut to = -1
+      for m in id_map {
+        if m.0 == cell.source {
+          from = m.1
+        }
+        if m.0 == cell.target {
+          to = m.1
+        }
+      }
+      if from >= 0 && to >= 0 {
+        let e = add_edge(sc, from, to, cell.value)
+        for p in cell.via {
+          e.via.push(p)
+        }
+      }
+    }
+  }
+  sc
+}
+
+///|
+fn drawio_style_for(s : Shape) -> String {
+  let b = StringBuilder(capacity=64)
+  match s.kind {
+    Rect => b.write_string("rounded=0;whiteSpace=wrap;html=1;")
+    Round => b.write_string("rounded=1;whiteSpace=wrap;html=1;")
+    Diamond => b.write_string("rhombus;whiteSpace=wrap;html=1;")
+    Ellipse => b.write_string("ellipse;whiteSpace=wrap;html=1;")
+    Circle => b.write_string("ellipse;whiteSpace=wrap;html=1;")
+    Text => b.write_string("text;html=1;strokeColor=none;fillColor=none;")
+    Parallelogram =>
+      b.write_string(
+        "shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;",
+      )
+    Hexagon =>
+      b.write_string(
+        "shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;",
+      )
+    Cylinder =>
+      b.write_string(
+        "shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;",
+      )
+    Document =>
+      b.write_string("shape=document;whiteSpace=wrap;html=1;boundedLbl=1;")
+    _ => b.write_string("rounded=0;whiteSpace=wrap;html=1;")
+  }
+  match s.kind {
+    Text => ()
+    _ => {
+      b.write_string("fillColor=")
+      b.write_string(s.fill)
+      b.write_string(";strokeColor=")
+      b.write_string(s.stroke)
+      b.write_string(";")
+    }
+  }
+  b.to_string()
+}
+
+///|
+fn drawio_exportable(kind : ShapeKind) -> Bool {
+  match kind {
+    Image | Chart | Stroke | GanttBar | GanttAxis => false
+    _ => true
+  }
+}
+
+///|
+/// Export a scene as draw.io (mxGraph) XML. Diagram shapes and edges (with
+/// waypoints) are kept; charts/gantt/strokes/images are skipped.
+pub fn scene_to_drawio(scene : Scene) -> String {
+  let b = StringBuilder(capacity=1024)
+  b.write_string("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+  b.write_string("<mxfile host=\"moondraw\" type=\"device\">\n")
+  b.write_string("  <diagram id=\"moondraw\" name=\"Page-1\">\n")
+  b.write_string(
+    "    <mxGraphModel dx=\"0\" dy=\"0\" grid=\"1\" gridSize=\"8\" guides=\"1\" tooltips=\"1\" connect=\"1\" arrows=\"1\" fold=\"1\" page=\"1\" pageScale=\"1\" pageWidth=\"827\" pageHeight=\"1169\" math=\"0\" shadow=\"0\">\n",
+  )
+  b.write_string("      <root>\n")
+  b.write_string("        <mxCell id=\"0\"/>\n")
+  b.write_string("        <mxCell id=\"1\" parent=\"0\"/>\n")
+  let exported : Array[Int32] = []
+  for s in scene.shapes {
+    if drawio_exportable(s.kind) {
+      exported.push(s.id)
+      b.write_string("        <mxCell id=\"n")
+      b.write_string(s.id.to_string())
+      b.write_string("\" value=\"")
+      b.write_string(xml_escape(s.text))
+      b.write_string("\" style=\"")
+      b.write_string(xml_escape(drawio_style_for(s)))
+      b.write_string("\" vertex=\"1\" parent=\"1\"><mxGeometry x=\"")
+      b.write_string(fmt(s.x))
+      b.write_string("\" y=\"")
+      b.write_string(fmt(s.y))
+      b.write_string("\" width=\"")
+      b.write_string(fmt(s.w))
+      b.write_string("\" height=\"")
+      b.write_string(fmt(s.h))
+      b.write_string("\" as=\"geometry\"/></mxCell>\n")
+    }
+  }
+  for e in scene.edges {
+    if exported.contains(e.from) && exported.contains(e.to) {
+      b.write_string("        <mxCell id=\"e")
+      b.write_string(e.id.to_string())
+      b.write_string("\" value=\"")
+      b.write_string(xml_escape(e.label))
+      b.write_string(
+        "\" style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#a3a3a3;strokeWidth=1.6;endArrow=block;\" edge=\"1\" parent=\"1\" source=\"n",
+      )
+      b.write_string(e.from.to_string())
+      b.write_string("\" target=\"n")
+      b.write_string(e.to.to_string())
+      b.write_string("\">")
+      if e.via.length() > 0 {
+        b.write_string(
+          "<mxGeometry relative=\"1\" as=\"geometry\"><Array as=\"points\">",
+        )
+        for p in e.via {
+          b.write_string("<mxPoint x=\"")
+          b.write_string(fmt(p.0))
+          b.write_string("\" y=\"")
+          b.write_string(fmt(p.1))
+          b.write_string("\"/>")
+        }
+        b.write_string("</Array></mxGeometry></mxCell>\n")
+      } else {
+        b.write_string(
+          "<mxGeometry relative=\"1\" as=\"geometry\"/></mxCell>\n",
+        )
+      }
+    }
+  }
+  b.write_string("      </root>\n")
+  b.write_string("    </mxGraphModel>\n")
+  b.write_string("  </diagram>\n")
+  b.write_string("</mxfile>\n")
+  b.to_string()
+}

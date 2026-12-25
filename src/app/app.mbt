@@ -817,6 +817,13 @@ pub fn ui_snapshot() -> Unit {
 }
 
 ///|
+/// Redraw request from the shell (used when async image loads finish).
+#export_name("ui_redraw")
+pub fn ui_redraw() -> Unit {
+  render_all()
+}
+
+///|
 #export_name("ui_demo")
 pub fn ui_demo() -> Unit {
   snapshot()
@@ -916,6 +923,22 @@ fn replace_scene(sc : @k.Scene, fit : Bool) -> Unit {
 fn import_text(text : String, name : String) -> Unit {
   let lower = name.to_lower()
   let head = text.trim().to_lower()
+  if lower.contains(".drawio") || head.has_prefix("<mxfile") {
+    let sc = @k.parse_drawio(text)
+    if sc.shapes.length() == 0 {
+      ffi_status("draw.io 解析失败：没有识别到图形")
+      return
+    }
+    replace_scene(sc, true)
+    rename_doc(app_state.active, name)
+    ffi_status(
+      "已导入 draw.io · 节点 " +
+      sc.shapes.length().to_string() +
+      " · 连线 " +
+      sc.edges.length().to_string(),
+    )
+    return
+  }
   let mut looks_mermaid = lower.contains(".mmd")
   if lower.contains(".mermaid") ||
     head.has_prefix("flowchart") ||
@@ -967,10 +990,10 @@ fn import_text(text : String, name : String) -> Unit {
 }
 
 ///|
-/// Open a `.moondraw` (JSON) or `.mmd` / Mermaid file from disk.
+/// Open a `.moondraw` (JSON), `.drawio` or `.mmd` / Mermaid file from disk.
 #export_name("ui_open_file")
 pub fn ui_open_file() -> Unit {
-  ffi_open_file(".moondraw,.json,.mmd,.mermaid,.txt,.md", import_text)
+  ffi_open_file(".moondraw,.json,.drawio,.mmd,.mermaid,.txt,.md", import_text)
 }
 
 ///|

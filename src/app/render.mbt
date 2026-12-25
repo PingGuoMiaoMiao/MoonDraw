@@ -274,6 +274,10 @@ pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   }
   // Shapes that carry their own payload are drawn before the generic path.
   match s.kind {
+    @k.Image => {
+      ffi_draw_image(ctx, s.text, x, y, w, h)
+      return
+    }
     @k.Chart => {
       draw_chart(ctx, v, s)
       return

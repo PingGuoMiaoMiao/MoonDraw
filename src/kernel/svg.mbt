@@ -621,6 +621,19 @@ pub fn scene_to_svg_in(
         b.write_string(s.stroke)
         b.write_string("\" stroke-width=\"1.5\"/>")
       }
+      Image => {
+        b.write_string("<image x=\"")
+        b.write_string(fmt(s.x))
+        b.write_string("\" y=\"")
+        b.write_string(fmt(s.y))
+        b.write_string("\" width=\"")
+        b.write_string(fmt(s.w))
+        b.write_string("\" height=\"")
+        b.write_string(fmt(s.h))
+        b.write_string("\" href=\"")
+        b.write_string(xml_escape(s.text))
+        b.write_string("\" preserveAspectRatio=\"xMidYMid meet\"/>")
+      }
       Text => ()
       _ => {
         b.write_string("<rect x=\"")
@@ -643,6 +656,7 @@ pub fn scene_to_svg_in(
       GanttBar => true
       Stroke => true
       Chart => true
+      Image => true
       _ => false
     }
     if s.text.length() > 0 && !draws_own_text {

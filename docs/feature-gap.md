@@ -17,7 +17,7 @@
 | 甘特图 | ✅ 专用模式 | ✅ 时间轴 + 可选依赖箭头（第 4 列 `dep;dep`） | — |
 | 白板/手绘 | ✅ 画笔 | ✅ 笔迹折线 + Chaikin 平滑 | — |
 | Mermaid | ✅ 导入+编辑 | ✅ 导入 + 导出（往返，含子图分组与 fill/stroke 样式）+ 自动布局 | linkStyle / 其它样式属性与图类型待补 |
-| 图片插入 | ✅ | ❌ | 待定（需要图片资源模型） |
-| 导出 | PNG/SVG/PDF/JSON/drawio | ✅ PNG/SVG/JSON | PDF / drawio 待定 |
+| 图片插入 | ✅ | ✅ 插入本地图片（data URI / URL），Canvas / SVG 绘制，面板改地址；PDF 以占位框表示 | — |
+| 导出 | PNG/SVG/PDF/JSON/drawio | ✅ PNG/SVG/JSON/PDF/drawio（PDF 图片占位、drawio 跳过图表/甘特/笔迹/图片） | — |
 | 撤销/重做 | ✅ | ✅（每个标签独立保留撤销/重做栈） | — |
 | 演示模式 | ✅ | ❌ | 待定 |

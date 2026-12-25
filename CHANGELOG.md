@@ -2,6 +2,13 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.18.0 — 2026-12
+
+- **draw.io 互操作**：新增 `scene_to_drawio` / `parse_drawio`（mxCell / mxGeometry / mxPoint 读写，样式 fillColor/strokeColor、HTML 值清洗、边折点 `via`）；图表/甘特/笔迹/图片导出时跳过。CLI 新增 `drawio` 子命令，`.drawio` 可作为 `render` / `layout` / `check` / `mermaid` / `pdf` / `drawio` 输入；编辑器打开文件支持 `.drawio`。
+- **PDF 导出**：新增纯 MoonBit 单页矢量 `scene_to_pdf`（无压缩 ASCII，形状/连线/文字/图表/甘特/笔迹；文本以 STSong-Light UTF-16BE 十六进制写入，xref 偏移自洽；图片以占位框表示，旋转简化）；CLI 新增 `pdf` 子命令。
+- **图片插入**：`ShapeKind` 新增 `Image`（`text` 即 URL / data URI），SVG 输出 `<image>`、Canvas 缓存绘制与加载占位、JSON/剪贴板/路由/导出全链路支持；编辑器「插入 ▾ → 图片…」读取本地文件为 data URI，属性面板可改图片地址；e2e 新增 U6/U6b。
+- CLI 增至 13 个子命令；`verify.ps1` 与 CI 冒烟覆盖 `pdf` / `drawio` 及 `.drawio` 往返渲染。
+
 ## 0.17.0 — 2026-12
 
 - **Mermaid 子图与样式导入导出**：`subgraph` 映射为组（导出为 `subgraph G<id>`，往返保留组号与成员）；`style` / `classDef` / `class` 的 `fill`、`stroke` 写回 Shape 颜色并导回 `style N<id> ...`；`linkStyle` / `color` / `stroke-width` / `click` 仍忽略。

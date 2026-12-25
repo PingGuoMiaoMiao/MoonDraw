@@ -127,6 +127,31 @@ if ($LASTEXITCODE -ne 0) {
     } else {
       Fail ('cli bench unexpected: ' + ($benchRes -join ' '))
     }
+    # pdf / drawio export + drawio round-trip render
+    $pdfOut = Join-Path $root 'examples\flow\_verify_out.pdf'
+    $drOut = Join-Path $root 'examples\flow\_verify_out.drawio'
+    $drSvg = Join-Path $root 'examples\flow\_verify_drawio.svg'
+    & $cli pdf $mmd $pdfOut | Out-Null
+    $pdfCode = $LASTEXITCODE
+    & $cli drawio $mmd $drOut | Out-Null
+    $drCode = $LASTEXITCODE
+    if ($pdfCode -eq 0 -and (Test-Path $pdfOut) -and ((Get-Content -Raw $pdfOut).StartsWith('%PDF-1.4'))) {
+      Ok 'cli pdf -> %PDF-1.4 header'
+    } else {
+      Fail 'cli pdf'
+    }
+    if ($drCode -eq 0 -and (Test-Path $drOut) -and ((Get-Content -Raw $drOut) -match '<mxfile')) {
+      Ok 'cli drawio -> mxfile'
+      & $cli render $drOut $drSvg | Out-Null
+      if ($LASTEXITCODE -eq 0 -and (Test-Path $drSvg) -and ((Get-Content -Raw $drSvg) -match '<svg')) {
+        Ok 'cli render .drawio round-trip'
+      } else {
+        Fail 'cli render drawio'
+      }
+    } else {
+      Fail 'cli drawio'
+    }
+    Remove-Item $pdfOut, $drOut, $drSvg -Force -ErrorAction SilentlyContinue
 
   # The proposal quotes the deps numbers; a new package changes them. Compare
   # against what the CLI just reported so a stale document fails here.

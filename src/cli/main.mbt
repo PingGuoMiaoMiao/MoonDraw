@@ -297,6 +297,12 @@ fn usage() -> Unit {
   println(
     "  moondraw bench [--nodes 120] [--algorithm <name>]       # 布局算法基准矩阵",
   )
+  println(
+    "  moondraw pdf <in.mmd|.moondraw|.drawio> <out.pdf>       # 矢量 PDF",
+  )
+  println(
+    "  moondraw drawio <in.mmd|.moondraw> <out.drawio>         # draw.io XML",
+  )
   println("")
   println("算法: layered / force / stress / mrtree / radial / rectpacking")
   println("mindmap 默认使用 mrtree + RIGHT（树形横向展开）")
@@ -312,7 +318,7 @@ fn usage() -> Unit {
 fn is_known_command(cmd : String) -> Bool {
   let names = [
     "render", "layout", "check", "mindmap", "deps", "chart", "gantt", "poster", "whiteboard",
-    "mermaid", "bench",
+    "mermaid", "bench", "pdf", "drawio",
   ]
   names.contains(cmd)
 }
@@ -618,6 +624,13 @@ async fn run(args : Array[String]) -> Int32 {
         return 1
       }
     }
+  } else if input.has_suffix(".drawio") {
+    let sc = @k.parse_drawio(src)
+    if sc.shapes.length() == 0 {
+      println("解析失败：没有在 drawio 文件中识别到图形")
+      return 1
+    }
+    sc
   } else if cmd == "mindmap" ||
     input.has_suffix(".md") ||
     input.has_suffix(".txt") {
@@ -663,6 +676,37 @@ async fn run(args : Array[String]) -> Int32 {
           ")",
         )
       }
+    }
+    "pdf" => {
+      if pos.length() < 3 {
+        println("缺少输出文件")
+        return 2
+      }
+      let pdf = @k.scene_to_pdf(scene)
+      if !write_text_or_report(pos[2], pdf) {
+        return 1
+      }
+      println(
+        "已写入 " + pos[2] + " · PDF · " + check_graph(scene).to_string(),
+      )
+      return 0
+    }
+    "drawio" => {
+      if pos.length() < 3 {
+        println("缺少输出文件")
+        return 2
+      }
+      let xml = @k.scene_to_drawio(scene)
+      if !write_text_or_report(pos[2], xml) {
+        return 1
+      }
+      println(
+        "已写入 " +
+        pos[2] +
+        " · drawio · " +
+        check_graph(scene).to_string(),
+      )
+      return 0
     }
     _ => {
       if pos.length() < 3 {
