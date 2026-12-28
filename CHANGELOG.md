@@ -2,6 +2,11 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.18.1 — 2026-12
+
+- **验收准备**：CI 工具链下限改为 `moonc >= 1.0.0-rc3`（解析 rc 版本并按序比较），单测统一 `--deny-warn`；`tools/verify.ps1` 同步启用 `--deny-warn` 检查（js / native）与测试。
+- **文档更新**：README 校正工具链版本、CLI 清单及已实现的 Mermaid 子图/样式、PDF/draw.io、图片能力；`LICENSE-DISTRIBUTION.md` 记录当前工具链 `0.1.20261218（moonc 1.0.0-rc3）`；新增 `.mailmap` 将早期占位邮箱统一到 GitHub 身份。
+
 ## 0.18.0 — 2026-12
 
 - **draw.io 互操作**：新增 `scene_to_drawio` / `parse_drawio`（mxCell / mxGeometry / mxPoint 读写，样式 fillColor/strokeColor、HTML 值清洗、边折点 `via`）；图表/甘特/笔迹/图片导出时跳过。CLI 新增 `drawio` 子命令，`.drawio` 可作为 `render` / `layout` / `check` / `mermaid` / `pdf` / `drawio` 输入；编辑器打开文件支持 `.drawio`。

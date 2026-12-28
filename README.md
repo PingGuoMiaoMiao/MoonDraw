@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.18.0`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.18.1`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -17,12 +17,12 @@
 
 | 交付面 | 形态 | 说明 |
 |---|---|---|
-| **图内核** | `moondraw/kernel`（mooncakes） | 文档模型、Mermaid/大纲/项目图解析、Mermaid 双向导出、正交路由、SVG 导出，零 FFI |
+| **图内核** | `moondraw/kernel`（mooncakes） | 文档模型、Mermaid/大纲/项目图/draw.io 解析、Mermaid 双向导出、正交路由、SVG / PDF / draw.io 导出、图片节点，零 FFI |
 | **布局** | `moondraw/elk_layout` | 桥接 Eclipse Layout Kernel（MoonBit 移植） |
-| **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid` | native 可执行，CI 与脚本可用 |
+| **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid/pdf/drawio/bench` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.18.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.18.1`
 
 ## 快速开始 / Quickstart
 
@@ -32,6 +32,8 @@
 moon build src/cli --target native --release
 _build/native/release/build/cli/cli.exe render examples/flow/ticket.mmd out.svg
 ```
+
+（Windows 产物为 `cli.exe`，macOS / Linux 为同目录下的 `cli`；下文用 `moondraw` 代指该可执行文件。）
 
 ```
 已写入 out.svg · 节点 7 · 边 7 · 无环
@@ -193,6 +195,8 @@ src/kernel/         纯 MoonBit 内核：不引用 FFI，js / native / wasm 都�
   select.mbt     选择集、框选、连线命中、删除、网格吸附、对齐辅助线
   mermaid.mbt    Mermaid flowchart 子集解析（节点/连线/标签/方向，含扩展图形）
   mermaid_export.mbt  Mermaid 导出（scene -> flowchart，节点键 N<id>）
+  drawio.mbt     draw.io XML 导出 / 导入（mxCell / mxGeometry / 边折点）
+  pdf.mbt        单页矢量 PDF 导出（纯 MoonBit，无压缩）
   layout.mbt     分层自动布局（BFS 定层 → 按层排布）
   svg.mbt        SVG 导出（与画布同一套坐标与样式）
   render.mbt     Canvas 绘制：网格、边、图形、选中框、框选框、对齐线、HUD、离屏导出
@@ -203,6 +207,7 @@ src/kernel/         纯 MoonBit 内核：不引用 FFI，js / native / wasm 都�
   shape_ops.mbt  字段变更的具名操作
   kernel_wbtest.mbt   内核单测
   import_wbtest.mbt   Mermaid 解析与布局单测
+  interop_wbtest.mbt  图片 / draw.io / PDF 互操作测试
 src/app/            JS 后端：交互状态机 + Canvas 渲染 + 文件 IO
   app.mbt render.mbt ffi.mbt docs.mbt scene_json.mbt types_app.mbt
   select.mbt arrange.mbt
@@ -225,7 +230,7 @@ shell/
 - **高 DPI**：后备存储 = CSS 尺寸 × `devicePixelRatio`，几何一律用 CSS 像素。
 - **吸附优先级**：先对齐网格，再叠加对齐辅助线（对齐线优先，和 Figma 一致），所以最终坐标不一定落在 8 的倍数上——这是有意的。
 - **撤销**用序列化快照（JSON），简单、可预测；代价是每步 O(文档大小)。
-- **Mermaid 导入只取值、不取样式**：样式/子图/点击事件直接丢弃——编辑器要的是图，不是一张画。
+- **Mermaid 导入保留图结构与可编辑样式**：`subgraph` 映射为组，`style` / `classDef` / `class` 的 fill/stroke 写回图形；`linkStyle`、`click` 等渲染/交互指令仍忽略——编辑器要的是可编辑的图，不是一张画。
 
 ## 验证结果（可复现）
 
@@ -282,7 +287,7 @@ shell/
 
 ## 后续
 
-- 功能方向见 [docs/feature-gap.md](docs/feature-gap.md)：Mermaid 子图/样式、连线折点与端口锚点、PDF 导出、图片插入等。
+- 功能方向见 [docs/feature-gap.md](docs/feature-gap.md)：更多图形与分类抽屉、连线样式/端口拖拽、更多 Mermaid 图类型等；PDF 压缩与字体嵌入、图片在 PDF 中的真实绘制也在待办之列。
 - 想要真正的独立窗口而不依赖系统浏览器：在能联网的机器上跑 `shell/tauri`，产物约 5–15 MB。
 - 想要零依赖且不依赖浏览器：需要自己实现 WebView2 COM 绑定或原生自绘渲染，代价见最初的风险表。
 
@@ -309,12 +314,12 @@ moon run src/kernel_demo --target native   # 与 js 目标输出一致
 ## 开发与验证
 
 持续集成见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**权威清单以该文件为准**。
-工具链装当前发行版，并**强制 `moonc` 不低于 0.10.7**（低于即失败）；每次运行都会打印实际版本，
+工具链装当前发行版（本仓库在 moon 0.1.20261218 / moonc 1.0.0-rc3 上验证），并**强制 `moonc` 不低于 1.0.0-rc3**（验收要求，低于即失败）；每次运行都会打印实际版本，
 结果可据日志复现。CI 共四个 job：
 
 | job | 平台 | 覆盖内容 |
 |---|---|---|
-| `verify` | ubuntu | `moon fmt --check`；`moon check --deny-warn`（js / native / wasm-gc / wasm）；`moon test`（js + native）；CLI 冒烟与退出码契约；申报书度量一致；`deps` 数字与申报书一致；版本号四处一致；示例 SVG 与当前 CLI 输出一致；纯内核示例双后端输出逐字节一致 |
+| `verify` | ubuntu | `moon fmt --check`；`moon check --deny-warn`（js / native / wasm-gc / wasm）；`moon test --deny-warn`（js + native）；CLI 冒烟与退出码契约；申报书度量一致；`deps` 数字与申报书一致；版本号四处一致；示例 SVG 与当前 CLI 输出一致；纯内核示例双后端输出逐字节一致 |
 | `licence` | ubuntu | 重建 `docs/index.html` 并校验与仓库版本一致；检查许可正文与声明字符串、5 个随附许可文件 |
 | `e2e` | ubuntu | `moon build --target js --release` 后用 headless Chrome（CDP）跑 `tools/cdp-e2e.ps1` |
 | `windows` | windows-latest | `tools/verify.ps1 -SkipE2E -SkipBuild`：check / test / CLI 退出码契约 / `deps` 数字 / 度量 / 版本 / 示例（便携 exe 需 MSVC 链接环境，windows runner 跳过） |
@@ -336,3 +341,4 @@ EPL、MIT）与 5 个随附许可文件，缺一即失败；发布脚本写入�
 
 2026-11 至 2026-12 早期的 50 个提交使用本地占位邮箱 `moondraw@example.com`（未关联 GitHub 账号），
 作者均为本人；后续提交使用 GitHub noreply 地址（`149125378+PingGuoMiaoMiao@users.noreply.github.com`）。
+仓库根的 [`.mailmap`](.mailmap) 把占位邮箱统一映射到该 GitHub 身份，`git shortlog -sne` 统计为单一作者。

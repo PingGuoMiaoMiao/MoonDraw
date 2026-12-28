@@ -1,0 +1,4 @@
+# Normalize the early placeholder/local identities to the repository owner's
+# GitHub account so `git shortlog -sne` shows a single contributor.
+苹果喵喵 <149125378+PingGuoMiaoMiao@users.noreply.github.com> <moondraw@example.com>
+苹果喵喵 <149125378+PingGuoMiaoMiao@users.noreply.github.com> <3226742838@qq.com>

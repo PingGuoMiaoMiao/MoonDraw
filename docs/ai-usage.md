@@ -17,7 +17,7 @@ files, run commands, and run tests). Every claim in the docs is reproducible wit
 ## 关键取舍（人决定，非 AI 自选）
 
 1. 吸附优先级：网格 → 对齐线，且对齐线优先（与主流设计工具一致）。
-2. Mermaid 导入只取图不取样式，`classDef` / `style` / `click` 一律丢弃。
+2. Mermaid 导入保留图结构、`subgraph` 与 fill/stroke 样式，`linkStyle` / `click` 等一律丢弃。
 3. 布局只做按深度分层，不引入完整 dagre。
 4. 交付形态优先零依赖便携壳，Tauri 作为增强路径。
 5. 无法测量的指标（Canvas 帧时间、输入法候选框）显式标注为未验证。

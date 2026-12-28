@@ -27,8 +27,10 @@ function Ok($msg) {
 
 # --- type check + unit tests ------------------------------------------------
 Section 'moon check'
-moon check --target js
+moon check --deny-warn --target js
 if ($LASTEXITCODE -ne 0) { Fail 'moon check' }
+moon check --deny-warn --target native
+if ($LASTEXITCODE -ne 0) { Fail 'moon check native' }
 
 Section 'moon check (wasm targets)'
 moon check --deny-warn --target wasm-gc
@@ -37,7 +39,7 @@ moon check --deny-warn --target wasm
 if ($LASTEXITCODE -ne 0) { Fail 'moon check wasm' }
 
 Section 'moon test'
-moon test --target js
+moon test --deny-warn --target js
 if ($LASTEXITCODE -ne 0) { Fail 'moon test' }
 
 # --- build artifacts --------------------------------------------------------

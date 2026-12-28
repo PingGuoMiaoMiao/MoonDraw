@@ -51,7 +51,7 @@ SOFTWARE.
 | 项 | 内容 |
 |---|---|
 | 组件 | `moonbitlang/core`（MoonBit 工具链标准库） |
-| 当前工具链版本 | 0.1.20261104 |
+| 当前工具链版本 | 0.1.20261218（moonc 1.0.0-rc3） |
 | 版权 | International Digital Economy Academy（<https://www.idea.edu.cn/>） |
 | 许可 | **Apache License, Version 2.0** |
 | 许可副本 | **全文内嵌于页面本身**（下方「许可全文」）；同一文本亦随附 [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt) —— 满足 §4(a) |

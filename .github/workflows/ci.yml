@@ -16,8 +16,8 @@ on:
   workflow_dispatch:
 
 env:
-  # Hackathon rules require moonc >= 0.10.7. CI fails below this.
-  MIN_MOONC: '0.10.7'
+  # Acceptance requires moonc >= 1.0.0-rc3. CI fails below this.
+  MIN_MOONC: '1.0.0-rc3'
 
 jobs:
   verify:
@@ -35,18 +35,23 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon version --all
           # `moonc --version` prints nothing parseable; the combined output is
-          # the reliable source (e.g. "moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)").
-          installed="$(moon version --all | awk '/^moonc/ {print $2}' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+          # the reliable source (e.g. "moonc v1.0.0-rc3+59b6157b9 (2026-12-22)").
+          raw="$(moon version --all | awk '/^moonc/ {print $2}' | head -n1)"
+          installed="$(printf '%s' "$raw" | sed -E 's/^v//; s/\+.*$//')"
           echo "moonc=$installed floor=$MIN_MOONC"
-          if [ -z "$installed" ]; then
-            echo "::error::could not determine moonc version"
-            exit 1
-          fi
-          lowest="$(printf '%s\n%s\n' "$MIN_MOONC" "$installed" | sort -V | head -n1)"
-          if [ "$lowest" != "$MIN_MOONC" ]; then
-            echo "::error::moonc $installed is older than the required $MIN_MOONC"
-            exit 1
-          fi
+          python3 - "$installed" "$MIN_MOONC" <<'PY'
+          import re, sys
+          def key(v):
+              m = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?', v)
+              if not m:
+                  raise SystemExit(f"::error::unrecognized moonc version: {v!r}")
+              major, minor, patch, rc = m.groups()
+              return (int(major), int(minor), int(patch), int(rc) if rc is not None else 10**9)
+          installed, floor = sys.argv[1], sys.argv[2]
+          if key(installed) < key(floor):
+              raise SystemExit(f"::error::moonc {installed} is older than the required {floor}")
+          print(f"moonc {installed} >= {floor}")
+          PY
 
       - name: Sync mooncakes registry
         run: moon update
@@ -78,10 +83,10 @@ jobs:
         run: moon check --deny-warn --target wasm
 
       - name: Unit tests - js
-        run: moon test --target js
+        run: moon test --deny-warn --target js
 
       - name: Unit tests - native
-        run: moon test --target native
+        run: moon test --deny-warn --target native
 
       - name: CLI smoke test
         run: |
