@@ -829,6 +829,63 @@ try {
   $cnt3 = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].scene.shapes.length;})()'
   Assert 'W7 撤销回退再制' ([int]$cnt3 -eq [int]$cnt1) "afterUndo=$cnt3 want=$cnt1"
 
+  # --------------------------- X shape library, edge styles, templates, present
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js 'document.querySelector("[data-tool=triangle]").click()' | Out-Null
+  Start-Sleep -Milliseconds 120
+  Drag (Scr 100 120) (Scr 220 200)
+  Js 'document.querySelector("[data-tool=star]").click()' | Out-Null
+  Start-Sleep -Milliseconds 120
+  Drag (Scr 300 120) (Scr 400 220)
+  $xkinds = @(Doc).shapes | ForEach-Object { $_.kind }
+  Assert 'X1 分类图库新图元可绘制' (($xkinds -contains 'triangle') -and ($xkinds -contains 'star')) ("kinds=" + ($xkinds -join ','))
+  $cats = Js 'Array.from(document.querySelectorAll(".rail-group")).map(e=>e.textContent).join(",")'
+  Assert 'X2 形状库按分类分组' (($cats -match '基础') -and ($cats -match '流程') -and ($cats -match '扩展')) "cats=$cats"
+
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js '(function(){document.getElementById("insert-btn").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 120
+  Js '(function(){document.querySelector("[data-insert=tpl-flow]").click();})()' | Out-Null
+  Start-Sleep -Milliseconds 400
+  $td = Doc
+  Assert 'X3 流程图模板插入图形与连线' ($td.shapes.Count -eq 5 -and $td.edges.Count -eq 5) "shapes=$($td.shapes.Count) edges=$($td.edges.Count)"
+  Assert 'X4 模板状态提示' ((Status) -match '模板') (Status)
+
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 200
+  Js 'ui_demo()' | Out-Null
+  Start-Sleep -Milliseconds 300
+  Js 'ui_set_tool("select")' | Out-Null
+  $edgePt2 = Scr 310 172
+  Mouse 'mousePressed' $edgePt2 'left' 1
+  Mouse 'mouseReleased' $edgePt2 'left' 1
+  Start-Sleep -Milliseconds 250
+  $ep = (Js 'ui_selection_panel()') | ConvertFrom-Json
+  $edgePanelShown = Js 'document.getElementById("panel-edge").style.display !== "none"'
+  Assert 'X5 选中连线显示样式面板' ($ep.kind -eq 'edge' -and $edgePanelShown -eq $true) "kind=$($ep.kind) shown=$edgePanelShown"
+  Js '(function(){const c=document.getElementById("e-dashed"); c.checked=true; c.dispatchEvent(new Event("change")); const a=document.getElementById("e-arrow"); a.value="both"; a.dispatchEvent(new Event("change")); const s=document.getElementById("e-stroke"); s.value="#e2162a"; s.dispatchEvent(new Event("input"));})()' | Out-Null
+  Start-Sleep -Milliseconds 500
+  $xe = (Doc).edges[0]
+  Assert 'X6 面板改连线虚线/双向箭头/颜色' ($xe.dashed -eq $true -and $xe.arrowStart -eq $true -and $xe.arrowEnd -ne $false -and $xe.stroke -eq '#e2162a') "dashed=$($xe.dashed) start=$($xe.arrowStart) end=$($xe.arrowEnd) stroke=$($xe.stroke)"
+
+  # drag the source endpoint onto shape 3 to reconnect the edge
+  Drag (Scr 270 172) (Scr 720 172)
+  Start-Sleep -Milliseconds 300
+  $xe2 = (Doc).edges[0]
+  Assert 'X7 拖动端点重连连线' ($xe2.from -eq 3 -and $xe2.to -eq 2) "from=$($xe2.from) to=$($xe2.to)"
+
+  Js 'document.querySelector("[data-action=present]").click()' | Out-Null
+  Start-Sleep -Milliseconds 300
+  $presentOn = Js 'document.body.classList.contains("present")'
+  $topHidden = Js 'getComputedStyle(document.querySelector(".topbar")).display === "none"'
+  Assert 'X8 演示模式隐藏界面' ($presentOn -eq $true -and $topHidden -eq $true) "present=$presentOn hidden=$topHidden"
+  Key 'Escape' 'Escape' 27 0
+  Start-Sleep -Milliseconds 300
+  $presentOff = Js '!document.body.classList.contains("present")'
+  Assert 'X9 Esc 退出演示模式' ($presentOff -eq $true) "off=$presentOff"
+
   Write-Host ""
   if ($script:failures -eq 0) { Write-Host "ALL PASS" } else { Write-Host "FAILURES: $($script:failures)" }
 

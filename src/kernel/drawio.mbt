@@ -170,7 +170,11 @@ fn drawio_style_get(style : String, key : String) -> String {
 ///|
 fn drawio_kind(style : String) -> ShapeKind {
   let s = style.to_lower()
-  if s.contains("rhombus") {
+  if s.contains("shape=star") || s.contains("star;") {
+    Star
+  } else if s.contains("shape=triangle") || s.contains("triangle;") {
+    Triangle
+  } else if s.contains("rhombus") {
     Diamond
   } else if s.contains("shape=circle") || s.contains("ellipse") {
     Ellipse
@@ -214,6 +218,7 @@ priv struct DrawioCell {
   is_edge : Bool
   source : String
   target : String
+  parent : String
   mut x : Double
   mut y : Double
   mut w : Double
@@ -283,6 +288,7 @@ pub fn parse_drawio(xml : String) -> Scene {
         is_edge: attr_get(attrs, "edge") == "1",
         source: attr_get(attrs, "source"),
         target: attr_get(attrs, "target"),
+        parent: attr_get(attrs, "parent"),
         x: 0.0,
         y: 0.0,
         w: 80.0,
@@ -309,6 +315,28 @@ pub fn parse_drawio(xml : String) -> Scene {
   }
   let sc = new_scene()
   let id_map : Array[(String, Int32)] = []
+  // Group cells carry bounds; children store coordinates relative to them.
+  let group_infos : Array[(String, Int32, Double, Double)] = []
+  let mut next_group = 1
+  for cell in cells {
+    if cell.is_vertex &&
+      !cell.is_edge &&
+      cell.style.to_lower().trim().has_prefix("group") {
+      let id = cell.id
+      let mut gid = if id.has_prefix("g") && id.length() > 1 {
+        parse_nonneg_int(id[1:].to_owned())
+      } else {
+        -1
+      }
+      if gid <= 0 {
+        gid = next_group
+      }
+      if gid >= next_group {
+        next_group = gid + 1
+      }
+      group_infos.push((cell.id, gid, cell.x, cell.y))
+    }
+  }
   for cell in cells {
     if cell.is_vertex && !cell.is_edge {
       let lower = cell.style.to_lower()
@@ -320,15 +348,28 @@ pub fn parse_drawio(xml : String) -> Scene {
         Image => ""
         _ => cell.value
       }
+      let mut gid = 0
+      let mut ax = cell.x
+      let mut ay = cell.y
+      for gi in group_infos {
+        if gi.0 == cell.parent {
+          gid = gi.1
+          ax = ax + gi.2
+          ay = ay + gi.3
+        }
+      }
       let s = add_shape(
         sc,
         kind,
-        cell.x,
-        cell.y,
+        ax,
+        ay,
         maxd(cell.w, 1.0),
         maxd(cell.h, 1.0),
         text,
       )
+      if gid > 0 {
+        s.set_group(gid)
+      }
       let fill = drawio_style_get(cell.style, "fillColor")
       let stroke = drawio_style_get(cell.style, "strokeColor")
       if fill.length() > 0 || stroke.length() > 0 {
@@ -362,6 +403,18 @@ pub fn parse_drawio(xml : String) -> Scene {
       }
       if from >= 0 && to >= 0 {
         let e = add_edge(sc, from, to, cell.value)
+        e.set_stroke(drawio_style_get(cell.style, "strokeColor"))
+        let dash_attr = drawio_style_get(cell.style, "dashed")
+        let dash_pattern = drawio_style_get(cell.style, "dashPattern")
+        if dash_attr == "1" || dash_pattern.length() > 0 {
+          e.set_dashed(true)
+        }
+        let end_arrow = drawio_style_get(cell.style, "endArrow")
+        let start_arrow = drawio_style_get(cell.style, "startArrow")
+        e.set_arrows(
+          start_arrow.length() > 0 && start_arrow != "none",
+          end_arrow != "none",
+        )
         for p in cell.via {
           e.via.push(p)
         }
@@ -380,6 +433,11 @@ fn drawio_style_for(s : Shape) -> String {
     Diamond => b.write_string("rhombus;whiteSpace=wrap;html=1;")
     Ellipse => b.write_string("ellipse;whiteSpace=wrap;html=1;")
     Circle => b.write_string("ellipse;whiteSpace=wrap;html=1;")
+    Triangle => b.write_string("triangle;whiteSpace=wrap;html=1;")
+    Star =>
+      b.write_string(
+        "shape=star;perimeter=starPerimeter;fixedSize=1;whiteSpace=wrap;html=1;",
+      )
     Text => b.write_string("text;html=1;strokeColor=none;fillColor=none;")
     Parallelogram =>
       b.write_string(
@@ -433,19 +491,79 @@ pub fn scene_to_drawio(scene : Scene) -> String {
   b.write_string("        <mxCell id=\"0\"/>\n")
   b.write_string("        <mxCell id=\"1\" parent=\"0\"/>\n")
   let exported : Array[Int32] = []
+  let group_ids : Array[Int32] = []
+  for s in scene.shapes {
+    if drawio_exportable(s.kind) && s.group != 0 && !group_ids.contains(s.group) {
+      group_ids.push(s.group)
+    }
+  }
+  let group_bounds : Array[(Int32, Double, Double, Double, Double)] = []
+  for gid in group_ids {
+    let mut first = true
+    let mut minx = 0.0
+    let mut miny = 0.0
+    let mut maxx = 0.0
+    let mut maxy = 0.0
+    for s in scene.shapes {
+      if drawio_exportable(s.kind) && s.group == gid {
+        if first {
+          minx = s.x
+          miny = s.y
+          maxx = s.x + s.w
+          maxy = s.y + s.h
+          first = false
+        } else {
+          minx = mind(minx, s.x)
+          miny = mind(miny, s.y)
+          maxx = maxd(maxx, s.x + s.w)
+          maxy = maxd(maxy, s.y + s.h)
+        }
+      }
+    }
+    let gw = maxd(maxx - minx, 1.0)
+    let gh = maxd(maxy - miny, 1.0)
+    group_bounds.push((gid, minx, miny, gw, gh))
+    b.write_string("        <mxCell id=\"g")
+    b.write_string(gid.to_string())
+    b.write_string(
+      "\" value=\"\" style=\"group\" vertex=\"1\" connectable=\"0\" parent=\"1\"><mxGeometry x=\"",
+    )
+    b.write_string(fmt(minx))
+    b.write_string("\" y=\"")
+    b.write_string(fmt(miny))
+    b.write_string("\" width=\"")
+    b.write_string(fmt(gw))
+    b.write_string("\" height=\"")
+    b.write_string(fmt(gh))
+    b.write_string("\" as=\"geometry\"/></mxCell>\n")
+  }
   for s in scene.shapes {
     if drawio_exportable(s.kind) {
       exported.push(s.id)
+      let mut parent = "1"
+      let mut sx = s.x
+      let mut sy = s.y
+      if s.group != 0 {
+        for gb in group_bounds {
+          if gb.0 == s.group {
+            parent = "g" + s.group.to_string()
+            sx = s.x - gb.1
+            sy = s.y - gb.2
+          }
+        }
+      }
       b.write_string("        <mxCell id=\"n")
       b.write_string(s.id.to_string())
       b.write_string("\" value=\"")
       b.write_string(xml_escape(s.text))
       b.write_string("\" style=\"")
       b.write_string(xml_escape(drawio_style_for(s)))
-      b.write_string("\" vertex=\"1\" parent=\"1\"><mxGeometry x=\"")
-      b.write_string(fmt(s.x))
+      b.write_string("\" vertex=\"1\" parent=\"")
+      b.write_string(parent)
+      b.write_string("\"><mxGeometry x=\"")
+      b.write_string(fmt(sx))
       b.write_string("\" y=\"")
-      b.write_string(fmt(s.y))
+      b.write_string(fmt(sy))
       b.write_string("\" width=\"")
       b.write_string(fmt(s.w))
       b.write_string("\" height=\"")
@@ -455,13 +573,30 @@ pub fn scene_to_drawio(scene : Scene) -> String {
   }
   for e in scene.edges {
     if exported.contains(e.from) && exported.contains(e.to) {
+      let es = StringBuilder(capacity=128)
+      es.write_string(
+        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=",
+      )
+      es.write_string(edge_color(e))
+      es.write_string(";strokeWidth=1.6;")
+      if e.dashed {
+        es.write_string("dashed=1;dashPattern=6 4;")
+      }
+      if e.arrow_end {
+        es.write_string("endArrow=block;")
+      } else {
+        es.write_string("endArrow=none;")
+      }
+      if e.arrow_start {
+        es.write_string("startArrow=block;")
+      }
       b.write_string("        <mxCell id=\"e")
       b.write_string(e.id.to_string())
       b.write_string("\" value=\"")
       b.write_string(xml_escape(e.label))
-      b.write_string(
-        "\" style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#a3a3a3;strokeWidth=1.6;endArrow=block;\" edge=\"1\" parent=\"1\" source=\"n",
-      )
+      b.write_string("\" style=\"")
+      b.write_string(xml_escape(es.to_string()))
+      b.write_string("\" edge=\"1\" parent=\"1\" source=\"n")
       b.write_string(e.from.to_string())
       b.write_string("\" target=\"n")
       b.write_string(e.to.to_string())

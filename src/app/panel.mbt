@@ -13,6 +13,18 @@ pub fn selection_panel_json() -> String {
         if e.id == app_state.sel_edge {
           b.write_string("{\"kind\":\"edge\",\"label\":\"")
           b.write_string(@k.json_escape(e.label))
+          b.write_string("\",\"stroke\":\"")
+          b.write_string(@k.edge_color(e))
+          b.write_string("\",\"dashed\":")
+          b.write_string(if e.dashed { "true" } else { "false" })
+          let arrow = match (e.arrow_start, e.arrow_end) {
+            (true, true) => "both"
+            (true, false) => "start"
+            (false, false) => "none"
+            _ => "end"
+          }
+          b.write_string(",\"arrow\":\"")
+          b.write_string(arrow)
           b.write_string("\",\"count\":1}")
           return b.to_string()
         }
@@ -174,6 +186,57 @@ pub fn ui_set_edge_label(label : String) -> Unit {
       return
     }
   }
+}
+
+///|
+/// Edit connector style: `dashed` ("1"/"0"), `arrow` (end/start/both/none),
+/// `stroke` colour or `label` text.
+#export_name("ui_set_edge_style")
+pub fn ui_set_edge_style(field : String, value : String) -> Unit {
+  for e in app_state.scene.edges {
+    if e.id == app_state.sel_edge {
+      snapshot()
+      match field {
+        "dashed" => e.set_dashed(value == "1" || value == "true")
+        "arrow" =>
+          match value {
+            "both" => e.set_arrows(true, true)
+            "start" => e.set_arrows(true, false)
+            "none" => e.set_arrows(false, false)
+            _ => e.set_arrows(false, true)
+          }
+        "stroke" => if value.length() > 0 { e.set_stroke(value) }
+        "label" => e.set_label(value)
+        _ => ()
+      }
+      persist()
+      render_all()
+      return
+    }
+  }
+}
+
+///|
+/// Insert a built-in diagram template into the current document.
+#export_name("ui_insert_template")
+pub fn ui_insert_template(kind : String) -> Unit {
+  if kind != "flow" && kind != "org" && kind != "mindmap" {
+    ffi_status("未知模板：" + kind)
+    return
+  }
+  snapshot()
+  let c = ffi_dom_canvas("board")
+  let w = ffi_client_width(c)
+  let h = ffi_client_height(c)
+  let v = app_state.view()
+  let cx = @k.wx_of(v, w * 0.5) - 300.0
+  let cy = @k.wy_of(v, h * 0.5) - 200.0
+  let ids = @k.add_template(app_state.scene, kind, cx, cy)
+  app_state.sel = ids
+  app_state.sel_edge = -1
+  persist()
+  ffi_status("已插入模板 · " + ids.length().to_string() + " 个图形")
+  render_all()
 }
 
 ///|

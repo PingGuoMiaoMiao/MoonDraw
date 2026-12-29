@@ -11,6 +11,10 @@ pub(all) enum ShapeKind {
   Cylinder
   Document
   Circle
+  /// Upright triangle (merge / warning shape).
+  Triangle
+  /// Five-pointed star badge.
+  Star
   /// Raster/SVG image; `text` holds the URL or data URI.
   Image
   // --- non-diagram content; same Scene, different payload ---
@@ -53,10 +57,17 @@ pub(all) struct Shape {
 /// orthogonal waypoints (empty = automatic routing).
 pub(all) struct Edge {
   mut id : Int32
-  from : Int32
-  to : Int32
+  mut from : Int32
+  mut to : Int32
   mut label : String
   mut via : Array[(Double, Double)]
+  /// Optional custom stroke colour; empty means the default grey.
+  mut stroke : String
+  /// Dashed connector line.
+  mut dashed : Bool
+  /// Draw an arrow head at the source / target end.
+  mut arrow_start : Bool
+  mut arrow_end : Bool
 }
 
 ///|

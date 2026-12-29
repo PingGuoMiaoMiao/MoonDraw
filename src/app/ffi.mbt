@@ -425,6 +425,11 @@ extern "js" fn ffi_open_image(on_data : (String, String) -> Unit) -> Unit =
 ///|
 
 ///|
+/// Toggle presentation mode on <body> and return the new state.
+extern "js" fn ffi_toggle_present() -> Bool =
+  #| () => document.body.classList.toggle("present")
+
+///|
 /// Push the selection description into the properties panel.
 extern "js" fn ffi_panel(json : String) -> Unit =
   #| (json) => {

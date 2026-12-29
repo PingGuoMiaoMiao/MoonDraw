@@ -20,6 +20,46 @@ pub fn text_width_approx(s : String, size : Double) -> Double {
   size * 0.58 * s.length().to_double()
 }
 
+///|
+/// Draw an SVG triangular arrow head whose tip is `(tx, ty)`.
+fn svg_arrow(
+  b : StringBuilder,
+  fx : Double,
+  fy : Double,
+  tx : Double,
+  ty : Double,
+  color : String,
+) -> Unit {
+  let dx = tx - fx
+  let dy = ty - fy
+  let len = sqrt_d(dx * dx + dy * dy)
+  if len <= 0.01 {
+    return
+  }
+  let ux = dx / len
+  let uy = dy / len
+  let size = 9.0
+  let bx = tx - ux * size
+  let by = ty - uy * size
+  let px = -uy * size * 0.45
+  let py = ux * size * 0.45
+  b.write_string("<polygon fill=\"")
+  b.write_string(color)
+  b.write_string("\" points=\"")
+  b.write_string(fmt(tx))
+  b.write_string(",")
+  b.write_string(fmt(ty))
+  b.write_string(" ")
+  b.write_string(fmt(bx + px))
+  b.write_string(",")
+  b.write_string(fmt(by + py))
+  b.write_string(" ")
+  b.write_string(fmt(bx - px))
+  b.write_string(",")
+  b.write_string(fmt(by - py))
+  b.write_string("\"/>")
+}
+
 ///| Render the document as SVG, cropped to `box` (world coordinates) with the
 
 ///|
@@ -61,9 +101,14 @@ pub fn scene_to_svg_in(
   for e in scene.edges {
     let pts = route_edge(scene, e)
     if pts.length() >= 2 {
-      b.write_string(
-        "<polyline fill=\"none\" stroke=\"#a3a3a3\" stroke-width=\"1.6\" points=\"",
-      )
+      let ec = edge_color(e)
+      b.write_string("<polyline fill=\"none\" stroke=\"")
+      b.write_string(ec)
+      b.write_string("\" stroke-width=\"1.6\"")
+      if e.dashed {
+        b.write_string(" stroke-dasharray=\"6 4\"")
+      }
+      b.write_string(" points=\"")
       for p in pts {
         b.write_string(fmt(p.0))
         b.write_string(",")
@@ -73,30 +118,11 @@ pub fn scene_to_svg_in(
       b.write_string("\"/>")
       let last = pts[pts.length() - 1]
       let prev = pts[pts.length() - 2]
-      let dx = last.0 - prev.0
-      let dy = last.1 - prev.1
-      let len = sqrt_d(dx * dx + dy * dy)
-      if len > 0.01 {
-        let ux = dx / len
-        let uy = dy / len
-        let size = 9.0
-        let bx = last.0 - ux * size
-        let by = last.1 - uy * size
-        let px = -uy * size * 0.45
-        let py = ux * size * 0.45
-        b.write_string("<polygon fill=\"#a3a3a3\" points=\"")
-        b.write_string(fmt(last.0))
-        b.write_string(",")
-        b.write_string(fmt(last.1))
-        b.write_string(" ")
-        b.write_string(fmt(bx + px))
-        b.write_string(",")
-        b.write_string(fmt(by + py))
-        b.write_string(" ")
-        b.write_string(fmt(bx - px))
-        b.write_string(",")
-        b.write_string(fmt(by - py))
-        b.write_string("\"/>")
+      if e.arrow_end {
+        svg_arrow(b, prev.0, prev.1, last.0, last.1, ec)
+      }
+      if e.arrow_start {
+        svg_arrow(b, pts[1].0, pts[1].1, pts[0].0, pts[0].1, ec)
       }
       if e.label.length() > 0 {
         let (lx, ly) = if e.via.length() > 0 || pts.length() < 3 {
@@ -200,6 +226,24 @@ pub fn scene_to_svg_in(
         b.write_string(fmt(center_y(s)))
         b.write_string("\" r=\"")
         b.write_string(fmt(r))
+        b.write_string("\" fill=\"")
+        b.write_string(s.fill)
+        b.write_string("\" stroke=\"")
+        b.write_string(s.stroke)
+        b.write_string("\" stroke-width=\"1.5\"/>")
+      }
+      Triangle | Star => {
+        let pts = match s.kind {
+          Triangle => triangle_points(s)
+          _ => star_points(s)
+        }
+        b.write_string("<polygon points=\"")
+        for pt in pts {
+          b.write_string(fmt(pt.0))
+          b.write_string(",")
+          b.write_string(fmt(pt.1))
+          b.write_string(" ")
+        }
         b.write_string("\" fill=\"")
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")

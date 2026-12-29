@@ -73,6 +73,27 @@ pub fn scene_from_json(root : JsValue) -> @k.Scene {
         e.via.push((ffi_num(ffi_index(pair, 0)), ffi_num(ffi_index(pair, 1))))
       }
     }
+    let stroke_v = ffi_get(o, "stroke")
+    if !ffi_is_null(stroke_v) {
+      let sv = ffi_str(stroke_v)
+      if sv.length() > 0 {
+        e.set_stroke(sv)
+      }
+    }
+    let dashed_v = ffi_get(o, "dashed")
+    if !ffi_is_null(dashed_v) && ffi_num(dashed_v) != 0.0 {
+      e.set_dashed(true)
+    }
+    let arrow_start_v = ffi_get(o, "arrowStart")
+    let arrow_start = !ffi_is_null(arrow_start_v) &&
+      ffi_num(arrow_start_v) != 0.0
+    let arrow_end_v = ffi_get(o, "arrowEnd")
+    let arrow_end = if ffi_is_null(arrow_end_v) {
+      true
+    } else {
+      ffi_num(arrow_end_v) != 0.0
+    }
+    e.set_arrows(arrow_start, arrow_end)
     if id > max_id {
       max_id = id
     }

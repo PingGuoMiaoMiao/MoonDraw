@@ -70,8 +70,10 @@ pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
   for e in scene.edges {
     let pts = @k.route_edge(scene, e)
     if pts.length() >= 2 {
-      ffi_set_stroke(ctx, "#a3a3a3")
+      let ec = @k.edge_color(e)
+      ffi_set_stroke(ctx, ec)
       ffi_set_line_width(ctx, 1.6)
+      ffi_set_dash(ctx, e.dashed)
       ffi_begin_path(ctx)
       let mut first = true
       for p in pts {
@@ -85,16 +87,28 @@ pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
         }
       }
       ffi_stroke(ctx)
+      ffi_set_dash(ctx, false)
       let last = pts[pts.length() - 1]
       let prev = pts[pts.length() - 2]
-      ffi_set_fill(ctx, "#a3a3a3")
-      draw_arrow(
-        ctx,
-        @k.sx(v, prev.0),
-        @k.sy(v, prev.1),
-        @k.sx(v, last.0),
-        @k.sy(v, last.1),
-      )
+      ffi_set_fill(ctx, ec)
+      if e.arrow_end {
+        draw_arrow(
+          ctx,
+          @k.sx(v, prev.0),
+          @k.sy(v, prev.1),
+          @k.sx(v, last.0),
+          @k.sy(v, last.1),
+        )
+      }
+      if e.arrow_start {
+        draw_arrow(
+          ctx,
+          @k.sx(v, pts[1].0),
+          @k.sy(v, pts[1].1),
+          @k.sx(v, pts[0].0),
+          @k.sy(v, pts[0].1),
+        )
+      }
       if e.label.length() > 0 {
         let (mx, my) = if e.via.length() > 0 || pts.length() < 3 {
           @k.path_midpoint(pts)
@@ -255,6 +269,30 @@ fn draw_stroke(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
 }
 
 ///|
+/// Fill and stroke a closed polygon given in world coordinates.
+fn draw_world_polygon(
+  ctx : Ctx,
+  v : @k.View,
+  pts : Array[(Double, Double)],
+) -> Unit {
+  ffi_begin_path(ctx)
+  let mut first = true
+  for p in pts {
+    let px = @k.sx(v, p.0)
+    let py = @k.sy(v, p.1)
+    if first {
+      ffi_move_to(ctx, px, py)
+      first = false
+    } else {
+      ffi_line_to(ctx, px, py)
+    }
+  }
+  ffi_close_path(ctx)
+  ffi_fill(ctx)
+  ffi_stroke(ctx)
+}
+
+///|
 pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   let x = @k.sx(v, s.x)
   let y = @k.sy(v, s.y)
@@ -327,6 +365,55 @@ pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
     @k.Ellipse => {
       ffi_begin_path(ctx)
       ffi_ellipse(ctx, x + w * 0.5, y + h * 0.5, w * 0.5, h * 0.5)
+      ffi_fill(ctx)
+      ffi_stroke(ctx)
+    }
+    @k.Circle => {
+      let r = @k.mind(w, h) * 0.5
+      ffi_begin_path(ctx)
+      ffi_ellipse(ctx, x + w * 0.5, y + h * 0.5, r, r)
+      ffi_fill(ctx)
+      ffi_stroke(ctx)
+    }
+    @k.Triangle => draw_world_polygon(ctx, v, @k.triangle_points(s))
+    @k.Star => draw_world_polygon(ctx, v, @k.star_points(s))
+    @k.Parallelogram => {
+      let k = s.w * 0.18
+      draw_world_polygon(ctx, v, [
+        (s.x + k, s.y),
+        (s.x + s.w, s.y),
+        (s.x + s.w - k, s.y + s.h),
+        (s.x, s.y + s.h),
+      ])
+    }
+    @k.Hexagon => {
+      let q = s.w * 0.25
+      let cyy = @k.center_y(s)
+      draw_world_polygon(ctx, v, [
+        (s.x + q, s.y),
+        (s.x + s.w - q, s.y),
+        (s.x + s.w, cyy),
+        (s.x + s.w - q, s.y + s.h),
+        (s.x + q, s.y + s.h),
+        (s.x, cyy),
+      ])
+    }
+    @k.Document => {
+      let f = @k.mind(s.w, s.h) * 0.22
+      draw_world_polygon(ctx, v, [
+        (s.x, s.y),
+        (s.x + s.w - f, s.y),
+        (s.x + s.w, s.y + f),
+        (s.x + s.w, s.y + s.h),
+        (s.x, s.y + s.h),
+      ])
+    }
+    @k.Cylinder => {
+      let ry = @k.mind(s.h * 0.18, s.w * 0.2) * v.zoom
+      ffi_fill_rect(ctx, x, y + ry, w, @k.maxd(h - ry * 2.0, 1.0))
+      ffi_stroke_rect(ctx, x, y + ry, w, @k.maxd(h - ry * 2.0, 1.0))
+      ffi_begin_path(ctx)
+      ffi_ellipse(ctx, x + w * 0.5, y + ry, w * 0.5, ry)
       ffi_fill(ctx)
       ffi_stroke(ctx)
     }
@@ -408,6 +495,18 @@ pub fn draw_overlay(ctx : Ctx, app : App) -> Unit {
             }
           }
           ffi_stroke(ctx)
+        }
+        if pts.length() >= 2 {
+          let last_pt = pts[pts.length() - 1]
+          for ep in [pts[0], last_pt] {
+            let hx = @k.sx(v, ep.0)
+            let hy = @k.sy(v, ep.1)
+            ffi_set_fill(ctx, "#ffffff")
+            ffi_fill_rect(ctx, hx - 4.0, hy - 4.0, 8.0, 8.0)
+            ffi_set_stroke(ctx, "#0070f3")
+            ffi_set_line_width(ctx, 1.5)
+            ffi_stroke_rect(ctx, hx - 4.0, hy - 4.0, 8.0, 8.0)
+          }
         }
         for p in e.via {
           let hx = @k.sx(v, p.0)
@@ -514,6 +613,24 @@ pub fn draw_overlay(ctx : Ctx, app : App) -> Unit {
       ffi_set_line_width(ctx, 1.0)
       ffi_stroke_rect(ctx, @k.mind(x1, x2), @k.mind(y1, y2), bw, bh)
     }
+    Endpoint(eid, is_from) =>
+      match @k.find_edge(app.scene, eid) {
+        Some(e) => {
+          let pts = @k.route_edge(app.scene, e)
+          if pts.length() >= 2 {
+            let fixed = if is_from { pts[pts.length() - 1] } else { pts[0] }
+            ffi_set_dash(ctx, true)
+            ffi_set_stroke(ctx, "#0070f3")
+            ffi_set_line_width(ctx, 1.6)
+            ffi_begin_path(ctx)
+            ffi_move_to(ctx, @k.sx(v, fixed.0), @k.sy(v, fixed.1))
+            ffi_line_to(ctx, app.mx, app.my)
+            ffi_stroke(ctx)
+            ffi_set_dash(ctx, false)
+          }
+        }
+        None => ()
+      }
     Connect(id) =>
       match @k.find_shape(app.scene, id) {
         Some(s) => {

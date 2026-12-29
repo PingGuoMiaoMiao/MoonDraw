@@ -38,6 +38,8 @@ pub struct ParsedEdge {
   from : String
   to : String
   label : String
+  mut stroke : String
+  mut dashed : Bool
 }
 
 ///|
@@ -379,6 +381,23 @@ fn split_commas(s : String) -> Array[String] {
 
 ///|
 /// Parse `G12` (the deterministic id form the exporter emits); -1 otherwise.
+fn parse_nonneg_int(s : String) -> Int32 {
+  let cs = s.trim().to_owned().to_array()
+  if cs.length() == 0 {
+    return -1
+  }
+  let mut v = 0
+  for c in cs {
+    let d = c.to_int() - '0'.to_int()
+    if d < 0 || d > 9 {
+      return -1
+    }
+    v = v * 10 + d
+  }
+  v
+}
+
+///|
 fn parse_group_id(title : String) -> Int32 {
   let cs = title.trim().to_owned().to_array()
   if cs.length() < 2 || (cs[0] != 'G' && cs[0] != 'g') {
@@ -428,6 +447,7 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   let class_defs : Array[(String, String, String)] = []
   let class_assign : Array[(String, String)] = []
   let direct_styles : Array[(String, String, String)] = []
+  let link_styles : Array[(Int32, String, Bool)] = []
   let group_stack : Array[Int32] = []
   let mut next_group = 1
   for raw in src.split("\n") {
@@ -514,6 +534,20 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
       }
       continue
     }
+    if lower.has_prefix("linkstyle ") {
+      let (idx_text, props) = split_first_word(line[10:].trim().to_owned())
+      let idx = parse_nonneg_int(idx_text)
+      if idx >= 0 {
+        link_styles.push(
+          (
+            idx,
+            style_prop(props, "stroke"),
+            style_prop(props, "stroke-dasharray").length() > 0,
+          ),
+        )
+      }
+      continue
+    }
     if should_skip(lower) {
       continue
     }
@@ -574,9 +608,23 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
           from: prev_key,
           to: key,
           label: unquote(label),
+          stroke: "",
+          dashed: false,
         })
       }
       prev_key = key
+    }
+  }
+  // Apply linkStyle directives (index refers to edge declaration order).
+  for ls in link_styles {
+    if ls.0 >= 0 && ls.0 < edges.length() {
+      let e = edges[ls.0]
+      if ls.1.length() > 0 {
+        e.stroke = ls.1
+      }
+      if ls.2 {
+        e.dashed = true
+      }
     }
   }
   // Apply class styles first, then direct `style` lines (later ones win).

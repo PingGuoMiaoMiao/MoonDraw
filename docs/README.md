@@ -20,6 +20,7 @@
 | [moondraw-format.md](moondraw-format.md) | `.moondraw` 文件格式 |
 | [ai-usage.md](ai-usage.md) | AI 使用说明 |
 | [adr/0001-ai-assisted-development.md](adr/0001-ai-assisted-development.md) | ADR：AI 辅助开发 |
+| [bench.md](bench.md) | 布局算法与内核序列化基准方法及样例输出 |
 
 ## 包文档
 

@@ -21,6 +21,7 @@ fn mermaid_node_delims(kind : ShapeKind) -> (String, String)? {
     Parallelogram => Some(("[/", "/]"))
     Hexagon => Some(("{{", "}}"))
     Cylinder => Some(("[(", ")]"))
+    Triangle | Star => Some(("[", "]"))
     Image | Chart | Stroke | GanttBar | GanttAxis => None
   }
 }
@@ -153,8 +154,10 @@ pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
       emitted.push(s.id)
     }
   }
+  let emitted_edges : Array[Edge] = []
   for e in scene.edges {
     if emitted.contains(e.from) && emitted.contains(e.to) {
+      emitted_edges.push(e)
       b.write_string("  N")
       b.write_string(e.from.to_string())
       let label = mermaid_edge_label(e.label)
@@ -166,6 +169,27 @@ pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
         b.write_string(" --> N")
       }
       b.write_string(e.to.to_string())
+      b.write_string("\n")
+    }
+  }
+  for i = 0; i < emitted_edges.length(); i = i + 1 {
+    let e = emitted_edges[i]
+    let props = StringBuilder(capacity=32)
+    if e.stroke.length() > 0 {
+      props.write_string("stroke:")
+      props.write_string(e.stroke)
+    }
+    if e.dashed {
+      if props.to_string().length() > 0 {
+        props.write_string(",")
+      }
+      props.write_string("stroke-dasharray: 6 4")
+    }
+    if props.to_string().length() > 0 {
+      b.write_string("  linkStyle ")
+      b.write_string(i.to_string())
+      b.write_string(" ")
+      b.write_string(props.to_string())
       b.write_string("\n")
     }
   }

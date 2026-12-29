@@ -179,6 +179,21 @@ body {
   display: none;
 }
 
+.rail-group {
+  padding: 6px 0 2px;
+  color: var(--faint);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.rail-group:first-child {
+  padding-top: 0;
+}
+
 .rail-btn {
   display: flex;
   flex-direction: column;
@@ -233,6 +248,13 @@ body[data-tool="rect"] canvas,
 body[data-tool="round"] canvas,
 body[data-tool="diamond"] canvas,
 body[data-tool="ellipse"] canvas,
+body[data-tool="circle"] canvas,
+body[data-tool="triangle"] canvas,
+body[data-tool="star"] canvas,
+body[data-tool="parallelogram"] canvas,
+body[data-tool="hexagon"] canvas,
+body[data-tool="cylinder"] canvas,
+body[data-tool="document"] canvas,
 body[data-tool="edge"] canvas {
   cursor: crosshair;
 }
@@ -480,6 +502,27 @@ h4.mt {
   color: var(--muted);
 }
 
+.chk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--faint);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.edge-arrow-label {
+  display: block;
+  margin-top: 8px;
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.edge-arrow-label .select {
+  width: 100%;
+  margin-top: 4px;
+}
+
 /* -------------------------------------------------------------- bottom bar */
 .bottombar {
   display: flex;
@@ -660,6 +703,29 @@ h4.mt {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1), var(--ring);
 }
 
+/* presentation mode: canvas only, Esc exits */
+body.present .topbar,
+body.present .rail,
+body.present .panel,
+body.present .bottombar,
+body.present .license-link {
+  display: none;
+}
+
+body.present .work {
+  position: fixed;
+  inset: 0;
+}
+
+body.present .stage {
+  width: 100vw;
+  height: 100vh;
+}
+
+body.present canvas {
+  cursor: default;
+}
+
 /* narrow windows: shed chrome instead of clipping */
 @media (max-width: 1180px) {
   .ghost[data-action="dist-h"],
@@ -701,6 +767,8 @@ h4.mt {
   display: none;
   flex-direction: column;
   min-width: 132px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);

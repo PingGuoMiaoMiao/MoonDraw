@@ -14,7 +14,9 @@ pub fn fill_for(kind : ShapeKind) -> String {
     | Hexagon
     | Cylinder
     | Document
-    | Circle => "#fafafa"
+    | Circle
+    | Triangle
+    | Star => "#fafafa"
     _ => "#ffffff"
   }
 }
@@ -69,10 +71,30 @@ pub fn add_edge(
   to : Int32,
   label : String,
 ) -> Edge {
-  let e = Edge::{ id: scene.next_id, from, to, label, via: [], }
+  let e = Edge::{
+    id: scene.next_id,
+    from,
+    to,
+    label,
+    via: [],
+    stroke: "",
+    dashed: false,
+    arrow_start: false,
+    arrow_end: true,
+  }
   scene.next_id = scene.next_id + 1
   scene.edges.push(e)
   e
+}
+
+///|
+/// Effective connector colour: the custom stroke when set, else default grey.
+pub fn edge_color(e : Edge) -> String {
+  if e.stroke.length() > 0 {
+    e.stroke
+  } else {
+    "#a3a3a3"
+  }
 }
 
 ///|
@@ -181,6 +203,8 @@ pub fn kind_name(k : ShapeKind) -> String {
     Cylinder => "cylinder"
     Document => "document"
     Circle => "circle"
+    Triangle => "triangle"
+    Star => "star"
     Image => "image"
     Chart => "chart"
     Stroke => "stroke"
@@ -210,6 +234,10 @@ pub fn kind_from_name(name : String) -> ShapeKind {
     Document
   } else if name == "circle" {
     Circle
+  } else if name == "triangle" {
+    Triangle
+  } else if name == "star" {
+    Star
   } else if name == "image" {
     Image
   } else if name == "chart" {
@@ -313,6 +341,20 @@ pub fn scene_to_json(scene : Scene) -> String {
         b.write_string("]")
       }
       b.write_string("]")
+    }
+    if e.stroke.length() > 0 {
+      b.write_string(",\"stroke\":\"")
+      b.write_string(json_escape(e.stroke))
+      b.write_string("\"")
+    }
+    if e.dashed {
+      b.write_string(",\"dashed\":true")
+    }
+    if e.arrow_start {
+      b.write_string(",\"arrowStart\":true")
+    }
+    if !e.arrow_end {
+      b.write_string(",\"arrowEnd\":false")
     }
     b.write_string("}")
   }
@@ -578,6 +620,14 @@ fn jstr(v : JVal?) -> String {
 }
 
 ///|
+fn jbool(v : JVal?, default : Bool) -> Bool {
+  match v {
+    Some(JBool(b)) => b
+    _ => default
+  }
+}
+
+///|
 /// Build a Scene from parsed `.moondraw` JSON (kernel-only, no FFI).
 pub fn scene_from_json_val(root : JVal) -> Scene {
   let sc = new_scene()
@@ -666,6 +716,17 @@ pub fn scene_from_json_val(root : JVal) -> Scene {
             }
           _ => ()
         }
+        let estroke = jstr(jobj_get(ev, "stroke"))
+        if estroke.length() > 0 {
+          e.set_stroke(estroke)
+        }
+        if jbool(jobj_get(ev, "dashed"), false) {
+          e.set_dashed(true)
+        }
+        e.set_arrows(
+          jbool(jobj_get(ev, "arrowStart"), false),
+          jbool(jobj_get(ev, "arrowEnd"), true),
+        )
         if id > max_id {
           max_id = id
         }

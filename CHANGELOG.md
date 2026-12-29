@@ -2,6 +2,14 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.19.0 — 2026-12
+
+- **图形与图库**：新增 `Triangle` / `Star` 图元（JSON/SVG/Canvas/PDF/drawio 全链路 + 命中测试）；左侧工具轨按「基础 / 流程 / 扩展 / 操作」分类图库，三角/星形工具按钮与快捷键 G/S；Canvas 补齐圆形/平行四边形/六边形/文档/圆柱的绘制。
+- **连线样式与端点拖拽**：`Edge` 新增 `stroke` / `dashed` / `arrowStart` / `arrowEnd`（JSON 可选字段、剪贴板、SVG/Canvas/PDF/drawio 全链路）；选中连线属性面板可改标签/颜色/虚线/箭头（终点/起点/双向/无），拖动两端手柄可重连到其他图形；Mermaid `linkStyle` 的 `stroke` 与 `stroke-dasharray` 支持解析与导出。
+- **模板与演示模式**：插入菜单新增流程图 / 组织结构 / 思维导图模板（`add_template` 内核 API）；底栏新增演示模式（隐藏全部 chrome，Esc 退出）。
+- **互操作增强**：draw.io 导出/导入支持组容器与连线样式（`dashed` / `startArrow` / `endArrow` / `strokeColor`）；PDF 支持形状旋转矩阵，并把 JPEG / 8-bit 灰度·RGB PNG data URI 以 ASCII85 + DCTDecode/FlateDecode 图像 XObject 真实嵌入（其余图片仍为占位框）。
+- 文档与测试：新增 `features_wbtest.mbt`、e2e X1-X9、`docs/bench.md`，更新格式文档与功能对照表。
+
 ## 0.18.1 — 2026-12
 
 - **验收准备**：CI 工具链下限改为 `moonc >= 1.0.0-rc3`（解析 rc 版本并按序比较），单测统一 `--deny-warn`；`tools/verify.ps1` 同步启用 `--deny-warn` 检查（js / native）与测试。

@@ -65,6 +65,10 @@ pub fn copy_selection(scene : Scene, ids : Array[Int32]) -> Clipboard {
         to: e.to,
         label: e.label,
         via: via_copy,
+        stroke: e.stroke,
+        dashed: e.dashed,
+        arrow_start: e.arrow_start,
+        arrow_end: e.arrow_end,
       })
     }
   }
@@ -127,6 +131,9 @@ pub fn paste_clipboard(
     }
     if from >= 0 && to >= 0 {
       let ne = add_edge(scene, from, to, e.label)
+      ne.set_stroke(e.stroke)
+      ne.set_dashed(e.dashed)
+      ne.set_arrows(e.arrow_start, e.arrow_end)
       for p in e.via {
         ne.via.push((p.0 + dx, p.1 + dy))
       }

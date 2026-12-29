@@ -54,8 +54,8 @@
 | `diamond` | 菱形 | — |
 | `ellipse` | 椭圆 | — |
 | `text` | 纯文本 | — |
-| `parallelogram` `hexagon` `cylinder` `document` `circle` | 对应几何形 | — |
-| `image` | 图片（按框等比缩放，SVG `<image>` / Canvas） | `text` = URL 或 `data:image/...` |
+| `parallelogram` `hexagon` `cylinder` `document` `circle` `triangle` `star` | 对应几何形 | — |
+| `image` | 图片（按框等比缩放，SVG `<image>` / Canvas；PDF 内嵌 JPEG / RGB·灰度 PNG data URI） | `text` = URL 或 `data:image/...` |
 | `chart` | 柱状 / 折线 | `data` 数值；`text` 见下 |
 | `stroke` | 笔迹折线 | `data` = `[x0,y0,x1,y1,...]` |
 | `gantt` | 甘特条 | `start` `end` `lane` |
@@ -90,11 +90,15 @@
 | `from` `to` | number | 否 | 引用 Shape 的 `id`；引用不存在的 id 时该边不绘制 |
 | `label` | string | 否 | 边标签，可为空 |
 | `via` | `[number, number][]` | **是** | 用户指定的正交折点（世界坐标）；缺省为空，走自动避障路由 |
+| `stroke` | string | **是** | 连线颜色 `#rrggbb`；缺省 `#a3a3a3` |
+| `dashed` | bool | **是** | 是否虚线；缺省 `false` |
+| `arrowStart` | bool | **是** | 起点是否画箭头；缺省 `false` |
+| `arrowEnd` | bool | **是** | 终点是否画箭头；缺省 `true` |
 
 ## 兼容性约定
 
 - **未知字段**：读取时忽略，不会报错。
-- **缺失的可选字段**：取默认值（Shape 的 `group`=0、`data`=[]、`start`/`end`=0；Edge 的 `via`=[]）。
+- **缺失的可选字段**：取默认值（Shape 的 `group`=0、`data`=[]、`start`/`end`=0；Edge 的 `via`=[]、`stroke`=""、`dashed`=false、`arrowStart`=false、`arrowEnd`=true）。
 - **NaN / Infinity**：写入时跳过，读取时视为缺失。这是为了处理「字段不存在 → `Number(undefined)` → NaN」的情况。
 - **版本**：当前格式没有显式版本号。字段只增不减；破坏性变更会改用新的存储键名。
 

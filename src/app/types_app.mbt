@@ -31,6 +31,8 @@ pub enum Drag {
   Connect(Int32)
   /// Dragging waypoint `index` of edge `id`.
   Waypoint(Int32, Int32)
+  /// Dragging one endpoint of edge `id` (`true` = source end).
+  Endpoint(Int32, Bool)
 }
 
 ///|

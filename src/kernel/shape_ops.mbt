@@ -48,6 +48,32 @@ pub fn Edge::reassign_id(self : Edge, id : Int32) -> Unit {
 }
 
 ///|
+/// Change the two endpoints of an edge (used by endpoint dragging).
+pub fn Edge::reconnect(self : Edge, from : Int32, to : Int32) -> Unit {
+  self.from = from
+  self.to = to
+}
+
+///|
+/// Set a custom stroke colour; empty restores the default grey.
+pub fn Edge::set_stroke(self : Edge, color : String) -> Unit {
+  self.stroke = color
+}
+
+///|
+/// Toggle a dashed connector line.
+pub fn Edge::set_dashed(self : Edge, dashed : Bool) -> Unit {
+  self.dashed = dashed
+}
+
+///|
+/// Choose which ends of the edge carry an arrow head.
+pub fn Edge::set_arrows(self : Edge, start : Bool, end_ : Bool) -> Unit {
+  self.arrow_start = start
+  self.arrow_end = end_
+}
+
+///|
 /// Assign the shape to a group (0 = ungrouped).
 pub fn Shape::set_group(self : Shape, group : Int32) -> Unit {
   self.group = group

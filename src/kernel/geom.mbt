@@ -84,6 +84,57 @@ pub fn to_local(s : Shape, x : Double, y : Double) -> (Double, Double) {
 }
 
 ///|
+/// World-space vertices of an upright triangle shape.
+pub fn triangle_points(s : Shape) -> Array[(Double, Double)] {
+  [(center_x(s), s.y), (s.x + s.w, s.y + s.h), (s.x, s.y + s.h)]
+}
+
+///|
+/// World-space vertices of a five-pointed star inscribed in the shape box.
+pub fn star_points(s : Shape) -> Array[(Double, Double)] {
+  let cx = center_x(s)
+  let cy = center_y(s)
+  let rx = s.w * 0.5
+  let ry = s.h * 0.5
+  let pts : Array[(Double, Double)] = []
+  let pi = 3.141592653589793
+  for i = 0; i < 10; i = i + 1 {
+    let angle = 0.0 - pi * 0.5 + i.to_double() * pi / 5.0
+    let scale = if i % 2 == 0 { 1.0 } else { 0.42 }
+    pts.push(
+      (cx + @math.cos(angle) * rx * scale, cy + @math.sin(angle) * ry * scale),
+    )
+  }
+  pts
+}
+
+///|
+/// Ray-casting point-in-polygon test in world coordinates.
+fn point_in_polygon(
+  pts : Array[(Double, Double)],
+  px : Double,
+  py : Double,
+) -> Bool {
+  let n = pts.length()
+  if n < 3 {
+    return false
+  }
+  let mut inside = false
+  let mut j = n - 1
+  for i = 0; i < n; i = i + 1 {
+    let xi = pts[i].0
+    let yi = pts[i].1
+    let xj = pts[j].0
+    let yj = pts[j].1
+    if (yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi {
+      inside = !inside
+    }
+    j = i
+  }
+  inside
+}
+
+///|
 /// Point-in-shape test in world coordinates (rotation-aware).
 pub fn hit_shape(s : Shape, x : Double, y : Double) -> Bool {
   // Undo the rotation first: everything below works on the upright box.
@@ -105,6 +156,8 @@ pub fn hit_shape(s : Shape, x : Double, y : Double) -> Bool {
       let dy = (y - cy) / hh
       dx * dx + dy * dy <= 1.12
     }
+    Triangle => point_in_polygon(triangle_points(s), x, y)
+    Star => point_in_polygon(star_points(s), x, y)
     _ => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h
   }
 }

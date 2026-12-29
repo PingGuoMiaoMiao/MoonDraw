@@ -9,6 +9,8 @@ fn node_size(kind : ShapeKind, text : String) -> (Double, Double) {
     Diamond => (maxd(w, 160.0), 96.0)
     Ellipse => (maxd(w, 130.0), 64.0)
     Text => (maxd(w, 100.0), 36.0)
+    Star => (maxd(w, 96.0), 96.0)
+    Triangle => (maxd(w, 110.0), 76.0)
     _ => (w, 64.0)
   }
 }
@@ -200,7 +202,13 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
       }
     }
     if a >= 0 && b >= 0 && shape_id[a] >= 0 && shape_id[b] >= 0 {
-      let _ = add_edge(sc, shape_id[a], shape_id[b], e.label)
+      let edge = add_edge(sc, shape_id[a], shape_id[b], e.label)
+      if e.stroke.length() > 0 {
+        edge.set_stroke(e.stroke)
+      }
+      if e.dashed {
+        edge.set_dashed(true)
+      }
     }
   }
   sc

@@ -63,6 +63,9 @@
             <button data-insert="gantt">甘特图</button>
             <button data-insert="image">图片…</button>
             <button data-insert="whiteboard">白板笔迹</button>
+            <button data-insert="tpl-flow">流程图模板</button>
+            <button data-insert="tpl-org">组织结构模板</button>
+            <button data-insert="tpl-mindmap">思维导图模板</button>
             <button data-insert="poster-a4">海报 A4</button>
             <button data-insert="poster-16-9">海报 16:9</button>
           </div>
@@ -80,6 +83,7 @@
       <!-- ----------------------------------------------------------- work -->
       <div class="work">
         <aside class="rail" role="group" aria-label="工具">
+          <div class="rail-group">基础</div>
           <button class="rail-btn active" data-tool="select" title="选择 (V)">
             <span class="ico">↖</span><span class="lbl">选择</span>
           </button>
@@ -89,11 +93,15 @@
           <button class="rail-btn" data-tool="round" title="圆角矩形 (U)">
             <span class="ico">▢</span><span class="lbl">圆角</span>
           </button>
+          <div class="rail-group">流程</div>
           <button class="rail-btn" data-tool="diamond" title="菱形 (D)">
             <span class="ico">◇</span><span class="lbl">菱形</span>
           </button>
           <button class="rail-btn" data-tool="ellipse" title="椭圆 (O)">
             <span class="ico">◯</span><span class="lbl">椭圆</span>
+          </button>
+          <button class="rail-btn" data-tool="circle" title="圆形 (C)">
+            <span class="ico">●</span><span class="lbl">圆形</span>
           </button>
           <button class="rail-btn" data-tool="text" title="文本 (T)">
             <span class="ico">T</span><span class="lbl">文本</span>
@@ -110,9 +118,14 @@
           <button class="rail-btn" data-tool="document" title="文档 (N)">
             <span class="ico">▤</span><span class="lbl">文档</span>
           </button>
-          <button class="rail-btn" data-tool="circle" title="圆形 (C)">
-            <span class="ico">●</span><span class="lbl">圆形</span>
+          <div class="rail-group">扩展</div>
+          <button class="rail-btn" data-tool="triangle" title="三角形 (G)">
+            <span class="ico">▲</span><span class="lbl">三角</span>
           </button>
+          <button class="rail-btn" data-tool="star" title="星形 (S)">
+            <span class="ico">★</span><span class="lbl">星形</span>
+          </button>
+          <div class="rail-group">操作</div>
           <button class="rail-btn" data-tool="edge" title="连线 (L)">
             <span class="ico">→</span><span class="lbl">连线</span>
           </button>
@@ -207,6 +220,25 @@
               <input id="p-text" type="text" class="wide" placeholder="双击图形也可编辑" />
             </section>
 
+            <section class="panel-sec" id="panel-edge" style="display:none">
+              <h4>连线样式</h4>
+              <input id="e-label" type="text" class="wide" placeholder="连线标签" />
+              <div class="row" style="margin-top:8px;align-items:center">
+                <label class="swatch" title="连线颜色">
+                  <input id="e-stroke" type="color" /><span>颜色</span>
+                </label>
+                <label class="chk"><input id="e-dashed" type="checkbox" /> 虚线</label>
+              </div>
+              <label class="edge-arrow-label">箭头
+                <select id="e-arrow" class="select">
+                  <option value="end">终点箭头</option>
+                  <option value="start">起点箭头</option>
+                  <option value="both">双向箭头</option>
+                  <option value="none">无箭头</option>
+                </select>
+              </label>
+            </section>
+
             <section class="panel-sec" id="panel-arrange">
               <h4>对齐</h4>
               <div class="btnrow">
@@ -282,6 +314,7 @@
           <button class="zval" data-action="zoom-reset" id="hud-zoom" title="重置为 100%">100%</button>
           <button class="zbtn" data-action="zoom-in" title="放大">+</button>
           <button class="zbtn wide" data-action="fit" title="适配视图 (F)">适配</button>
+          <button class="zbtn wide" data-action="present" title="演示模式（Esc 退出）">演示</button>
         </div>
       </footer>
     </div>
@@ -358,6 +391,11 @@
         paint: document.getElementById("panel-paint"),
         text: document.getElementById("panel-text"),
         kind: document.getElementById("panel-kind"),
+        edgeSec: document.getElementById("panel-edge"),
+        eLabel: document.getElementById("e-label"),
+        eDashed: document.getElementById("e-dashed"),
+        eArrow: document.getElementById("e-arrow"),
+        eStroke: document.getElementById("e-stroke"),
         dataSec: document.getElementById("panel-data"),
         dataChart: document.getElementById("data-chart"),
         dataGantt: document.getElementById("data-gantt"),
@@ -395,15 +433,24 @@
           show(panel.paint, false);
           show(panel.text, false);
           show(panel.kind, false);
+          show(panel.edgeSec, false);
           show(panel.dataSec, false);
           return;
         }
         panel.empty.style.display = "none";
         const single = data.kind !== "multi" && data.kind !== "edge";
+        const isEdge = data.kind === "edge";
         show(panel.geom, single);
         show(panel.paint, single);
         show(panel.text, single);
+        show(panel.edgeSec, isEdge);
         show(panel.kind, true);
+        if (isEdge) {
+          panel.eLabel.value = data.label || "";
+          panel.eDashed.checked = !!data.dashed;
+          panel.eArrow.value = data.arrow || "end";
+          panel.eStroke.value = data.stroke || "#a3a3a3";
+        }
         if (single) {
           panel.x.value = data.x;
           panel.y.value = data.y;
@@ -418,7 +465,7 @@
         }
 
         // payload editors
-        show(panel.dataSec, true);
+        show(panel.dataSec, !isEdge);
         const isChart = data.payload === "chart";
         const isGantt = data.payload === "gantt";
         const isImage = data.payload === "image";
@@ -489,6 +536,22 @@
         lastPanelJson = null;
         ui_set_image_src(panel.imageSrc.value);
       });
+      panel.eLabel.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("label", panel.eLabel.value);
+      });
+      panel.eDashed.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("dashed", panel.eDashed.checked ? "1" : "0");
+      });
+      panel.eArrow.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("arrow", panel.eArrow.value);
+      });
+      panel.eStroke.addEventListener("input", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("stroke", panel.eStroke.value);
+      });
 
       // ----------------------------------------------------- insert menu
       const insertBtn = document.getElementById("insert-btn");
@@ -511,6 +574,9 @@
         gantt: () => ui_insert_gantt(SAMPLE_GANTT),
         image: () => ui_open_image(),
         whiteboard: () => ui_insert_strokes(SAMPLE_STROKES),
+        "tpl-flow": () => ui_insert_template("flow"),
+        "tpl-org": () => ui_insert_template("org"),
+        "tpl-mindmap": () => ui_insert_template("mindmap"),
         "poster-a4": () => ui_new_poster("A4"),
         "poster-16-9": () => ui_new_poster("16:9"),
       };
@@ -572,6 +638,7 @@
         "layer-back": () => ui_layer("back"),
         group: () => ui_group(),
         ungroup: () => ui_ungroup(),
+        present: () => ui_toggle_present(),
       };
       document.querySelectorAll("[data-action]").forEach((btn) => {
         btn.addEventListener("click", () => actions[btn.dataset.action]?.());
@@ -581,8 +648,15 @@
         v: "select", r: "rect", u: "round", d: "diamond",
         o: "ellipse", t: "text", l: "edge", h: "hand",
         p: "parallelogram", x: "hexagon", y: "cylinder", n: "document", c: "circle",
+        g: "triangle", s: "star",
       };
       window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && document.body.classList.contains("present")) {
+          document.body.classList.remove("present");
+          setActiveTool("select");
+          ui_redraw();
+          return;
+        }
         const mod = e.ctrlKey || e.metaKey;
         if (mod && ["z", "y", "s", "t", "w", "c", "v", "x", "d", "a"].includes(e.key.toLowerCase())) e.preventDefault();
         if (mod) {

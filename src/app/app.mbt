@@ -120,6 +120,8 @@ fn tool_kind(t : String) -> @k.ShapeKind {
     "cylinder" => @k.Cylinder
     "document" => @k.Document
     "circle" => @k.Circle
+    "triangle" => @k.Triangle
+    "star" => @k.Star
     _ => @k.Rect
   }
 }
@@ -302,6 +304,36 @@ fn waypoint_at(app : App, wx : Double, wy : Double) -> (Int32, Int32)? {
 }
 
 ///|
+
+///|
+/// Endpoint handle of the selected edge near a world point, if any.
+fn edge_endpoint_at(app : App, wx : Double, wy : Double) -> (Int32, Bool)? {
+  if app.sel_edge < 0 {
+    return None
+  }
+  match @k.find_edge(app.scene, app.sel_edge) {
+    Some(e) => {
+      let pts = @k.route_edge(app.scene, e)
+      if pts.length() < 2 {
+        return None
+      }
+      let z = if app.zoom <= 0.0 { 1.0 } else { app.zoom }
+      let tol = 9.0 / z
+      let first = pts[0]
+      let last = pts[pts.length() - 1]
+      if @k.absd(first.0 - wx) <= tol && @k.absd(first.1 - wy) <= tol {
+        return Some((e.id, true))
+      }
+      if @k.absd(last.0 - wx) <= tol && @k.absd(last.1 - wy) <= tol {
+        return Some((e.id, false))
+      }
+      None
+    }
+    None => None
+  }
+}
+
+///|
 fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
   app_state.mx = x
   app_state.my = y
@@ -325,6 +357,15 @@ fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
         Some((eid, idx)) => {
           snapshot()
           app_state.drag = Waypoint(eid, idx)
+          render_all()
+          return
+        }
+        None => ()
+      }
+      match edge_endpoint_at(app_state, wx, wy) {
+        Some((eid, is_from)) => {
+          snapshot()
+          app_state.drag = Endpoint(eid, is_from)
           render_all()
           return
         }
@@ -511,6 +552,7 @@ fn on_move(x : Double, y : Double) -> Unit {
           }
         None => ()
       }
+    Endpoint(_, _) => render_all()
     Idle => ()
   }
 }
@@ -551,6 +593,27 @@ fn on_up(x : Double, y : Double) -> Unit {
       )
     Resize(_, _) => ffi_status("尺寸已更新")
     Waypoint(_, _) => ffi_status("折点已更新")
+    Endpoint(eid, is_from) =>
+      match @k.find_edge(app_state.scene, eid) {
+        Some(e) =>
+          match @k.shape_at(app_state.scene, wx, wy) {
+            Some(t) => {
+              let other = if is_from { e.to } else { e.from }
+              if t.id == other {
+                ffi_status("两端不能是同一个图形")
+              } else {
+                if is_from {
+                  e.reconnect(t.id, e.to)
+                } else {
+                  e.reconnect(e.from, t.id)
+                }
+                ffi_status("已重新连接连线端点")
+              }
+            }
+            None => ffi_status("松开在目标图形上以重连连线")
+          }
+        None => ()
+      }
     _ => ()
   }
   app_state.drag = Idle
@@ -674,6 +737,13 @@ fn on_key(key : String, ctrl : Bool, shift : Bool) -> Unit {
     "t" | "T" => ui_set_tool("text")
     "l" | "L" => ui_set_tool("edge")
     "h" | "H" => ui_set_tool("hand")
+    "p" | "P" => ui_set_tool("parallelogram")
+    "x" | "X" => ui_set_tool("hexagon")
+    "y" | "Y" => ui_set_tool("cylinder")
+    "n" | "N" => ui_set_tool("document")
+    "c" | "C" => ui_set_tool("circle")
+    "g" | "G" => ui_set_tool("triangle")
+    "s" | "S" => ui_set_tool("star")
     "f" | "F" => ui_fit()
     _ => ()
   }
@@ -821,6 +891,19 @@ pub fn ui_snapshot() -> Unit {
 #export_name("ui_redraw")
 pub fn ui_redraw() -> Unit {
   render_all()
+}
+
+///|
+/// Toggle presentation mode (hides chrome; the shell adds `.present`).
+#export_name("ui_toggle_present")
+pub fn ui_toggle_present() -> Unit {
+  let on = ffi_toggle_present()
+  render_all()
+  if on {
+    ffi_status("演示模式 · Esc 退出")
+  } else {
+    ffi_status("已退出演示模式")
+  }
 }
 
 ///|
