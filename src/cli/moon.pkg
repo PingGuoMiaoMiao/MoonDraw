@@ -3,6 +3,8 @@ import {
   "PingGuoMiaoMiao/moondraw/elk_layout",
   "moonbitlang/async",
   "moonbitlang/async/fs",
+  "moonbitlang/async/http",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
 }
 

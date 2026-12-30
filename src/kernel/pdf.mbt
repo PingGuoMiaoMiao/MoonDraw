@@ -560,6 +560,9 @@ fn pdf_draw_shape_body(
         }
         None => ()
       }
+      if pdf_draw_svg_data_uri(b, bounds, page_h, s) {
+        return
+      }
       pdf_set_fill(b, "#fafafa")
       pdf_set_stroke(b, "#d4d4d4")
       b.write_string("1 w\n")

@@ -400,6 +400,82 @@ fn grid_segment_clear(
 }
 
 ///|
+fn route_heap_push(
+  states : Array[Int32],
+  ds : Array[Double],
+  state : Int32,
+  d : Double,
+) -> Unit {
+  states.push(state)
+  ds.push(d)
+  let mut i = states.length() - 1
+  while i > 0 {
+    let p = (i - 1) / 2
+    if ds[i] < ds[p] {
+      let ts = states[i]
+      states[i] = states[p]
+      states[p] = ts
+      let td = ds[i]
+      ds[i] = ds[p]
+      ds[p] = td
+      i = p
+    } else {
+      break
+    }
+  }
+}
+
+///|
+fn route_heap_pop(states : Array[Int32], ds : Array[Double]) -> (Int32, Double) {
+  let top_s = states[0]
+  let top_d = ds[0]
+  let last_s = states.pop().unwrap()
+  let last_d = ds.pop().unwrap()
+  if states.length() > 0 {
+    states[0] = last_s
+    ds[0] = last_d
+    let mut i = 0
+    let n = states.length()
+    while true {
+      let l = i * 2 + 1
+      let r = i * 2 + 2
+      let mut m = i
+      if l < n && ds[l] < ds[m] {
+        m = l
+      }
+      if r < n && ds[r] < ds[m] {
+        m = r
+      }
+      if m != i {
+        let ts = states[i]
+        states[i] = states[m]
+        states[m] = ts
+        let td = ds[i]
+        ds[i] = ds[m]
+        ds[m] = td
+        i = m
+      } else {
+        break
+      }
+    }
+  }
+  (top_s, top_d)
+}
+
+///|
+/// Add corridor centerlines between adjacent grid coordinates.
+fn route_with_midpoints(vals : Array[Double]) -> Array[Double] {
+  let out : Array[Double] = []
+  for i = 0; i < vals.length(); i = i + 1 {
+    out.push(vals[i])
+    if i + 1 < vals.length() && absd(vals[i + 1] - vals[i]) > 2.0 {
+      out.push((vals[i] + vals[i + 1]) * 0.5)
+    }
+  }
+  out
+}
+
+///|
 /// Relax one grid edge in the Dijkstra search (cost = length + bend penalty).
 fn grid_relax(
   cur : Int32,
@@ -411,6 +487,8 @@ fn grid_relax(
   prev : Array[Int32],
   visited : Array[Bool],
   node_ok : Array[Bool],
+  heap_s : Array[Int32],
+  heap_d : Array[Double],
 ) -> Unit {
   if !node_ok[nnode] {
     return
@@ -424,6 +502,7 @@ fn grid_relax(
   if cand < dist[ns] {
     dist[ns] = cand
     prev[ns] = cur
+    route_heap_push(heap_s, heap_d, ns, cand)
   }
 }
 
@@ -474,7 +553,7 @@ fn route_on_grid(
       obstacles.push(s)
     }
   }
-  if obstacles.length() > 48 {
+  if obstacles.length() > 64 {
     return None
   }
   let margin = 8.0
@@ -494,11 +573,16 @@ fn route_on_grid(
     ys.push(s.y - margin)
     ys.push(s.y + s.h + margin)
   }
-  let gx = sorted_unique(xs)
-  let gy = sorted_unique(ys)
+  let gx_base = sorted_unique(xs)
+  let gy_base = sorted_unique(ys)
+  let gx_mid = route_with_midpoints(gx_base)
+  let gy_mid = route_with_midpoints(gy_base)
+  let use_mid = gx_mid.length() * gy_mid.length() <= 16384
+  let gx = if use_mid { gx_mid } else { gx_base }
+  let gy = if use_mid { gy_mid } else { gy_base }
   let nx = gx.length()
   let ny = gy.length()
-  if nx <= 0 || ny <= 0 || nx * ny > 4096 {
+  if nx <= 0 || ny <= 0 || nx * ny > 16384 {
     return None
   }
   let nnodes = nx * ny
@@ -519,6 +603,8 @@ fn route_on_grid(
     prev.push(-1)
     visited.push(false)
   }
+  let heap_s : Array[Int32] = []
+  let heap_d : Array[Double] = []
   let mut has_start = false
   for p in shape_ports(a) {
     let ix = coord_index(gx, p.0)
@@ -535,6 +621,8 @@ fn route_on_grid(
         }
         dist[node * 2] = penalty
         dist[node * 2 + 1] = penalty
+        route_heap_push(heap_s, heap_d, node * 2, penalty)
+        route_heap_push(heap_s, heap_d, node * 2 + 1, penalty)
       }
     }
   }
@@ -553,19 +641,10 @@ fn route_on_grid(
     return None
   }
   let mut goal_state = -1
-  let mut step = 0
-  while step < nstates {
-    step = step + 1
-    let mut cur = -1
-    let mut best = 999999999999.0
-    for k = 0; k < nstates; k = k + 1 {
-      if !visited[k] && dist[k] < best {
-        best = dist[k]
-        cur = k
-      }
-    }
-    if cur < 0 {
-      break
+  while heap_s.length() > 0 {
+    let (cur, cd) = route_heap_pop(heap_s, heap_d)
+    if visited[cur] || cd > dist[cur] + 0.000001 {
+      continue
     }
     visited[cur] = true
     let node = cur / 2
@@ -596,6 +675,8 @@ fn route_on_grid(
           prev,
           visited,
           node_ok,
+          heap_s,
+          heap_d,
         )
       }
     }
@@ -611,6 +692,8 @@ fn route_on_grid(
           prev,
           visited,
           node_ok,
+          heap_s,
+          heap_d,
         )
       }
     }
@@ -626,6 +709,8 @@ fn route_on_grid(
           prev,
           visited,
           node_ok,
+          heap_s,
+          heap_d,
         )
       }
     }
@@ -641,6 +726,8 @@ fn route_on_grid(
           prev,
           visited,
           node_ok,
+          heap_s,
+          heap_d,
         )
       }
     }

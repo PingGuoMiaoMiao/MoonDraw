@@ -11,6 +11,7 @@ fn node_size(kind : ShapeKind, text : String) -> (Double, Double) {
     Text => (maxd(w, 100.0), 36.0)
     Star => (maxd(w, 96.0), 96.0)
     Triangle => (maxd(w, 110.0), 76.0)
+    Chart => (320.0, 220.0)
     _ => (w, 64.0)
   }
 }
@@ -97,6 +98,9 @@ fn apply_parsed_node_style(s : Shape, nd : ParsedNode) -> Unit {
   }
   if nd.text_color.length() > 0 {
     s.set_text_color(nd.text_color)
+  }
+  if nd.data.length() > 0 {
+    s.set_data(nd.data.copy())
   }
 }
 

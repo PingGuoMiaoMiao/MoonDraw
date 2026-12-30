@@ -803,3 +803,139 @@ test "mermaid imports sequence, state and class diagrams" {
   assert_eq(cls.edges[0].label, "extends")
   assert_eq(cls.edges[1].label, "has")
 }
+
+///|
+test "pdf embeds svg data uris as vector operators" {
+  let sc = new_scene()
+  let svg =
+    #|<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='#ff0000'/><circle cx='5' cy='5' r='2' fill='none' stroke='rgb(0,128,255)' stroke-width='1'/><path d='M 0 0 C 2 0 4 2 5 5' fill='none' stroke='black'/></svg>
+  let enc = svg
+    .replace_all(old="#", new="%23")
+    .replace_all(old="<", new="%3C")
+    .replace_all(old=">", new="%3E")
+    .replace_all(old=" ", new="%20")
+  let _ = add_shape(
+    sc,
+    Image,
+    0.0,
+    0.0,
+    100.0,
+    100.0,
+    "data:image/svg+xml," + enc,
+  )
+  let pdf = scene_to_pdf(sc)
+  let content = pdf_test_content(pdf)
+  assert_true(content.contains("1 0 0 rg"))
+  assert_true(content.contains("0 0.5019607843137255 1 RG"))
+  assert_true(content.contains("0 0 0 RG"))
+  assert_true(content.contains(" c\n"))
+  assert_false(content.contains("/Im0"))
+  // Base64 SVG with a group transform is decoded and transformed too.
+  let sc2 = new_scene()
+  let svg2 = "<svg width='10' height='10'><g transform='translate(5 0)'><rect width='2' height='2' fill='#0000ff'/></g></svg>"
+  let b64 = drawio_base64(@utf8.encode(svg2))
+  let _ = add_shape(
+    sc2,
+    Image,
+    0.0,
+    0.0,
+    10.0,
+    10.0,
+    "data:image/svg+xml;base64," + b64,
+  )
+  let content2 = pdf_test_content(scene_to_pdf(sc2))
+  assert_true(content2.contains("0 0 1 rg"))
+  assert_true(content2.contains("29 34 m\n"))
+}
+
+///|
+test "base64 and data uri helpers for remote images" {
+  let b = @utf8.encode("hello")
+  assert_eq(base64_encode(b), "aGVsbG8=")
+  assert_eq(image_data_uri("image/png", b), "data:image/png;base64,aGVsbG8=")
+  assert_true(is_remote_image_url("https://example.com/a.png"))
+  assert_true(is_remote_image_url("HTTP://example.com/a.png"))
+  assert_false(is_remote_image_url("data:image/png;base64,AAAA"))
+}
+
+///|
+test "mermaid imports er, gitgraph and pie diagrams" {
+  let er_src =
+    #|erDiagram
+    #|  CUSTOMER ||--o{ ORDER : places
+    #|  CUSTOMER {
+    #|    string name
+    #|  }
+    #|  ORDER ||--|{ LINE-ITEM : contains
+  let er = parse_mermaid(er_src)
+  assert_eq(er.nodes.length(), 3)
+  assert_eq(er.edges.length(), 2)
+  assert_eq(er.edges[0].from, "CUSTOMER")
+  assert_eq(er.edges[0].to, "ORDER")
+  assert_eq(er.edges[0].label, "places")
+  assert_false(er.edges[0].arrow_end)
+  assert_eq(er.edges[1].label, "contains")
+  let sc_er = scene_from_mermaid(er)
+  assert_eq(sc_er.shapes.length(), 3)
+  assert_eq(sc_er.edges.length(), 2)
+  let git_src =
+    #|gitGraph
+    #|  commit id: "init"
+    #|  branch develop
+    #|  checkout develop
+    #|  commit id: "feat"
+    #|  checkout main
+    #|  merge develop
+  let git = parse_mermaid(git_src)
+  assert_eq(git.nodes.length(), 3)
+  assert_eq(git.edges.length(), 3)
+  assert_eq(git.nodes[0].text, "init")
+  assert_eq(git.nodes[1].text, "feat")
+  assert_eq(git.nodes[2].text, "merge develop")
+  let sc_git = scene_from_mermaid(git)
+  assert_eq(sc_git.shapes.length(), 3)
+  assert_eq(sc_git.edges.length(), 3)
+  let pie_src =
+    #|pie title 宠物
+    #|  "Dogs" : 386
+    #|  "Cats" : 85
+    #|  "Rats" : 15
+  let pie = parse_mermaid(pie_src)
+  assert_eq(pie.nodes.length(), 2)
+  assert_eq(pie.nodes[0].text, "宠物")
+  assert_eq(pie.nodes[1].text, "bar|Dogs|Cats|Rats")
+  assert_eq(pie.nodes[1].data.length(), 3)
+  let sc_pie = scene_from_mermaid(pie)
+  assert_eq(sc_pie.shapes.length(), 2)
+  match sc_pie.shapes[1].kind {
+    Chart => ()
+    _ => fail("expected pie to map to a chart shape")
+  }
+  assert_eq(sc_pie.shapes[1].data.length(), 3)
+  assert_eq(sc_pie.shapes[1].data[0], 386.0)
+}
+
+///|
+test "grid router supports corridor centerlines and 64 obstacles" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 60.0, 40.0, "A")
+  let b = add_shape(sc, Rect, 400.0, 0.0, 60.0, 40.0, "B")
+  // A blocker plus 60 extra obstacles spread in a row below.
+  let blocker = add_shape(sc, Rect, 180.0, 5.0, 40.0, 30.0, "")
+  let _ = blocker
+  for i = 0; i < 60; i = i + 1 {
+    let _ = add_shape(sc, Rect, 20.0 + i.to_double() * 7.0, 200.0, 4.0, 4.0, "")
+  }
+  match route_on_grid(sc, a, b) {
+    Some(pts) => {
+      assert_true(pts.length() >= 2)
+      // Path must not cut through the blocker or the extra obstacles.
+      for s in sc.shapes {
+        if s.id != a.id && s.id != b.id {
+          assert_false(polyline_hits(pts, s))
+        }
+      }
+    }
+    None => fail("expected grid route with corridor centerlines")
+  }
+}

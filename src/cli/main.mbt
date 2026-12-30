@@ -682,6 +682,7 @@ async fn run(args : Array[String]) -> Int32 {
         println("缺少输出文件")
         return 2
       }
+      let _ = resolve_remote_images(scene)
       let pdf = @k.scene_to_pdf(scene)
       if !write_text_or_report(pos[2], pdf) {
         return 1
@@ -726,6 +727,95 @@ async fn run(args : Array[String]) -> Int32 {
 ///|
 /// Exit codes: 0 = success; 1 = input/content problem (parse failure, cycle
 /// found by `check`); 2 = usage error (unknown command, missing arguments).
+
+///|
+/// Extract a supported image MIME type from magic bytes / SVG text.
+fn remote_image_mime(bytes : Bytes) -> String {
+  let arr = bytes.to_array()
+  if arr.length() >= 8 &&
+    arr[0].to_int() == 0x89 &&
+    arr[1].to_int() == 0x50 &&
+    arr[2].to_int() == 0x4E &&
+    arr[3].to_int() == 0x47 &&
+    arr[4].to_int() == 0x0D &&
+    arr[5].to_int() == 0x0A &&
+    arr[6].to_int() == 0x1A &&
+    arr[7].to_int() == 0x0A {
+    return "image/png"
+  }
+  if arr.length() >= 2 && arr[0].to_int() == 0xFF && arr[1].to_int() == 0xD8 {
+    return "image/jpeg"
+  }
+  let head_len = if arr.length() < 2048 { arr.length() } else { 2048 }
+  let hb : Array[Byte] = []
+  for i = 0; i < head_len; i = i + 1 {
+    hb.push(arr[i])
+  }
+  let head = @utf8.decode_lossy(Bytes::from_array(hb)).to_lower()
+  if head.contains("<svg") {
+    "image/svg+xml"
+  } else {
+    ""
+  }
+}
+
+///|
+async fn fetch_remote_bytes(url : String) -> (String, Bytes)? {
+  let res = @http.get(url) catch {
+    _ => {
+      println("远程图片下载失败: " + url)
+      return None
+    }
+  }
+  let (resp, body) = res
+  if resp.code < 200 || resp.code >= 300 {
+    println(
+      "远程图片下载失败（HTTP " + resp.code.to_string() + "）: " + url,
+    )
+    return None
+  }
+  Some((url, body.binary()))
+}
+
+///|
+/// Download remote Image shapes before PDF export and replace their `text`
+/// with self-contained data URIs (PNG / JPEG / SVG).
+async fn resolve_remote_images(scene : @k.Scene) -> Int32 {
+  let mut resolved = 0
+  for s in scene.shapes {
+    match s.kind {
+      @k.Image =>
+        if @k.is_remote_image_url(s.text) {
+          let url = s.text
+          let fetched = @async.with_timeout_opt(15000, async fn() {
+            fetch_remote_bytes(url)
+          }) catch {
+            _ => None
+          }
+          match fetched {
+            Some(Some(pair)) => {
+              let bytes = pair.1
+              let mime = remote_image_mime(bytes)
+              if mime.length() > 0 {
+                s.set_text(@k.image_data_uri(mime, bytes))
+                resolved = resolved + 1
+              } else {
+                println(
+                  "远程图片格式不支持（仅 PNG/JPEG/SVG）: " + url,
+                )
+              }
+            }
+            Some(None) => ()
+            None => println("远程图片下载超时: " + url)
+          }
+        }
+      _ => ()
+    }
+  }
+  resolved
+}
+
+///|
 async fn main {
   let args = @env.args()
   let code = run(args)

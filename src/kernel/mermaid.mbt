@@ -34,6 +34,8 @@ pub struct ParsedNode {
   mut group : Int32
   mut stroke_width : Double
   mut text_color : String
+  /// Optional numeric payload (pie slices mapped to a chart node).
+  data : Array[Double]
 }
 
 ///|
@@ -472,6 +474,15 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   if first.has_prefix("classdiagram") {
     return parse_class_diagram(src)
   }
+  if first.has_prefix("erdiagram") {
+    return parse_er_diagram(src)
+  }
+  if first.has_prefix("gitgraph") {
+    return parse_gitgraph_diagram(src)
+  }
+  if first.has_prefix("pie") {
+    return parse_pie_diagram(src)
+  }
   let nodes : Array[ParsedNode] = []
   let edges : Array[ParsedEdge] = []
   let warnings : Array[String] = []
@@ -641,6 +652,7 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
           group: cur_group,
           stroke_width: 0.0,
           text_color: "",
+          data: [],
         })
       } else {
         for n in nodes {

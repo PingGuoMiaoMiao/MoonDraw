@@ -2,6 +2,14 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.23.0 — 2026-12
+
+- **PDF 图片**：新增 SVG data URI 矢量渲染（`pdf_svg.mbt`：rect / circle / ellipse / line / polyline / polygon / path（M/L/H/V/C/S/Q/T/A/Z）/ text，fill/stroke/stroke-width 与内联样式，viewBox 等比适配，translate/scale/rotate/matrix 变换及 `<g>` 继承）；CLI `pdf` 导出前异步下载远程 http(s) 图片（PNG / JPEG / SVG，15s 超时）转为 data URI 后嵌入，失败或不支持的格式回退占位框；库 API `scene_to_pdf` 保持纯同步。
+- **Mermaid 更多图类型**：新增 `erDiagram`（实体 / 关系 / 基数）、`gitGraph`（commit / branch / checkout / merge 生成提交节点与边）、`pie`（映射为 Chart 图形，标题作为 Text；`ParsedNode` 增加 `data` 载荷，Chart 布局 320×220）。
+- **路由通道优化**：`route_on_grid` 引入障碍边界 + 通道中线 + 端口的全局稀疏正交网格，Dijkstra 改用二叉堆，网格容量提升至 64 障碍 / 16384 网格点。
+- **安装包验证**：重新构建 `MoonDraw_0.23.0_x64-setup.exe`，并实测 NSIS 静默安装/卸载（`/S /NS /D=...` 安装 exit 0，生成 `moondraw-shell.exe` 与 `uninstall.exe`；卸载 exit 0，残留文件 0）；临时目录需要可写 TEMP。
+- 文档与测试：新增 SVG PDF 矢量、远程 data URI 辅助、Mermaid ER/gitGraph/pie、通道网格测试；js 201 / native 149 用例；更新 README、feature-gap、格式文档、kernel/shell README 与申报书。
+
 ## 0.22.0 — 2026-12
 
 - **PNG / PDF**：PNG 解码支持 Adam7 隔行（7 个 pass 反滤波与合成，覆盖 RGBA/调色板等既有色彩类型与位深），隔行 PNG 不再退化为占位框；保持 ASCII85+Flate 图像 XObject 与 RGBA SMask。

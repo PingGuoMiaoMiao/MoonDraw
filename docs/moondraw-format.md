@@ -57,7 +57,7 @@
 | `ellipse` | 椭圆 | — |
 | `text` | 纯文本 | — |
 | `parallelogram` `hexagon` `cylinder` `document` `circle` `triangle` `star` | 对应几何形 | — |
-| `image` | 图片（按框等比缩放，SVG `<image>` / Canvas；PDF 内嵌 JPEG / RGB·灰度 PNG data URI） | `text` = URL 或 `data:image/...` |
+| `image` | 图片（按框等比缩放，SVG `<image>` / Canvas；PDF 内嵌 JPEG / PNG（含 Adam7）/ SVG data URI，CLI `pdf` 会先把远程 http(s) URL 下载为 data URI） | `text` = URL 或 `data:image/...` |
 | `chart` | 柱状 / 折线 | `data` 数值；`text` 见下 |
 | `stroke` | 笔迹折线 | `data` = `[x0,y0,x1,y1,...]` |
 | `gantt` | 甘特条 | `start` `end` `lane` |

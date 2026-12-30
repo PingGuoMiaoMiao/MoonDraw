@@ -61,6 +61,7 @@ fn mk_ensure_node(
     group: 0,
     stroke_width: 0.0,
     text_color: "",
+    data: [],
   })
 }
 
@@ -475,6 +476,325 @@ fn parse_class_diagram(src : String) -> MermaidDoc {
       }
       None => ()
     }
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// erDiagram
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_entity_left(s : String) -> String {
+  let t = s.trim().to_owned()
+  if t.length() == 0 {
+    return ""
+  }
+  let cs = t.to_array()
+  if cs[0] == '"' {
+    let mut i = 1
+    while i < cs.length() && cs[i] != '"' {
+      i = i + 1
+    }
+    return mk_slice(cs, 1, i)
+  }
+  let (head, _) = mk_split_tokens_fwd(t)
+  head
+}
+
+///|
+fn mk_entity_right(s : String) -> String {
+  let t = s.trim().to_owned()
+  if t.length() == 0 {
+    return ""
+  }
+  let cs = t.to_array()
+  if cs[cs.length() - 1] == '"' {
+    let mut i = cs.length() - 2
+    while i >= 0 && cs[i] != '"' {
+      i = i - 1
+    }
+    if i >= 0 {
+      return mk_slice(cs, i + 1, cs.length() - 1)
+    }
+  }
+  let (_, tail) = mk_split_tokens_rev(t)
+  tail
+}
+
+///|
+fn parse_er_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let ops = ["--", ".."]
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("erdiagram") ||
+      lower.has_prefix("direction ") ||
+      lower.has_prefix("classdef") ||
+      lower.has_prefix("style ") ||
+      line == "}" {
+      continue
+    }
+    let (head, label) = mk_split_label(line)
+    let rel = mk_find_op(head, ops)
+    if line.contains("{") && rel is None {
+      let cut = match line.find("{") {
+        Some(p) => p
+        None => line.length()
+      }
+      let key = unquote(mk_entity_left(line[:cut].trim().to_owned()))
+      if key.length() > 0 {
+        mk_ensure_node(nodes, key, key, Rect)
+      }
+      continue
+    }
+    match rel {
+      Some((pos, end, op)) => {
+        let left_part = head[:pos].trim().to_owned()
+        let right_part = head[end:].trim().to_owned()
+        let lk = unquote(mk_entity_left(left_part))
+        let rk = unquote(mk_entity_right(right_part))
+        if lk.length() > 0 && rk.length() > 0 {
+          mk_ensure_node(nodes, lk, lk, Rect)
+          mk_ensure_node(nodes, rk, rk, Rect)
+          edges.push(ParsedEdge::{
+            from: lk,
+            to: rk,
+            label: unquote(label),
+            stroke: "",
+            dashed: op.contains(".."),
+            stroke_width: 0.0,
+            arrow_end: false,
+          })
+        }
+      }
+      None => ()
+    }
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// gitGraph
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_branch_head(heads : Map[String, String], name : String) -> String {
+  match heads.get(name) {
+    Some(v) => v
+    None => ""
+  }
+}
+
+///|
+fn mk_set_branch_head(
+  heads : Map[String, String],
+  name : String,
+  head : String,
+) -> Unit {
+  heads[name] = head
+}
+
+///|
+fn mk_git_quoted_id(line : String) -> String {
+  let lower = line.to_lower()
+  match lower.find("id:") {
+    Some(p) => {
+      let rest = line[p + 3:].to_owned()
+      match rest.find("\"") {
+        Some(q) => {
+          let after = rest[q + 1:].to_owned()
+          match after.find("\"") {
+            Some(r) => after[:r].to_owned()
+            None => ""
+          }
+        }
+        None => ""
+      }
+    }
+    None => ""
+  }
+}
+
+///|
+fn parse_gitgraph_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let heads : Map[String, String] = Map([])
+  let mut current_branch = "main"
+  let mut commit_no = 0
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("gitgraph") ||
+      lower.has_prefix("options") ||
+      lower.has_prefix("acctitle") ||
+      lower.has_prefix("accdescr") {
+      continue
+    }
+    if lower.has_prefix("commit") || lower.has_prefix("merge ") {
+      commit_no = commit_no + 1
+      let key = "c" + commit_no.to_string()
+      let is_merge = lower.has_prefix("merge ")
+      let text = if is_merge {
+        "merge " + line[6:].trim().to_owned()
+      } else {
+        let id = mk_git_quoted_id(line)
+        if id.length() > 0 {
+          id
+        } else {
+          current_branch + " #" + commit_no.to_string()
+        }
+      }
+      mk_ensure_node(nodes, key, text, Circle)
+      let cur = mk_branch_head(heads, current_branch)
+      if is_merge {
+        let target = line[6:].trim().to_owned()
+        let other = mk_branch_head(heads, target)
+        if cur.length() > 0 {
+          edges.push(ParsedEdge::{
+            from: cur,
+            to: key,
+            label: "",
+            stroke: "",
+            dashed: false,
+            stroke_width: 0.0,
+            arrow_end: true,
+          })
+        }
+        if other.length() > 0 && other != cur {
+          edges.push(ParsedEdge::{
+            from: other,
+            to: key,
+            label: "",
+            stroke: "",
+            dashed: false,
+            stroke_width: 0.0,
+            arrow_end: true,
+          })
+        }
+      } else if cur.length() > 0 {
+        edges.push(ParsedEdge::{
+          from: cur,
+          to: key,
+          label: "",
+          stroke: "",
+          dashed: false,
+          stroke_width: 0.0,
+          arrow_end: true,
+        })
+      }
+      mk_set_branch_head(heads, current_branch, key)
+      continue
+    }
+    if lower.has_prefix("branch ") {
+      let name = line[7:].trim().to_owned()
+      let cur = mk_branch_head(heads, current_branch)
+      mk_set_branch_head(heads, name, cur)
+      continue
+    }
+    if lower.has_prefix("checkout ") || lower.has_prefix("switch ") {
+      let offset = if lower.has_prefix("checkout ") { 9 } else { 7 }
+      let name = line[offset:].trim().to_owned()
+      if name.length() > 0 {
+        current_branch = name
+      }
+      continue
+    }
+    if lower.has_prefix("cherry-pick") || lower.has_prefix("tag ") {
+      continue
+    }
+    warnings.push("无法解析: " + line)
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// pie
+// ---------------------------------------------------------------------------
+
+///|
+fn parse_pie_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let labels : Array[String] = []
+  let values : Array[Double] = []
+  let mut title = ""
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("pie") {
+      let mut rest = line[3:].trim().to_owned()
+      if rest.to_lower().has_prefix("showdata") {
+        rest = rest[8:].trim().to_owned()
+      }
+      if rest.to_lower().has_prefix("title ") {
+        title = rest[6:].trim().to_owned()
+      }
+      continue
+    }
+    if lower.has_prefix("title ") {
+      title = line[6:].trim().to_owned()
+      continue
+    }
+    let (head, val_text) = mk_split_label(line)
+    let label = unquote(head.trim().to_owned()).trim().to_owned()
+    match parse_number(val_text.trim().to_owned()) {
+      Some(v) =>
+        if label.length() > 0 {
+          labels.push(label)
+          values.push(v)
+        }
+      None => warnings.push("无法解析: " + line)
+    }
+  }
+  if labels.length() > 0 {
+    let text = StringBuilder(capacity=32)
+    text.write_string("bar|")
+    for i = 0; i < labels.length(); i = i + 1 {
+      if i > 0 {
+        text.write_string("|")
+      }
+      text.write_string(labels[i].replace_all(old="|", new="/"))
+    }
+    if title.length() > 0 {
+      nodes.push(ParsedNode::{
+        key: "__title",
+        text: title,
+        kind: Text,
+        fill: "",
+        stroke: "",
+        group: 0,
+        stroke_width: 0.0,
+        text_color: "",
+        data: [],
+      })
+    }
+    nodes.push(ParsedNode::{
+      key: "__pie",
+      text: text.to_string(),
+      kind: Chart,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data: values,
+    })
   }
   MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
 }
