@@ -3,6 +3,18 @@
 // of "moving", "resizing" and "relabelling".
 
 ///|
+/// Set a shape's outline width; 0 restores the default 1.5.
+pub fn Shape::set_border_width(self : Shape, width : Double) -> Unit {
+  self.stroke_width = if width < 0.0 || width != width { 0.0 } else { width }
+}
+
+///|
+/// Set a shape's text colour; empty restores the default.
+pub fn Shape::set_text_color(self : Shape, color : String) -> Unit {
+  self.text_color = color
+}
+
+///|
 /// Move a shape to the given top-left position.
 pub fn Shape::place(self : Shape, x : Double, y : Double) -> Unit {
   self.x = x

@@ -386,6 +386,15 @@ pub fn parse_drawio(xml : String) -> Scene {
           },
         )
       }
+      let sw = drawio_style_get(cell.style, "strokeWidth")
+      match parse_number(sw) {
+        Some(w) => if w > 0.0 { s.set_border_width(w) }
+        None => ()
+      }
+      let fc = drawio_style_get(cell.style, "fontColor")
+      if fc.length() > 0 {
+        s.set_text_color(fc)
+      }
       id_map.push((cell.id, s.id))
     }
   }
@@ -493,6 +502,16 @@ fn drawio_style_for(s : Shape) -> String {
       b.write_string(s.stroke)
       b.write_string(";")
     }
+  }
+  if s.stroke_width > 0.0 && s.stroke_width == s.stroke_width {
+    b.write_string("strokeWidth=")
+    b.write_string(fmt(s.stroke_width))
+    b.write_string(";")
+  }
+  if s.text_color.length() > 0 {
+    b.write_string("fontColor=")
+    b.write_string(s.text_color)
+    b.write_string(";")
   }
   b.to_string()
 }

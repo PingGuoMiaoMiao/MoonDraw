@@ -210,7 +210,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Diamond => {
         let cx = center_x(s)
@@ -235,7 +237,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Ellipse => {
         b.write_string("<ellipse cx=\"")
@@ -250,7 +254,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Circle => {
         let r = mind(s.w, s.h) * 0.5
@@ -264,7 +270,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Triangle | Star => {
         let pts = match s.kind {
@@ -282,7 +290,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Parallelogram => {
         let k = s.w * 0.18
@@ -306,7 +316,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Hexagon => {
         let q = s.w * 0.25
@@ -330,7 +342,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Document => {
         let f = mind(s.w, s.h) * 0.22
@@ -358,7 +372,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Cylinder => {
         let ry = mind(s.h * 0.18, s.w * 0.2)
@@ -374,7 +390,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
         b.write_string("<ellipse cx=\"")
         b.write_string(fmt(center_x(s)))
         b.write_string("\" cy=\"")
@@ -387,7 +405,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Chart => {
         let n = s.data.length()
@@ -697,7 +717,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
       Image => {
         b.write_string("<image x=\"")
@@ -726,7 +748,9 @@ pub fn scene_to_svg_in(
         b.write_string(s.fill)
         b.write_string("\" stroke=\"")
         b.write_string(s.stroke)
-        b.write_string("\" stroke-width=\"1.5\"/>")
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(shape_stroke_width(s)))
+        b.write_string("\"/>")
       }
     }
     let draws_own_text = match s.kind {
@@ -745,10 +769,7 @@ pub fn scene_to_svg_in(
       b.write_string(
         "\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"'Microsoft YaHei', 'PingFang SC', sans-serif\" font-size=\"13\" fill=\"",
       )
-      match s.kind {
-        Text => b.write_string("#0070f3")
-        _ => b.write_string("#171717")
-      }
+      b.write_string(shape_text_color(s))
       b.write_string("\">")
       b.write_string(xml_escape(s.text))
       b.write_string("</text>")

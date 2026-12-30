@@ -488,7 +488,8 @@ fn pdf_draw_shape_body(
 ) -> Unit {
   let stroke = if s.stroke.length() > 0 { s.stroke } else { "#d4d4d4" }
   let fill = if s.fill.length() > 0 { s.fill } else { "#ffffff" }
-  b.write_string("1.5 w\n")
+  b.write_string(fmt(shape_stroke_width(s)))
+  b.write_string(" w\n")
   match s.kind {
     Chart => {
       pdf_draw_chart(b, bounds, page_h, s)
@@ -536,7 +537,6 @@ fn pdf_draw_shape_body(
     GanttBar => {
       pdf_set_fill(b, fill)
       pdf_set_stroke(b, stroke)
-      b.write_string("1.5 w\n")
       pdf_round_rect(b, bounds, page_h, s.x, s.y, s.w, s.h, 4.0)
       pdf_paint(b, fill, stroke)
       return
@@ -672,10 +672,7 @@ fn pdf_draw_shape_body(
     }
   }
   if s.text.length() > 0 {
-    let color = match s.kind {
-      Text => "#0070f3"
-      _ => "#171717"
-    }
+    let color = shape_text_color(s)
     pdf_text(
       b,
       bounds,

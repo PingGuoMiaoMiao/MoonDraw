@@ -473,3 +473,96 @@ test "mermaid operator styles and linkStyle stroke-width round-trip" {
   assert_eq(back.edges[2].stroke_width, 2.4)
   assert_false(back.edges[3].arrow_end)
 }
+
+///|
+test "shape stroke width and text color round-trip across formats" {
+  let sc = new_scene()
+  let s = add_shape(sc, Rect, 10.0, 20.0, 120.0, 60.0, "Hello")
+  s.set_border_width(3.0)
+  s.set_text_color("#ff0000")
+  let t = add_shape(sc, Text, 0.0, 0.0, 80.0, 30.0, "T")
+  assert_eq(shape_stroke_width(s), 3.0)
+  assert_eq(shape_text_color(s), "#ff0000")
+  // Defaults: 1.5 outline; Text defaults to blue, other kinds to dark grey.
+  assert_eq(shape_stroke_width(t), 1.5)
+  assert_eq(shape_text_color(t), "#0070f3")
+  t.set_text_color("#ff0000")
+  let plain = add_shape(sc, Round, 0.0, 100.0, 80.0, 40.0, "P")
+  assert_eq(shape_text_color(plain), "#171717")
+  // Negative widths fall back to the default via the 0 sentinel.
+  s.set_border_width(-4.0)
+  assert_eq(s.stroke_width, 0.0)
+  assert_eq(shape_stroke_width(s), 1.5)
+  s.set_border_width(3.0)
+  // JSON keeps the fields only when customised, and restores them.
+  let json = scene_to_json(sc)
+  assert_true(json.contains("\"strokeWidth\":3"))
+  assert_true(json.contains("\"textColor\":\"#ff0000\""))
+  match parse_json_text(json) {
+    Some(v) => {
+      let back = scene_from_json_val(v)
+      assert_eq(back.shapes[0].stroke_width, 3.0)
+      assert_eq(back.shapes[0].text_color, "#ff0000")
+      assert_eq(shape_stroke_width(back.shapes[0]), 3.0)
+      assert_eq(shape_text_color(back.shapes[0]), "#ff0000")
+      assert_eq(back.shapes[2].stroke_width, 0.0)
+      assert_eq(back.shapes[2].text_color, "")
+    }
+    None => fail("expected styled shape json to parse")
+  }
+  // SVG: custom outline width and text fill.
+  let svg = scene_to_svg(sc)
+  assert_true(svg.contains("stroke-width=\"3\""))
+  assert_true(svg.contains("fill=\"#ff0000\""))
+  // PDF content stream: 3 w outline and red text fill.
+  let pdf = scene_to_pdf(sc)
+  let content = pdf_test_content(pdf)
+  assert_true(content.contains("3 w\n"))
+  assert_true(content.contains("1 0 0 rg\n"))
+  // draw.io: style carries strokeWidth and fontColor, importer parses both.
+  let xml = scene_to_drawio(sc)
+  assert_true(xml.contains("strokeWidth=3"))
+  assert_true(xml.contains("fontColor=#ff0000"))
+  let dx = parse_drawio(xml)
+  assert_eq(dx.shapes[0].stroke_width, 3.0)
+  assert_eq(dx.shapes[0].text_color, "#ff0000")
+  assert_eq(dx.shapes[1].text_color, "#ff0000")
+  // Clipboard copies the style fields.
+  let cb = copy_selection(sc, [s.id])
+  let sc2 = new_scene()
+  let _ = paste_clipboard(sc2, cb, 5.0, 5.0)
+  assert_eq(sc2.shapes[0].stroke_width, 3.0)
+  assert_eq(sc2.shapes[0].text_color, "#ff0000")
+}
+
+///|
+test "mermaid node stroke-width and color round-trip" {
+  let src =
+    #|flowchart TD
+    #|  classDef hot fill:#ffeeee,stroke:#cc0000,stroke-width:3px,color:#ff0000
+    #|  A[开始] --> B[结束]
+    #|  class A hot
+    #|  style B fill:#eef,stroke:#00f,stroke-width: 2,color:#00aa00
+  let doc = parse_mermaid(src)
+  let sc = scene_from_mermaid(doc)
+  assert_eq(sc.shapes.length(), 2)
+  assert_eq(sc.shapes[0].stroke_width, 3.0)
+  assert_eq(sc.shapes[0].text_color, "#ff0000")
+  assert_eq(sc.shapes[1].stroke_width, 2.0)
+  assert_eq(sc.shapes[1].text_color, "#00aa00")
+  let out = scene_to_mermaid(sc)
+  assert_true(
+    out.contains(
+      "style N1 fill:#ffeeee,stroke:#cc0000,stroke-width:3,color:#ff0000",
+    ),
+  )
+  assert_true(
+    out.contains("style N2 fill:#eef,stroke:#00f,stroke-width:2,color:#00aa00"),
+  )
+  let back = parse_mermaid(out)
+  let sc2 = scene_from_mermaid(back)
+  assert_eq(sc2.shapes[0].stroke_width, 3.0)
+  assert_eq(sc2.shapes[0].text_color, "#ff0000")
+  assert_eq(sc2.shapes[1].stroke_width, 2.0)
+  assert_eq(sc2.shapes[1].text_color, "#00aa00")
+}

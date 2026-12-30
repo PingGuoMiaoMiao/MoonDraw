@@ -49,6 +49,8 @@ pub fn copy_selection(scene : Scene, ids : Array[Int32]) -> Clipboard {
           end: s.end,
           lane: s.lane,
           angle: s.angle,
+          stroke_width: s.stroke_width,
+          text_color: s.text_color,
         })
       None => ()
     }
@@ -104,6 +106,12 @@ pub fn paste_clipboard(
     }
     if s.angle != 0.0 {
       ns.set_angle(s.angle)
+    }
+    if s.stroke_width > 0.0 {
+      ns.set_border_width(s.stroke_width)
+    }
+    if s.text_color.length() > 0 {
+      ns.set_text_color(s.text_color)
     }
     if s.group != 0 {
       // first copy of this group gets a fresh id

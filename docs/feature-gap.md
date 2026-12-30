@@ -10,15 +10,15 @@
 | 分布 | 横/纵 | ✅ | — |
 | 层级 | 置顶/置底/上移/下移 | ✅ 4 种 | — |
 | 组合/解组 | ✅ | ✅ 组合 / 解组，成员同选中、同移动、画组框 | — |
-| 属性面板 | 样式/文本/排列/图层 | ✅ 几何/旋转/填充/描边/文本/连线（颜色/虚线/箭头/线宽/路径/锚点） | 节点级线宽/文字色可加 |
+| 属性面板 | 样式/文本/排列/图层 | ✅ 几何/旋转/填充/描边/描边线宽/文字颜色/文本/连线（颜色/虚线/箭头/线宽/路径/锚点） | — |
 | 多页 | ✅ 页面管理 | ✅ 标签页 | — |
 | 流程图模板 | ✅ | ✅ 插入菜单：流程图 / 组织结构 / 思维导图模板（`add_template`） | 更多模板可加 |
 | 思维导图 | ✅ 专用模式 | ✅ 缩进大纲 + mrtree 树布局 | — |
 | 甘特图 | ✅ 专用模式 | ✅ 时间轴 + 可选依赖箭头（第 4 列 `dep;dep`） | — |
 | 白板/手绘 | ✅ 画笔 | ✅ 笔迹折线 + Chaikin 平滑 | — |
-| Mermaid | ✅ 导入+编辑 | ✅ 导入 + 导出（往返，含子图分组、fill/stroke 样式、`linkStyle` stroke/dasharray/stroke-width、`-.->`/`==>`/`---` 运算符样式）+ 自动布局 | 节点 `color`/`stroke-width` 与其它图类型待补 |
+| Mermaid | ✅ 导入+编辑 | ✅ 导入 + 导出（往返，含子图分组、fill/stroke/stroke-width/color 节点样式、`linkStyle` stroke/dasharray/stroke-width、`-.->`/`==>`/`---` 运算符样式）+ 自动布局 | 其它图类型待补 |
 | 图片插入 | ✅ | ✅ 插入本地图片（data URI / URL），Canvas / SVG / draw.io 绘制/往返；PDF 内嵌 JPEG 与非隔行 PNG（灰度/RGB/RGBA/调色板，1/2/4/8/16-bit，RGBA 带 SMask） | 隔行 PNG / SVG / 远程 URL 仍占位 |
-| 导出 | PNG/SVG/PDF/JSON/drawio | ✅ PNG/SVG/JSON/PDF/drawio（PDF 内容流 Flate 压缩、旋转矩阵、边样式/路由/线宽/锚点与完整 PNG/JPEG 嵌入；drawio 支持组容器、边样式/路由/锚点/线宽与图片，跳过图表/甘特/笔迹） | drawio 图表/甘特/笔迹近似 |
+| 导出 | PNG/SVG/PDF/JSON/drawio | ✅ PNG/SVG/JSON/PDF/drawio（PDF 内容流 Flate 压缩、旋转矩阵、边样式/路由/线宽/锚点与完整 PNG/JPEG 嵌入；drawio 支持节点样式（含 strokeWidth/fontColor）、组容器、边样式/路由/锚点/线宽与图片，跳过图表/甘特/笔迹） | drawio 图表/甘特/笔迹近似 |
 | 撤销/重做 | ✅ | ✅（每个标签独立保留撤销/重做栈） | — |
 | 演示模式 | ✅ | ✅ 底栏「演示」隐藏全部界面，Esc 退出 | — |
 | 触摸 / 触控笔 | ✅ | ✅ 单指触摸映射鼠标事件（拖拽/框选/绘制） | 多指手势待补 |

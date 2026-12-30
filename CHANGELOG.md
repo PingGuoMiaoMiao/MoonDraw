@@ -2,6 +2,12 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.21.0 — 2026-12
+
+- **图形样式**：`Shape` 新增 `strokeWidth`（描边宽度，缺省 1.5）与 `textColor`（文字颜色，缺省 `#171717`，`Text` 为 `#0070f3`）；新增 `set_border_width` / `set_text_color` 与 `shape_stroke_width` / `shape_text_color`；JSON / 剪贴板 / Canvas / SVG / PDF / draw.io（`strokeWidth` / `fontColor`）/ Mermaid（节点 `style` / `classDef` 的 `stroke-width` 与 `color`）全链路读写；属性面板「外观」新增线宽与文字颜色输入。
+- **Tauri 安装包**：补 `shell/tauri/package-lock.json`，用 `@tauri-apps/cli` 2.13.1 执行 `tauri build --bundles nsis`（自动下载 NSIS 3.13 与 nsis_tauri_utils 0.6.1），生成 `shell/tauri/src-tauri/target/release/bundle/nsis/MoonDraw_0.21.0_x64-setup.exe`（约 37.9 MiB）；应用标识改为 `com.moondraw.desktop`，版本号同步 0.21.0。
+- 文档与测试：新增内核测试覆盖图形样式跨格式往返与 Mermaid 节点样式；e2e 新增 Y1-Y4（共 136 条断言）；更新 README、`docs/feature-gap.md`、`docs/moondraw-format.md`、`src/kernel/README.md` 与 `shell/README.md`。
+
 ## 0.20.0 — 2026-12
 
 - **连线路由增强**：`Edge` 新增 `strokeWidth` / `routing`（正交 / 直线 / 曲线）/ `fromPort` / `toPort`（自动或上右下左锚点），属性面板可调；SVG / Canvas / PDF（含压缩）/ draw.io / 剪贴板 / JSON 全链路；Mermaid 支持 `-.->` / `==>` / `---` 运算符与 `linkStyle` 的 `stroke-width`；draw.io 导出 `curved` / `edgeStyle=none` / `exitX`… / `strokeWidth`。

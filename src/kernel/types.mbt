@@ -50,6 +50,10 @@ pub(all) struct Shape {
   mut lane : Int32
   /// Rotation in degrees, clockwise, about the shape centre. 0 = upright.
   mut angle : Double
+  /// Outline width; 0 means the default 1.5.
+  mut stroke_width : Double
+  /// Text colour; empty means the default (#171717, or #0070f3 for Text).
+  mut text_color : String
 }
 
 ///|

@@ -213,6 +213,15 @@
                   <input id="p-stroke" type="color" /><span>描边</span>
                 </label>
               </div>
+              <div class="row" style="margin-top:8px;align-items:center">
+                <label class="swatch" title="描边宽度">
+                  <span>线宽</span>
+                  <input id="p-stroke-width" type="number" step="0.5" min="0.5" max="12" style="width:54px" />
+                </label>
+                <label class="swatch" title="文字颜色">
+                  <input id="p-text-color" type="color" /><span>文字</span>
+                </label>
+              </div>
             </section>
 
             <section class="panel-sec" id="panel-text">
@@ -444,6 +453,8 @@
         h: document.getElementById("p-h"),
         fill: document.getElementById("p-fill"),
         stroke: document.getElementById("p-stroke"),
+        strokeWidth: document.getElementById("p-stroke-width"),
+        textColor: document.getElementById("p-text-color"),
         label: document.getElementById("p-text"),
         kindText: document.getElementById("p-kind"),
       };
@@ -494,7 +505,7 @@
           panel.h.value = data.h;
           panel.angle.value = data.angle || 0;
           panel.fill.value = data.fill || "#ffffff";
-          panel.stroke.value = data.stroke || "#d4d4d4";
+          panel.stroke.value = data.stroke || "#d4d4d4"; panel.strokeWidth.value = data.strokeWidth || 1.5; panel.textColor.value = data.textColor || "#171717";
           panel.label.value = data.text || "";
         } else if (data.kind === "multi") {
           panel.label.value = "";
@@ -537,6 +548,8 @@
       panel.h.addEventListener("change", commitGeom("h", panel.h));
       panel.fill.addEventListener("input", () => ui_set_paint("fill", panel.fill.value));
       panel.stroke.addEventListener("input", () => ui_set_paint("stroke", panel.stroke.value));
+      panel.strokeWidth.addEventListener("change", () => { lastPanelJson = null; ui_set_shape_style("strokeWidth", panel.strokeWidth.value); });
+      panel.textColor.addEventListener("input", () => { lastPanelJson = null; ui_set_shape_style("textColor", panel.textColor.value); });
       panel.label.addEventListener("change", () => ui_set_shape_text(panel.label.value));
 
       panel.angle.addEventListener("change", () => {

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MoonDraw",
-  "version": "0.1.0",
-  "identifier": "com.moondraw.app",
+  "version": "0.21.0",
+  "identifier": "com.moondraw.desktop",
   "build": {
     "frontendDist": "../../../dist"
   },

@@ -4,9 +4,9 @@
 
 ## 能力
 
-- 文档模型：`Shape` / `Edge` / `Scene` / `View`，含 12 种图形（含 `Triangle` / `Star`）、连线样式（`stroke` / `dashed` / `arrow_start` / `arrow_end` / `stroke_width` / `routing` / `from_port` / `to_port`）与图表 / 甘特 / 笔迹 / 图片载荷。
-- 输入：Mermaid flowchart 解析（含 `[/平行四边形/]`、`{{六边形}}`、`[(圆柱)]`、`(((圆)))`，以及 `subgraph` 分组、`style` / `classDef` / `class` 的 fill/stroke、`linkStyle` 的 stroke/stroke-dasharray/stroke-width、`-.->`/`==>`/`---` 边运算符）、draw.io XML（`parse_drawio`，含组容器、边样式/路由/锚点/线宽与图片）、缩进大纲、项目依赖图、CSV 图表（单系列 / 多系列）、甘特（可带依赖列）、白板笔迹与图片（`Image`，URL / data URI）。
-- 输出：`scene_to_mermaid` / `scene_to_mermaid_dir`（Mermaid 往返，含子图、样式、linkStyle 与边运算符）、`scene_to_svg` / `scene_to_svg_in`（SVG，含 `<image>`、边样式/箭头/曲线/锚点/线宽）、`scene_to_pdf`（纯 MoonBit 矢量 PDF：内容流 ASCII85+Flate 压缩、旋转矩阵、边样式/曲线与 JPEG/PNG 图片 XObject，RGBA 带 SMask）、`scene_to_drawio`（draw.io XML，含组容器、边样式/路由/锚点/线宽与 `shape=image`）、`scene_to_json` / `parse_json_text` / `scene_from_json_val`（`.moondraw` JSON）；内置模板 `add_template`（flow / org / mindmap）；图表辅助 `chart_labels` / `chart_series_names` / `chart_value` / `chart_to_csv` / `chart_color`。
+- 文档模型：`Shape` / `Edge` / `Scene` / `View`，含 12 种图形（含 `Triangle` / `Star`）、图形样式（`stroke_width` / `text_color`，有效值见 `shape_stroke_width` / `shape_text_color`）、连线样式（`stroke` / `dashed` / `arrow_start` / `arrow_end` / `stroke_width` / `routing` / `from_port` / `to_port`）与图表 / 甘特 / 笔迹 / 图片载荷。
+- 输入：Mermaid flowchart 解析（含 `[/平行四边形/]`、`{{六边形}}`、`[(圆柱)]`、`(((圆)))`，以及 `subgraph` 分组、`style` / `classDef` / `class` 的 fill/stroke/stroke-width/color、`linkStyle` 的 stroke/stroke-dasharray/stroke-width、`-.->`/`==>`/`---` 边运算符）、draw.io XML（`parse_drawio`，含组容器、节点描边宽度/文字色、边样式/路由/锚点/线宽与图片）、缩进大纲、项目依赖图、CSV 图表（单系列 / 多系列）、甘特（可带依赖列）、白板笔迹与图片（`Image`，URL / data URI）。
+- 输出：`scene_to_mermaid` / `scene_to_mermaid_dir`（Mermaid 往返，含子图、fill/stroke/stroke-width/color 样式、linkStyle 与边运算符）、`scene_to_svg` / `scene_to_svg_in`（SVG，含 `<image>`、图形描边宽度/文字色、边样式/箭头/曲线/锚点/线宽）、`scene_to_pdf`（纯 MoonBit 矢量 PDF：内容流 ASCII85+Flate 压缩、旋转矩阵、边样式/曲线与 JPEG/PNG 图片 XObject，RGBA 带 SMask）、`scene_to_drawio`（draw.io XML，含组容器、节点 strokeWidth/fontColor、边样式/路由/锚点/线宽与 `shape=image`）、`scene_to_json` / `parse_json_text` / `scene_from_json_val`（`.moondraw` JSON）；内置模板 `add_template`（flow / org / mindmap）；图表辅助 `chart_labels` / `chart_series_names` / `chart_value` / `chart_to_csv` / `chart_color`。
 - 路由：`route_edge` 处理 `Edge.via` 折点、直线/曲线路由、固定端口锚点、平行边分散与避障（`geom.mbt`）；基准 `kernel_bench`。
 
 ## 最小用法

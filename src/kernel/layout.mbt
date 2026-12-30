@@ -92,6 +92,12 @@ fn apply_parsed_node_style(s : Shape, nd : ParsedNode) -> Unit {
   if fill != s.fill || stroke != s.stroke {
     s.restyle(fill, stroke)
   }
+  if nd.stroke_width > 0.0 {
+    s.set_border_width(nd.stroke_width)
+  }
+  if nd.text_color.length() > 0 {
+    s.set_text_color(nd.text_color)
+  }
 }
 
 ///|

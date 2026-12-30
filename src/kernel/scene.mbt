@@ -57,6 +57,8 @@ pub fn add_shape(
     end: 0.0,
     lane: 0,
     angle: 0.0,
+    stroke_width: 0.0,
+    text_color: "",
   }
   scene.next_id = scene.next_id + 1
   scene.shapes.push(s)
@@ -98,6 +100,29 @@ pub fn edge_color(e : Edge) -> String {
     e.stroke
   } else {
     "#a3a3a3"
+  }
+}
+
+///|
+/// Effective shape outline width (default 1.5).
+pub fn shape_stroke_width(s : Shape) -> Double {
+  if s.stroke_width > 0.0 {
+    s.stroke_width
+  } else {
+    1.5
+  }
+}
+
+///|
+/// Effective shape text colour (default #171717, or #0070f3 for Text).
+pub fn shape_text_color(s : Shape) -> String {
+  if s.text_color.length() > 0 {
+    s.text_color
+  } else {
+    match s.kind {
+      Text => "#0070f3"
+      _ => "#171717"
+    }
   }
 }
 
@@ -324,6 +349,15 @@ pub fn scene_to_json(scene : Scene) -> String {
     if s.angle != 0.0 && s.angle == s.angle {
       b.write_string(",\"angle\":")
       b.write_string(s.angle.to_string())
+    }
+    if s.stroke_width > 0.0 && s.stroke_width == s.stroke_width {
+      b.write_string(",\"strokeWidth\":")
+      b.write_string(s.stroke_width.to_string())
+    }
+    if s.text_color.length() > 0 {
+      b.write_string(",\"textColor\":\"")
+      b.write_string(json_escape(s.text_color))
+      b.write_string("\"")
     }
     if (s.start != 0.0 || s.end != 0.0) && s.start == s.start && s.end == s.end {
       b.write_string(",\"start\":")
@@ -723,6 +757,14 @@ pub fn scene_from_json_val(root : JVal) -> Scene {
         let ang = jnum(jobj_get(sv, "angle"))
         if ang != 0.0 && ang == ang {
           s.set_angle(ang)
+        }
+        let ssw = jnum(jobj_get(sv, "strokeWidth"))
+        if ssw > 0.0 && ssw == ssw {
+          s.set_border_width(ssw)
+        }
+        let stc = jstr(jobj_get(sv, "textColor"))
+        if stc.length() > 0 {
+          s.set_text_color(stc)
         }
         let st = jnum(jobj_get(sv, "start"))
         let en = jnum(jobj_get(sv, "end"))

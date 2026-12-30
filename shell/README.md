@@ -5,7 +5,7 @@
 | 方案 | 产物 | 体积 | 前提 | 本机验证 |
 | --- | --- | --- | --- | --- |
 | `launcher/`（已交付） | `MoonDraw.exe` | 460 KiB（内含 218 KB 前端） | 目标机有 Edge 或 Chrome（Win10/11 默认有） | 构建、内嵌、解包、浏览器解析全部验证；窗口弹出受沙箱限制，见下 |
-| `tauri/`（已构建 release exe） | `src-tauri/target/release/moondraw-shell.exe`（安装包未打） | 42.4 MB | Rust 1.95+、WebView2 运行时、依赖下载 | ✅ 通过 rsproxy 镜像拉取 379 个 crate，`cargo build --release` 成功，启动 3 秒后进程存活 |
+| `tauri/`（已出 NSIS 安装包） | `src-tauri/target/release/moondraw-shell.exe`；`bundle/nsis/MoonDraw_0.21.0_x64-setup.exe` | 42.4 MB exe / 37.9 MiB 安装包 | Rust 1.95+、Node/npm、WebView2 运行时、依赖下载 | ✅ 通过 rsproxy 镜像拉取 379 个 crate，`cargo build --release` 成功，启动 3 秒后进程存活；`@tauri-apps/cli` 2.13.1 + NSIS 3.13 成功生成安装包 |
 
 ## launcher：零依赖便携壳
 
@@ -42,19 +42,27 @@ dist\MoonDraw.exe --dump-html # 把内嵌前端释放到同目录
 3. **`FreeConsole` 之后的继承句柄是死的**，子进程会误判；改为 GUI 子系统 + 给子进程空 stdio。
 4. **全新 profile 的 Edge 会停在白页**（标题一直是 URL）；写 `First Run` 标记 + `--disable-features=msEdgeFirstRunExperience,msEdgeWelcomePage` 解决。
 
-## tauri：正式壳（已构建 release exe）
+## tauri：正式壳（release exe + NSIS 安装包）
 
 前端零改动——Tauri 只是把仓库根目录的 `dist/index.html` 塞进 WebView2。
 
 ```powershell
 pwsh -NoProfile -File ../../tools/build-exe.ps1   # 先生成根 dist/index.html
-$env:CARGO_SOURCE_CRATES_IO_REPLACE_WITH = 'rsproxy-sparse'
-$env:CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY = 'sparse+https://rsproxy.cn/index/'
-cd src-tauri
-cargo build --release
+cd shell/tauri
+npm install --registry https://registry.npmmirror.com   # 或官方源；锁定在 package-lock.json
+npx tauri build --bundles nsis
 ```
 
-本机已构建：`src-tauri/target/release/moondraw-shell.exe`（42.4 MB，profile 使用 `codegen-units = 16` / `lto = false` 以缩短链接时间）；启动 3 秒后进程保持存活（窗口交互需桌面环境人工确认）。安装包（`tauri build` / NSIS）需要 `npm` 与 `@tauri-apps/cli`，本机未安装 npm，未生成安装包。
+若环境变量 `PATH` 里没有 npm（如某些非交互子进程），可直接用 Node 调 CLI：
+
+```powershell
+$env:CARGO_SOURCE_CRATES_IO_REPLACE_WITH = 'rsproxy-sparse'
+$env:CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY = 'sparse+https://rsproxy.cn/index/'
+cd shell/tauri
+node node_modules/@tauri-apps/cli/tauri.js build --bundles nsis
+```
+
+本机已构建：`src-tauri/target/release/moondraw-shell.exe`（42.4 MB，profile 使用 `codegen-units = 16` / `lto = false` 以缩短链接时间）与 `src-tauri/target/release/bundle/nsis/MoonDraw_0.21.0_x64-setup.exe`（37.93 MiB / 39,776,485 字节）。`tauri build` 首次会从 GitHub Releases 下载 NSIS 3.13 与 `nsis_tauri_utils` 0.6.1（带哈希校验），再调用 `makensis` 产出安装包。release exe 启动 3 秒后进程保持存活（窗口交互需桌面环境人工确认）；NSIS 安装包的完整安装/卸载流程也需桌面环境人工确认。
 
 修复与踩坑记录：
 
@@ -62,4 +70,6 @@ cargo build --release
 2. 生成 `icons/icon.ico`（32×32 32bpp DIB）；
 3. `Cargo.lock` 固定 `cargo-platform 0.3.3`（0.3.5 要求 rustc 1.97，本机为 1.95）；
 4. crates.io 直连超时，使用 `rsproxy.cn` 稀疏索引镜像拉取依赖；
-5. 原 release profile 的 fat LTO 链接超过 20 分钟仍无结果，改为 `lto = false` 后构建很快完成。
+5. 原 release profile 的 fat LTO 链接超过 20 分钟仍无结果，改为 `lto = false` 后构建很快完成；
+6. 应用标识原为 `com.moondraw.app`，tauri CLI 警告 `.app` 后缀与 macOS 应用包扩展名冲突，改为 `com.moondraw.desktop`；
+7. `shell/tauri/package.json`、`tauri.conf.json` 与 `src-tauri/Cargo.toml` 版本号同步为 `0.21.0`，`package-lock.json` 锁定 `@tauri-apps/cli` 2.13.1。

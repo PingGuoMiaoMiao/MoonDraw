@@ -892,6 +892,32 @@ try {
   $presentOff = Js '!document.body.classList.contains("present")'
   Assert 'X9 Esc 退出演示模式' ($presentOff -eq $true) "off=$presentOff"
 
+  # ------------------------- Y shape style (stroke width / text color)
+  Js 'ui_new_doc()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js 'document.querySelector("[data-tool=rect]").click()' | Out-Null
+  Start-Sleep -Milliseconds 120
+  Drag (Scr 120 140) (Scr 260 220)
+  Start-Sleep -Milliseconds 250
+  Js 'ui_set_tool("select")' | Out-Null
+  Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));const s=d.docs[d.active].scene.shapes[0];ui_select_ids(String(s.id));})()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js '(function(){const w=document.getElementById("p-stroke-width"); w.value="3.5"; w.dispatchEvent(new Event("change")); const c=document.getElementById("p-text-color"); c.value="#00aa00"; c.dispatchEvent(new Event("input"));})()' | Out-Null
+  Start-Sleep -Milliseconds 500
+  $ys = (Doc).shapes[0]
+  Assert 'Y1 面板改描边宽度与文字颜色' ([double]$ys.strokeWidth -eq 3.5 -and $ys.textColor -eq '#00aa00') "width=$($ys.strokeWidth) color=$($ys.textColor)"
+  $yp = (Js 'ui_selection_panel()') | ConvertFrom-Json
+  Assert 'Y2 面板回显形状样式字段' ([double]$yp.strokeWidth -eq 3.5 -and $yp.textColor -eq '#00aa00') "width=$($yp.strokeWidth) color=$($yp.textColor)"
+  $yw = Js 'document.getElementById("p-stroke-width").value'
+  $yc = Js 'document.getElementById("p-text-color").value'
+  Assert 'Y3 DOM 输入框已同步样式值' ($yw -eq '3.5' -and $yc -eq '#00aa00') "w=$yw c=$yc"
+  Js 'ui_undo()' | Out-Null
+  Js 'ui_undo()' | Out-Null
+  Start-Sleep -Milliseconds 350
+  $yu = (Doc).shapes[0]
+  $yuProps = @($yu.PSObject.Properties.Name)
+  Assert 'Y4 撤销恢复默认样式' (($yuProps -notcontains 'strokeWidth') -and ($yuProps -notcontains 'textColor')) ("props=" + ($yuProps -join ','))
+
   Write-Host ""
   if ($script:failures -eq 0) { Write-Host "ALL PASS" } else { Write-Host "FAILURES: $($script:failures)" }
 

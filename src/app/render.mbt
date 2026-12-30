@@ -318,10 +318,10 @@ pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
   let w = s.w * v.zoom
   let h = s.h * v.zoom
   ffi_set_dash(ctx, false)
-  ffi_set_line_width(ctx, 1.5)
+  ffi_set_line_width(ctx, @k.shape_stroke_width(s))
   match s.kind {
     @k.Text => {
-      ffi_set_fill(ctx, "#0070f3")
+      ffi_set_fill(ctx, @k.shape_text_color(s))
       set_font(ctx, 14.0 * v.zoom, "500")
       ffi_set_text_align(ctx, "center")
       ffi_fill_text(ctx, s.text, x + w * 0.5, y + h * 0.5)
@@ -442,7 +442,7 @@ pub fn draw_shape(ctx : Ctx, v : @k.View, s : @k.Shape) -> Unit {
     }
   }
   if s.text.length() > 0 {
-    ffi_set_fill(ctx, "#171717")
+    ffi_set_fill(ctx, @k.shape_text_color(s))
     set_font(ctx, 13.0 * v.zoom, "400")
     ffi_set_text_align(ctx, "center")
     ffi_fill_text(ctx, s.text, x + w * 0.5, y + h * 0.5)

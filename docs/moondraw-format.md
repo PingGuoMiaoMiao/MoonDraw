@@ -40,6 +40,8 @@
 | `w` `h` | number | 否 | 尺寸 |
 | `text` | string | 否 | 显示文本；`chart` 有特殊编码，见下 |
 | `fill` `stroke` | string | 否 | `#rrggbb` |
+| `strokeWidth` | number | **是** | 描边宽度；缺省（0 或缺省）为 `1.5` |
+| `textColor` | string | **是** | 文字颜色 `#rrggbb`；缺省为 `#171717`（`text` 图形为 `#0070f3`） |
 | `group` | number | **是** | 编组 id，0 或缺省表示未编组 |
 | `data` | number[] | **是** | 载荷：图表数值序列 / 笔迹折线 |
 | `start` `end` | number | **是** | 甘特条的时间区间 |
@@ -101,7 +103,7 @@
 ## 兼容性约定
 
 - **未知字段**：读取时忽略，不会报错。
-- **缺失的可选字段**：取默认值（Shape 的 `group`=0、`data`=[]、`start`/`end`=0；Edge 的 `via`=[]、`stroke`=""、`dashed`=false、`arrowStart`=false、`arrowEnd`=true、`strokeWidth`=1.6、`routing`=orthogonal、`fromPort`/`toPort` 自动）。
+- **缺失的可选字段**：取默认值（Shape 的 `group`=0、`data`=[]、`start`/`end`=0、`strokeWidth`=1.5、`textColor` 默认；Edge 的 `via`=[]、`stroke`=""、`dashed`=false、`arrowStart`=false、`arrowEnd`=true、`strokeWidth`=1.6、`routing`=orthogonal、`fromPort`/`toPort` 自动）。
 - **NaN / Infinity**：写入时跳过，读取时视为缺失。这是为了处理「字段不存在 → `Number(undefined)` → NaN」的情况。
 - **版本**：当前格式没有显式版本号。字段只增不减；破坏性变更会改用新的存储键名。
 

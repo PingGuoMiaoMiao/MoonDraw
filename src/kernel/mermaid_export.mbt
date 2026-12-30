@@ -111,6 +111,22 @@ fn mermaid_shape_style_props(s : Shape) -> String {
     }
     b.write_string("stroke:")
     b.write_string(s.stroke)
+    first = false
+  }
+  if s.stroke_width > 0.0 && s.stroke_width == s.stroke_width {
+    if !first {
+      b.write_string(",")
+    }
+    b.write_string("stroke-width:")
+    b.write_string(s.stroke_width.to_string())
+    first = false
+  }
+  if s.text_color.length() > 0 {
+    if !first {
+      b.write_string(",")
+    }
+    b.write_string("color:")
+    b.write_string(s.text_color)
   }
   b.to_string()
 }

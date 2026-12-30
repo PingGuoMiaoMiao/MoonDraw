@@ -1,9 +1,9 @@
 // Mermaid flowchart import.
 //
-// Only the subset that maps onto editable nodes is handled: node shapes, node
-// text, and directed/undirected links with optional labels. Styling, subgraphs,
-// click handlers and class definitions are skipped — an editor wants a graph,
-// not a painted picture.
+// Maps the subset that corresponds to editable nodes: node shapes and text,
+// style/classDef fill/stroke/stroke-width/color, subgraphs, linkStyle and
+// directed/undirected links with optional labels. Click handlers and other
+// directives are skipped — an editor wants a graph, not a painted picture.
 
 ///|
 pub(all) enum Direction {
@@ -30,6 +30,8 @@ pub struct ParsedNode {
   mut fill : String
   mut stroke : String
   mut group : Int32
+  mut stroke_width : Double
+  mut text_color : String
 }
 
 ///|
@@ -343,6 +345,19 @@ fn style_prop(props : String, key : String) -> String {
 }
 
 ///|
+/// Parse a `stroke-width` style property, stripping an optional `px` suffix.
+fn style_width(props : String) -> Double {
+  let width_text = style_prop(props, "stroke-width")
+    .replace_all(old="px", new="")
+    .trim()
+    .to_owned()
+  match parse_number(width_text) {
+    Some(w) => if w > 0.0 { w } else { 0.0 }
+    None => 0.0
+  }
+}
+
+///|
 fn split_first_word(s : String) -> (String, String) {
   let t = s.trim().to_owned()
   let cs = t.to_array()
@@ -450,9 +465,9 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   let warnings : Array[String] = []
   let mut direction = TopDown
   let mut seen_header = false
-  let class_defs : Array[(String, String, String)] = []
+  let class_defs : Array[(String, String, String, Double, String)] = []
   let class_assign : Array[(String, String)] = []
-  let direct_styles : Array[(String, String, String)] = []
+  let direct_styles : Array[(String, String, String, Double, String)] = []
   let link_styles : Array[(Int32, String, Bool, Double)] = []
   let group_stack : Array[Int32] = []
   let mut next_group = 1
@@ -514,7 +529,13 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
       let (cls, props) = split_first_word(line[8:].to_owned())
       if cls.length() > 0 {
         class_defs.push(
-          (cls, style_prop(props, "fill"), style_prop(props, "stroke")),
+          (
+            cls,
+            style_prop(props, "fill"),
+            style_prop(props, "stroke"),
+            style_width(props),
+            style_prop(props, "color"),
+          ),
         )
       }
       continue
@@ -535,7 +556,13 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
       let (key, props) = split_first_word(line[6:].trim().to_owned())
       if key.length() > 0 {
         direct_styles.push(
-          (key, style_prop(props, "fill"), style_prop(props, "stroke")),
+          (
+            key,
+            style_prop(props, "fill"),
+            style_prop(props, "stroke"),
+            style_width(props),
+            style_prop(props, "color"),
+          ),
         )
       }
       continue
@@ -600,6 +627,8 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
           fill: "",
           stroke: "",
           group: cur_group,
+          stroke_width: 0.0,
+          text_color: "",
         })
       } else {
         for n in nodes {
@@ -655,6 +684,8 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   for n in nodes {
     let mut fill = ""
     let mut stroke = ""
+    let mut stroke_width = 0.0
+    let mut text_color = ""
     for ca in class_assign {
       if ca.0 == n.key {
         for cd in class_defs {
@@ -664,6 +695,12 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
             }
             if cd.2.length() > 0 {
               stroke = cd.2
+            }
+            if cd.3 > 0.0 {
+              stroke_width = cd.3
+            }
+            if cd.4.length() > 0 {
+              text_color = cd.4
             }
           }
         }
@@ -677,10 +714,18 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
         if ds.2.length() > 0 {
           stroke = ds.2
         }
+        if ds.3 > 0.0 {
+          stroke_width = ds.3
+        }
+        if ds.4.length() > 0 {
+          text_color = ds.4
+        }
       }
     }
     n.fill = fill
     n.stroke = stroke
+    n.stroke_width = stroke_width
+    n.text_color = text_color
   }
   MermaidDoc::{ direction, nodes, edges, warnings, }
 }

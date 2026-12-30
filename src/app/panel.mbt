@@ -68,6 +68,11 @@ pub fn selection_panel_json() -> String {
       b.write_string("\"")
       b.write_string(",\"angle\":")
       b.write_string(s.angle.to_int().to_string())
+      b.write_string(",\"strokeWidth\":")
+      b.write_string(@k.shape_stroke_width(s).to_string())
+      b.write_string(",\"textColor\":\"")
+      b.write_string(@k.shape_text_color(s))
+      b.write_string("\"")
       // Charts and gantt bars carry editable payloads.
       match s.kind {
         @k.Chart => {
@@ -174,6 +179,29 @@ pub fn ui_set_shape_text(text : String) -> Unit {
     Some(s) => {
       snapshot()
       s.set_text(text)
+      persist()
+      render_all()
+    }
+    None => ()
+  }
+}
+
+///|
+/// Edit shape-level style fields: `strokeWidth` (number text) or `textColor`.
+#export_name("ui_set_shape_style")
+pub fn ui_set_shape_style(field : String, value : String) -> Unit {
+  match selected_one() {
+    Some(s) => {
+      snapshot()
+      match field {
+        "strokeWidth" =>
+          match @k.parse_number(value) {
+            Some(w) => s.set_border_width(w)
+            None => ()
+          }
+        "textColor" => if value.length() > 0 { s.set_text_color(value) }
+        _ => ()
+      }
       persist()
       render_all()
     }

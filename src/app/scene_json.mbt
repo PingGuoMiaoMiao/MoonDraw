@@ -49,6 +49,20 @@ pub fn scene_from_json(root : JsValue) -> @k.Scene {
       let lane = ffi_num(ffi_get(o, "lane"))
       s.set_span(st, en, if is_finite(lane) { lane.to_int() } else { 0 })
     }
+    let swv = ffi_get(o, "strokeWidth")
+    if !ffi_is_null(swv) {
+      let sw = ffi_num(swv)
+      if is_finite(sw) && sw > 0.0 {
+        s.set_border_width(sw)
+      }
+    }
+    let tcv = ffi_get(o, "textColor")
+    if !ffi_is_null(tcv) {
+      let tc = ffi_str(tcv)
+      if tc.length() > 0 {
+        s.set_text_color(tc)
+      }
+    }
     if id > max_id {
       max_id = id
     }
