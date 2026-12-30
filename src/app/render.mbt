@@ -76,7 +76,7 @@ pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
       ffi_set_dash(ctx, e.dashed)
       if @k.edge_routing(e) == "curve" {
         let last_pt = pts[pts.length() - 1]
-        let (c1, c2) = @k.edge_bezier_controls(pts[0], last_pt)
+        let (c1, c2) = @k.edge_curve_controls(e, pts[0], last_pt)
         ffi_begin_path(ctx)
         ffi_move_to(ctx, @k.sx(v, pts[0].0), @k.sy(v, pts[0].1))
         ffi_bezier_to(

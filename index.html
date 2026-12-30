@@ -83,6 +83,7 @@
       <!-- ----------------------------------------------------------- work -->
       <div class="work">
         <aside class="rail" role="group" aria-label="工具">
+          <button class="rail-toggle" id="rail-toggle" title="折叠图库" aria-label="折叠图库">«</button>
           <div class="rail-group">基础</div>
           <button class="rail-btn active" data-tool="select" title="选择 (V)">
             <span class="ico">↖</span><span class="lbl">选择</span>
@@ -372,6 +373,24 @@
       });
 
       boot();
+
+      // ------------------------------------------------- collapsible tool rail
+      const railEl = document.querySelector(".rail");
+      const railToggle = document.getElementById("rail-toggle");
+      const setRailCollapsed = (collapsed) => {
+        railEl.classList.toggle("collapsed", collapsed);
+        railToggle.textContent = collapsed ? "»" : "«";
+        railToggle.title = collapsed ? "展开图库" : "折叠图库";
+        railToggle.setAttribute("aria-label", railToggle.title);
+        localStorage.setItem("moondraw_rail_collapsed", collapsed ? "1" : "0");
+      };
+      let railCollapsed = localStorage.getItem("moondraw_rail_collapsed") === "1";
+      setRailCollapsed(railCollapsed);
+      railToggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        railCollapsed = !railCollapsed;
+        setRailCollapsed(railCollapsed);
+      });
 
       // ---------------------------------------------------------- tabs
       const tabsEl = document.getElementById("tabs");

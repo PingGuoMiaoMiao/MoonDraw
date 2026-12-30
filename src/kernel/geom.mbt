@@ -937,12 +937,40 @@ pub fn edge_bezier_controls(
 }
 
 ///|
-/// Sample a cubic curve into a polyline (used by hit testing and PDF/arrows).
-pub fn edge_curve_points(
+/// Cubic controls for an edge: explicit `via` handles win (1 handle is a
+/// quadratic control converted to cubic; 2+ handles are the cubic controls),
+/// otherwise auto-smooth controls between the endpoints.
+pub fn edge_curve_controls(
+  e : Edge,
   first : (Double, Double),
   last : (Double, Double),
+) -> ((Double, Double), (Double, Double)) {
+  if e.via.length() == 1 {
+    let q = e.via[0]
+    let c1 = (
+      first.0 + (q.0 - first.0) * 2.0 / 3.0,
+      first.1 + (q.1 - first.1) * 2.0 / 3.0,
+    )
+    let c2 = (
+      last.0 + (q.0 - last.0) * 2.0 / 3.0,
+      last.1 + (q.1 - last.1) * 2.0 / 3.0,
+    )
+    (c1, c2)
+  } else if e.via.length() >= 2 {
+    (e.via[0], e.via[1])
+  } else {
+    edge_bezier_controls(first, last)
+  }
+}
+
+///|
+/// Sample one cubic Bezier into a 17-point polyline.
+pub fn edge_bezier_points(
+  first : (Double, Double),
+  last : (Double, Double),
+  c1 : (Double, Double),
+  c2 : (Double, Double),
 ) -> Array[(Double, Double)] {
-  let (c1, c2) = edge_bezier_controls(first, last)
   let pts : Array[(Double, Double)] = []
   let steps = 16
   let mut i = 0
@@ -961,6 +989,17 @@ pub fn edge_curve_points(
     i = i + 1
   }
   pts
+}
+
+///|
+/// Sample the automatic cubic curve into a polyline (used by hit testing and
+/// PDF/arrows).
+pub fn edge_curve_points(
+  first : (Double, Double),
+  last : (Double, Double),
+) -> Array[(Double, Double)] {
+  let (c1, c2) = edge_bezier_controls(first, last)
+  edge_bezier_points(first, last, c1, c2)
 }
 
 ///|
@@ -1074,6 +1113,25 @@ fn fan_edge(
 pub fn route_edge(scene : Scene, edge : Edge) -> Array[(Double, Double)] {
   match (find_shape(scene, edge.from), find_shape(scene, edge.to)) {
     (Some(a), Some(b)) => {
+      let r = edge_routing(edge)
+      if r == "curve" {
+        // For curves, `via` holds Bezier control handles rather than
+        // orthogonal waypoints; derive the border endpoints from the ports /
+        // obstacle route first so the curve still attaches cleanly.
+        let base = if edge.from_port.length() == 0 && edge.to_port.length() == 0 {
+          route_avoiding(scene, a, b)
+        } else {
+          route_ports(a, b, edge.from_port, edge.to_port)
+        }
+        let routed = fan_edge(scene, edge, a, b, base)
+        if routed.length() < 2 {
+          return routed
+        }
+        let first = routed[0]
+        let last = routed[routed.length() - 1]
+        let (c1, c2) = edge_curve_controls(edge, first, last)
+        return edge_bezier_points(first, last, c1, c2)
+      }
       if edge.via.length() > 0 {
         return route_via(a, b, edge.via, edge.from_port, edge.to_port)
       }
@@ -1083,18 +1141,11 @@ pub fn route_edge(scene : Scene, edge : Edge) -> Array[(Double, Double)] {
         route_ports(a, b, edge.from_port, edge.to_port)
       }
       let routed = fan_edge(scene, edge, a, b, base)
-      let r = edge_routing(edge)
       if r == "straight" {
         if routed.length() < 2 {
           routed
         } else {
           [routed[0], routed[routed.length() - 1]]
-        }
-      } else if r == "curve" {
-        if routed.length() < 2 {
-          routed
-        } else {
-          edge_curve_points(routed[0], routed[routed.length() - 1])
         }
       } else {
         routed

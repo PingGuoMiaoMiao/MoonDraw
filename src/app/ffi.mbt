@@ -265,8 +265,9 @@ extern "js" fn ffi_attach(
   on_wheel : (Double, Double, Double) -> Unit,
   on_key : (String, Bool, Bool) -> Unit,
   on_resize : () -> Unit,
+  on_gesture : (Double, Double, Double, Double, Double) -> Unit,
 ) -> Unit =
-  #| (c, down, move, up, dbl, wheel, key, resize) => {
+  #| (c, down, move, up, dbl, wheel, key, resize, gesture) => {
   #|   const pt = (e) => {
   #|     const r = c.getBoundingClientRect();
   #|     return [e.clientX - r.left, e.clientY - r.top];
@@ -299,30 +300,89 @@ extern "js" fn ffi_attach(
   #|     key(e.key, e.ctrlKey || e.metaKey, e.shiftKey);
   #|   });
   #|   window.addEventListener("resize", () => resize());
-  #|   const touchPt = (e) => {
-  #|     const t = e.touches && e.touches.length ? e.touches[0] : e.changedTouches[0];
+  #|   const touchPt = (t) => {
   #|     const r = c.getBoundingClientRect();
   #|     return [t.clientX - r.left, t.clientY - r.top];
   #|   };
+  #|   let singleTouch = false;
+  #|   let lastSingle = [0, 0];
+  #|   let pinch = null;
+  #|   const pinchInfo = (e) => {
+  #|     const a = touchPt(e.touches[0]);
+  #|     const b = touchPt(e.touches[1]);
+  #|     return {
+  #|       cx: (a[0] + b[0]) / 2,
+  #|       cy: (a[1] + b[1]) / 2,
+  #|       dist: Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+  #|     };
+  #|   };
   #|   c.addEventListener("touchstart", (e) => {
-  #|     if (!e.touches || e.touches.length !== 1) return;
-  #|     const [x, y] = touchPt(e);
-  #|     down(x, y, 0, false);
-  #|     e.preventDefault();
+  #|     if (!e.touches) return;
+  #|     if (e.touches.length >= 2) {
+  #|       if (singleTouch) {
+  #|         up(lastSingle[0], lastSingle[1]);
+  #|         singleTouch = false;
+  #|       }
+  #|       if (!pinch) {
+  #|         const info = pinchInfo(e);
+  #|         pinch = { cx: info.cx, cy: info.cy, dist: info.dist };
+  #|       }
+  #|       e.preventDefault();
+  #|       return;
+  #|     }
+  #|     if (e.touches.length === 1 && !pinch) {
+  #|       const [x, y] = touchPt(e.touches[0]);
+  #|       lastSingle = [x, y];
+  #|       singleTouch = true;
+  #|       down(x, y, 0, false);
+  #|       e.preventDefault();
+  #|     }
   #|   }, { passive: false });
   #|   window.addEventListener("touchmove", (e) => {
-  #|     if (!e.touches || e.touches.length !== 1) return;
-  #|     const [x, y] = touchPt(e);
-  #|     move(x, y);
-  #|     e.preventDefault();
+  #|     if (!e.touches) return;
+  #|     if (e.touches.length >= 2 && pinch) {
+  #|       const info = pinchInfo(e);
+  #|       gesture(info.cx - pinch.cx, info.cy - pinch.cy,
+  #|               info.dist / pinch.dist, info.cx, info.cy);
+  #|       pinch = { cx: info.cx, cy: info.cy, dist: info.dist };
+  #|       e.preventDefault();
+  #|       return;
+  #|     }
+  #|     if (e.touches.length === 1 && singleTouch && !pinch) {
+  #|       const [x, y] = touchPt(e.touches[0]);
+  #|       lastSingle = [x, y];
+  #|       move(x, y);
+  #|       e.preventDefault();
+  #|     }
   #|   }, { passive: false });
   #|   window.addEventListener("touchend", (e) => {
-  #|     const [x, y] = touchPt(e);
-  #|     up(x, y);
+  #|     if (pinch) {
+  #|       if (!e.touches || e.touches.length < 2) {
+  #|         pinch = null;
+  #|         if (e.touches && e.touches.length === 1) {
+  #|           singleTouch = false;
+  #|         } else {
+  #|           up(0, 0);
+  #|         }
+  #|       }
+  #|       return;
+  #|     }
+  #|     if (singleTouch) {
+  #|       singleTouch = false;
+  #|       up(lastSingle[0], lastSingle[1]);
+  #|     }
   #|   }, { passive: true });
-  #|   window.addEventListener("touchcancel", (e) => {
-  #|     const [x, y] = touchPt(e);
-  #|     up(x, y);
+  #|   window.addEventListener("touchcancel", () => {
+  #|     if (pinch) {
+  #|       pinch = null;
+  #|       singleTouch = false;
+  #|       up(0, 0);
+  #|       return;
+  #|     }
+  #|     if (singleTouch) {
+  #|       singleTouch = false;
+  #|       up(lastSingle[0], lastSingle[1]);
+  #|     }
   #|   }, { passive: true });
   #| }
 

@@ -104,7 +104,7 @@ pub fn scene_to_svg_in(
       let ec = edge_color(e)
       if edge_routing(e) == "curve" {
         let last_pt = pts[pts.length() - 1]
-        let (c1, c2) = edge_bezier_controls(pts[0], last_pt)
+        let (c1, c2) = edge_curve_controls(e, pts[0], last_pt)
         b.write_string("<path fill=\"none\" stroke=\"")
         b.write_string(ec)
         b.write_string("\" stroke-width=\"")

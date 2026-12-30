@@ -918,6 +918,39 @@ try {
   $yuProps = @($yu.PSObject.Properties.Name)
   Assert 'Y4 撤销恢复默认样式' (($yuProps -notcontains 'strokeWidth') -and ($yuProps -notcontains 'textColor')) ("props=" + ($yuProps -join ','))
 
+  # ------------------------- Z rail drawer + multi-touch pinch
+  Js 'ui_zoom_reset()' | Out-Null
+  Start-Sleep -Milliseconds 250
+  Js 'document.getElementById("rail-toggle").click()' | Out-Null
+  Start-Sleep -Milliseconds 350
+  $railCollapsed = Js 'document.querySelector(".rail").classList.contains("collapsed")'
+  $railWidth = Js 'document.querySelector(".rail").getBoundingClientRect().width'
+  $toolsHidden = Js 'getComputedStyle(document.querySelector(".rail [data-tool=rect]")).display === "none"'
+  $railSaved = Js 'localStorage.getItem("moondraw_rail_collapsed")'
+  Assert 'Z1 图库可折叠' ($railCollapsed -eq $true -and [double]$railWidth -lt 40 -and $toolsHidden -eq $true -and $railSaved -eq '1') "collapsed=$railCollapsed w=$railWidth hidden=$toolsHidden saved=$railSaved"
+  Js 'document.getElementById("rail-toggle").click()' | Out-Null
+  Start-Sleep -Milliseconds 350
+  $railOpen = Js '!document.querySelector(".rail").classList.contains("collapsed")'
+  $railWidth2 = Js 'document.querySelector(".rail").getBoundingClientRect().width'
+  $toolsShown = Js 'getComputedStyle(document.querySelector(".rail [data-tool=rect]")).display !== "none"'
+  $railSaved2 = Js 'localStorage.getItem("moondraw_rail_collapsed")'
+  Assert 'Z2 图库可展开' ($railOpen -eq $true -and [double]$railWidth2 -ge 60 -and $toolsShown -eq $true -and $railSaved2 -eq '0') "open=$railOpen w=$railWidth2 shown=$toolsShown saved=$railSaved2"
+
+  $zoomBefore = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].zoom;})()'
+  $pinchExpr = "(function(){const c=document.getElementById('board');const r=c.getBoundingClientRect();const mk=(id,x,y)=>new Touch({identifier:id,target:c,clientX:r.left+x,clientY:r.top+y});const ev=(type,touches)=>new TouchEvent(type,{touches:touches,changedTouches:touches,targetTouches:touches,bubbles:true,cancelable:true});c.dispatchEvent(ev('touchstart',[mk(1,400,300),mk(2,500,300)]));window.dispatchEvent(ev('touchmove',[mk(1,350,300),mk(2,550,300)]));window.dispatchEvent(ev('touchend',[]));})()"
+  Js $pinchExpr | Out-Null
+  Start-Sleep -Milliseconds 350
+  $zoomAfter = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].zoom;})()'
+  Assert 'Z3 双指张开放大画布' ([math]::Abs([double]$zoomAfter - [double]$zoomBefore * 2) -lt 0.05) "before=$zoomBefore after=$zoomAfter"
+
+  $camBefore = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].cam_x;})()'
+  $panExpr = "(function(){const c=document.getElementById('board');const r=c.getBoundingClientRect();const mk=(id,x,y)=>new Touch({identifier:id,target:c,clientX:r.left+x,clientY:r.top+y});const ev=(type,touches)=>new TouchEvent(type,{touches:touches,changedTouches:touches,targetTouches:touches,bubbles:true,cancelable:true});c.dispatchEvent(ev('touchstart',[mk(1,400,300),mk(2,500,300)]));window.dispatchEvent(ev('touchmove',[mk(1,430,300),mk(2,530,300)]));window.dispatchEvent(ev('touchend',[]));})()"
+  Js $panExpr | Out-Null
+  Start-Sleep -Milliseconds 350
+  $camAfter = Js '(function(){const d=JSON.parse(localStorage.getItem("moondraw_docs_v1"));return d.docs[d.active].cam_x;})()'
+  Assert 'Z4 双指平移画布' ([math]::Abs(([double]$camAfter - [double]$camBefore) - 30) -lt 1) "before=$camBefore after=$camAfter"
+  Js 'ui_zoom_reset()' | Out-Null
+
   Write-Host ""
   if ($script:failures -eq 0) { Write-Host "ALL PASS" } else { Write-Host "FAILURES: $($script:failures)" }
 

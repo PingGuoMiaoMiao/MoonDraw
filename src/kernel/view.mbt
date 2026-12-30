@@ -23,3 +23,30 @@ pub fn wx_of(v : View, x : Double) -> Double {
 pub fn wy_of(v : View, y : Double) -> Double {
   (y - v.cam_y) / v.zoom
 }
+
+///|
+/// Camera after a two-finger gesture: the world point under the old midpoint
+/// `(cx - dx, cy - dy)` stays under the new midpoint `(cx, cy)` while zoom
+/// scales by `scale` (clamped to [0.25, 3.0]).
+pub fn pinch_view(
+  v : View,
+  dx : Double,
+  dy : Double,
+  scale : Double,
+  cx : Double,
+  cy : Double,
+) -> View {
+  let old_cx = cx - dx
+  let old_cy = cy - dy
+  let wx = (old_cx - v.cam_x) / v.zoom
+  let wy = (old_cy - v.cam_y) / v.zoom
+  let s = if scale > 0.0 && scale == scale { scale } else { 1.0 }
+  let mut nz = v.zoom * s
+  if nz < 0.25 {
+    nz = 0.25
+  }
+  if nz > 3.0 {
+    nz = 3.0
+  }
+  View::{ cam_x: cx - wx * nz, cam_y: cy - wy * nz, zoom: nz, }
+}

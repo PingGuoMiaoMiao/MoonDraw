@@ -1,0 +1,480 @@
+// Mermaid sequenceDiagram / stateDiagram / classDiagram import.
+//
+// These diagram types are mapped onto the same editable graph model as
+// flowcharts: participants / states / classes become shapes and messages,
+// transitions or relations become labelled edges. Export still emits
+// `flowchart`, since the editor's native intermediate representation is a
+// graph, not a painted diagram.
+
+///|
+fn mk_slice(cs : Array[Char], start : Int32, stop : Int32) -> String {
+  let b = StringBuilder(capacity=32)
+  let mut i = start
+  while i < stop && i < cs.length() {
+    b.write_char(cs[i])
+    i = i + 1
+  }
+  b.to_string()
+}
+
+///|
+fn mermaid_first_header(src : String) -> String {
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    return line.to_lower()
+  }
+  ""
+}
+
+///|
+fn mk_ensure_node(
+  nodes : Array[ParsedNode],
+  key : String,
+  text : String,
+  kind : ShapeKind,
+) -> Unit {
+  let k = key.trim().to_owned()
+  if k.length() == 0 {
+    return
+  }
+  for n in nodes {
+    if n.key == k {
+      if text.length() > 0 && text != k && (n.text == k || n.text.length() == 0) {
+        n.text = text
+      }
+      return
+    }
+  }
+  nodes.push(ParsedNode::{
+    key: k,
+    text: if text.length() > 0 {
+      text
+    } else {
+      k
+    },
+    kind,
+    fill: "",
+    stroke: "",
+    group: 0,
+    stroke_width: 0.0,
+    text_color: "",
+  })
+}
+
+///|
+fn mk_split_label(line : String) -> (String, String) {
+  match line.find(":") {
+    Some(p) => (line[:p].trim().to_owned(), line[p + 1:].trim().to_owned())
+    None => (line.trim().to_owned(), "")
+  }
+}
+
+///|
+fn mk_split_as(rest : String) -> (String, String) {
+  let lower = rest.to_lower()
+  match lower.find(" as ") {
+    Some(p) => (rest[:p].trim().to_owned(), rest[p + 4:].trim().to_owned())
+    None => (rest.trim().to_owned(), "")
+  }
+}
+
+///|
+fn mk_find_op(line : String, ops : Array[String]) -> (Int32, Int32, String)? {
+  let mut best_pos = -1
+  let mut best_len = 0
+  let mut best_op = ""
+  for op in ops {
+    match line.find(op) {
+      Some(p) =>
+        if best_pos < 0 ||
+          p < best_pos ||
+          (p == best_pos && op.length() > best_len) {
+          best_pos = p
+          best_len = op.length()
+          best_op = op
+        }
+      None => ()
+    }
+  }
+  if best_pos >= 0 {
+    Some((best_pos, best_pos + best_len, best_op))
+  } else {
+    None
+  }
+}
+
+// ---------------------------------------------------------------------------
+// sequenceDiagram
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_seq_arrow(head : String) -> (String, String, String)? {
+  let cs = head.to_array()
+  let n = cs.length()
+  let mut i = 0
+  while i < n {
+    let c = cs[i]
+    if c == '-' || c == '=' || c == '<' || c == '>' {
+      let start = i
+      while i < n &&
+            (
+              cs[i] == '-' ||
+              cs[i] == '=' ||
+              cs[i] == '>' ||
+              cs[i] == '<' ||
+              cs[i] == 'x' ||
+              cs[i] == ')'
+            ) {
+        i = i + 1
+      }
+      let arrow = mk_slice(cs, start, i)
+      let left = mk_slice(cs, 0, start).trim().to_owned()
+      let mut rs = i
+      while rs < n && (cs[rs] == '+' || cs[rs] == '-') {
+        rs = rs + 1
+      }
+      let right = mk_slice(cs, rs, n).trim().to_owned()
+      if left.length() > 0 && right.length() > 0 && arrow.contains("-") {
+        return Some((left, right, arrow))
+      }
+      return None
+    }
+    if c == '"' {
+      i = i + 1
+      while i < n && cs[i] != '"' {
+        i = i + 1
+      }
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+fn parse_sequence_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("sequencediagram") {
+      continue
+    }
+    if lower.has_prefix("participant ") || lower.has_prefix("actor ") {
+      let offset = if lower.has_prefix("participant ") { 12 } else { 6 }
+      let rest = line[offset:].trim().to_owned()
+      let (key, alias_text) = mk_split_as(rest)
+      let k = unquote(key.trim().to_owned())
+      let t = if alias_text.length() > 0 {
+        unquote(alias_text.trim().to_owned())
+      } else {
+        k
+      }
+      mk_ensure_node(nodes, k, t, Rect)
+      continue
+    }
+    if lower.has_prefix("note ") ||
+      lower.has_prefix("activate ") ||
+      lower.has_prefix("deactivate ") ||
+      lower.has_prefix("autonumber") ||
+      lower.has_prefix("loop") ||
+      lower.has_prefix("alt") ||
+      lower.has_prefix("opt") ||
+      lower.has_prefix("par") ||
+      lower.has_prefix("critical") ||
+      lower.has_prefix("break") ||
+      lower.has_prefix("rect") ||
+      lower.has_prefix("box") ||
+      lower == "else" ||
+      lower == "end" {
+      continue
+    }
+    let (head, label) = mk_split_label(line)
+    match mk_seq_arrow(head) {
+      Some((frm, to, arrow)) => {
+        let f = unquote(frm.trim().to_owned())
+        let t = unquote(to.trim().to_owned())
+        if f.length() > 0 && t.length() > 0 {
+          mk_ensure_node(nodes, f, f, Rect)
+          mk_ensure_node(nodes, t, t, Rect)
+          edges.push(ParsedEdge::{
+            from: f,
+            to: t,
+            label: unquote(label),
+            stroke: "",
+            dashed: arrow.contains("--"),
+            stroke_width: 0.0,
+            arrow_end: true,
+          })
+        }
+      }
+      None => warnings.push("无法解析: " + line)
+    }
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// stateDiagram
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_state_node(raw : String, is_target : Bool) -> (String, String, ShapeKind) {
+  let key = unquote(raw.trim().to_owned())
+  if key == "[*]" {
+    if is_target {
+      ("__end", "结束", Circle)
+    } else {
+      ("__start", "开始", Circle)
+    }
+  } else {
+    (key, key, Round)
+  }
+}
+
+///|
+fn parse_state_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let ops = ["-->", "->"]
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("statediagram") {
+      continue
+    }
+    if line == "}" {
+      continue
+    }
+    if lower.has_prefix("state ") {
+      let mut rest = line[6:].trim().to_owned()
+      if rest.has_suffix("{") {
+        rest = rest[:rest.length() - 1].trim().to_owned()
+      }
+      let (key_part, alias_text) = mk_split_as(rest)
+      let key = unquote(key_part.trim().to_owned())
+      let text = if alias_text.length() > 0 {
+        unquote(alias_text.trim().to_owned())
+      } else {
+        key
+      }
+      if key.length() > 0 {
+        mk_ensure_node(nodes, key, text, Round)
+      }
+      continue
+    }
+    if lower.has_prefix("classdef") ||
+      lower.has_prefix("class ") ||
+      lower.has_prefix("style ") ||
+      lower.has_prefix("direction ") ||
+      lower.has_prefix("note ") ||
+      lower.has_prefix("<<") ||
+      line.has_prefix("--") {
+      continue
+    }
+    match mk_find_op(line, ops) {
+      Some((pos, end, op)) => {
+        let left = line[:pos].trim().to_owned()
+        let after = line[end:].trim().to_owned()
+        let (right_text, label) = mk_split_label(after)
+        let (fk, ft, fk_kind) = mk_state_node(left, false)
+        let (tk, tt, tk_kind) = mk_state_node(right_text, true)
+        if fk.length() > 0 && tk.length() > 0 {
+          mk_ensure_node(nodes, fk, ft, fk_kind)
+          mk_ensure_node(nodes, tk, tt, tk_kind)
+          edges.push(ParsedEdge::{
+            from: fk,
+            to: tk,
+            label: unquote(label),
+            stroke: "",
+            dashed: op.contains("."),
+            stroke_width: 0.0,
+            arrow_end: true,
+          })
+        }
+      }
+      None =>
+        if !line.contains(":") && !line.contains("{") && !line.contains("}") {
+          warnings.push("无法解析: " + line)
+        }
+    }
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// classDiagram
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_is_mult_token(t : String) -> Bool {
+  let s = t.trim().to_owned()
+  if s.length() == 0 {
+    return false
+  }
+  if s == "n" || s == "*" {
+    return true
+  }
+  if s[0] == '"' {
+    return true
+  }
+  let cs = s.to_array()
+  let mut has_alpha = false
+  for c in cs {
+    if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+      has_alpha = true
+    }
+  }
+  !has_alpha &&
+  (
+    s.contains("..") ||
+    s.contains("*") ||
+    (cs.length() == 1 && (s == "0" || s == "1"))
+  )
+}
+
+///|
+fn mk_split_tokens_rev(s : String) -> (String, String) {
+  let t = s.trim().to_owned()
+  let cs = t.to_array()
+  let mut i = cs.length() - 1
+  while i >= 0 && cs[i] != ' ' && cs[i] != '\t' {
+    i = i - 1
+  }
+  if i < 0 {
+    ("", t)
+  } else {
+    (
+      mk_slice(cs, 0, i).trim().to_owned(),
+      mk_slice(cs, i + 1, cs.length()).trim().to_owned(),
+    )
+  }
+}
+
+///|
+fn mk_split_tokens_fwd(s : String) -> (String, String) {
+  let t = s.trim().to_owned()
+  let cs = t.to_array()
+  let mut i = 0
+  while i < cs.length() && cs[i] != ' ' && cs[i] != '\t' {
+    i = i + 1
+  }
+  (mk_slice(cs, 0, i), mk_slice(cs, i, cs.length()).trim().to_owned())
+}
+
+///|
+fn mk_class_clean_left(s : String) -> String {
+  let mut cur = s.trim().to_owned()
+  let mut steps = 0
+  while steps < 4 {
+    steps = steps + 1
+    let (head, tail) = mk_split_tokens_rev(cur)
+    if head.length() > 0 && mk_is_mult_token(tail) {
+      cur = head.trim().to_owned()
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+///|
+fn mk_class_clean_right(s : String) -> String {
+  let mut cur = s.trim().to_owned()
+  let mut steps = 0
+  while steps < 4 {
+    steps = steps + 1
+    let (head, rest) = mk_split_tokens_fwd(cur)
+    if rest.length() > 0 && mk_is_mult_token(head) {
+      cur = rest
+    } else {
+      break
+    }
+  }
+  cur
+}
+
+///|
+fn parse_class_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let ops = [
+    "<|--", "--|>", "<|..", "..|>", "*--", "--*", "o--", "--o", "<--", "-->", "..>",
+    "<..", "--", "..",
+  ]
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("classdiagram") {
+      continue
+    }
+    if lower.has_prefix("class ") {
+      let mut rest = line[6:].trim().to_owned()
+      if rest.has_suffix("{") {
+        rest = rest[:rest.length() - 1].trim().to_owned()
+      }
+      let (head, _) = mk_split_tokens_fwd(rest)
+      let mut key = unquote(head.trim().to_owned())
+      if key.length() > 0 && key.contains("[") {
+        match key.find("[") {
+          Some(p) => key = key[:p].trim().to_owned()
+          None => ()
+        }
+      }
+      if key.length() > 0 {
+        mk_ensure_node(nodes, key, key, Rect)
+      }
+      continue
+    }
+    if lower.has_prefix("note ") ||
+      lower.has_prefix("classdef") ||
+      lower.has_prefix("cssclass") ||
+      lower.has_prefix("namespace") ||
+      lower.has_prefix("direction ") ||
+      lower.has_prefix("style ") ||
+      lower.has_prefix("<<") ||
+      line == "}" {
+      continue
+    }
+    match mk_find_op(line, ops) {
+      Some((pos, end, op)) => {
+        let left_raw = line[:pos].trim().to_owned()
+        let right_part = line[end:].trim().to_owned()
+        let (right_raw, label) = mk_split_label(right_part)
+        let lk = unquote(mk_class_clean_left(left_raw))
+        let rk = unquote(mk_class_clean_right(right_raw))
+        if lk.length() > 0 && rk.length() > 0 {
+          mk_ensure_node(nodes, lk, lk, Rect)
+          mk_ensure_node(nodes, rk, rk, Rect)
+          let (from, to) = if op.has_prefix("<") { (rk, lk) } else { (lk, rk) }
+          edges.push(ParsedEdge::{
+            from,
+            to,
+            label: unquote(label),
+            stroke: "",
+            dashed: op.contains(".."),
+            stroke_width: 0.0,
+            arrow_end: true,
+          })
+        }
+      }
+      None => ()
+    }
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}

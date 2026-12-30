@@ -787,7 +787,7 @@ pub fn scene_to_pdf(scene : Scene) -> String {
       }
       if edge_routing(e) == "curve" {
         let last_pt = pts[pts.length() - 1]
-        let (c1, c2) = edge_bezier_controls(pts[0], last_pt)
+        let (c1, c2) = edge_curve_controls(e, pts[0], last_pt)
         pdf_m(stream, bounds, page_h, pts[0].0, pts[0].1)
         pdf_c(
           stream,
@@ -1350,84 +1350,26 @@ fn pdf_paeth(a : Int32, b : Int32, c : Int32) -> Int32 {
 }
 
 ///|
-fn pdf_png_subbyte(
-  pixels : Array[Int32],
-  width : Int32,
-  idx : Int32,
-  bit_depth : Int32,
-) -> Int32 {
-  let row_bytes = (width * bit_depth + 7) / 8
-  let r = idx / width
-  let col = idx % width
-  let per_byte = 8 / bit_depth
-  let byte = pixels[r * row_bytes + col / per_byte]
-  let in_byte = col % per_byte
-  let shift = 8 - bit_depth * (in_byte + 1)
-  let mut div : Int32 = 1
-  let mut k : Int32 = 0
-  while k < shift {
-    div = div * 2
-    k = k + 1
-  }
-  byte / div % pdf_pow2(bit_depth)
-}
-
-///|
-/// Decode a PNG data URI payload into 8-bit gray/RGB samples plus an optional
-/// alpha mask. Supports non-interlaced PNGs with color types 0/2/3/4/6 (8-bit
-/// and common sub-byte palettes/grayscale; 16-bit reduced to the high byte).
-fn pdf_png_decode(
-  data : Array[Int32],
-) -> (Int32, Int32, Int32, Array[Int32], Array[Int32])? {
-  let c = match pdf_png_parse(data) {
-    Some(c) => c
-    None => return None
-  }
-  let ct = c.color_type
-  let bd = c.bit_depth
-  let ok_combo = match ct {
-    0 => bd == 1 || bd == 2 || bd == 4 || bd == 8 || bd == 16
-    2 => bd == 8 || bd == 16
-    3 => bd == 1 || bd == 2 || bd == 4 || bd == 8
-    4 => bd == 8 || bd == 16
-    6 => bd == 8 || bd == 16
-    _ => false
-  }
-  if !ok_combo || c.interlace != 0 {
-    return None
-  }
-  let samples : Int32 = if ct == 0 || ct == 3 {
-    1
-  } else if ct == 4 {
-    2
-  } else if ct == 2 {
-    3
-  } else {
-    4
-  }
-  let bits_per_pixel = samples * bd
-  let bpp = (bits_per_pixel + 7) / 8
-  let row_bytes = (c.width * bits_per_pixel + 7) / 8
-  let expected = (row_bytes + 1) * c.height
-  let inflated = @zlib.decompress(
-    pdf_bytes_of_ints(c.idat),
-    max_output_bytes=expected + 1024,
-  ) catch {
-    _ => return None
-  }
-  if inflated.length() < expected {
-    return None
-  }
-  let raw = pdf_ints_from_bytes(inflated)
-  let pixels : Array[Int32] = []
+fn pdf_png_unfilter(
+  raw : Array[Int32],
+  offset : Int32,
+  row_bytes : Int32,
+  height : Int32,
+  bpp : Int32,
+) -> (Array[Int32], Int32)? {
   let stride = row_bytes + 1
-  let mut row : Int32 = 0
-  while row < c.height {
-    let filter = raw[row * stride]
-    let src = row * stride + 1
+  if height < 0 || offset < 0 || offset + stride * height > raw.length() {
+    return None
+  }
+  let pixels : Array[Int32] = []
+  let mut row = 0
+  while row < height {
+    let base = offset + row * stride
+    let filter = raw[base]
+    let src = base + 1
     let prev = (row - 1) * row_bytes
     let dst = row * row_bytes
-    let mut x : Int32 = 0
+    let mut x = 0
     while x < row_bytes {
       let byte = raw[src + x]
       let a = if x >= bpp { pixels[dst + x - bpp] } else { 0 }
@@ -1451,81 +1393,222 @@ fn pdf_png_decode(
     }
     row = row + 1
   }
-  let rgb : Array[Int32] = []
-  let alpha : Array[Int32] = []
-  let count = c.width * c.height
-  let mut i : Int32 = 0
-  while i < count {
-    if ct == 0 {
-      let v = if bd == 8 {
-        pixels[i]
-      } else if bd == 16 {
-        pixels[i * 2]
-      } else {
-        pdf_png_subbyte(pixels, c.width, i, bd) * 255 / (pdf_pow2(bd) - 1)
-      }
-      rgb.push(v)
-    } else if ct == 2 {
-      if bd == 8 {
-        let off = i * 3
-        rgb.push(pixels[off])
-        rgb.push(pixels[off + 1])
-        rgb.push(pixels[off + 2])
-      } else {
-        let off = i * 6
-        rgb.push(pixels[off])
-        rgb.push(pixels[off + 2])
-        rgb.push(pixels[off + 4])
-      }
-    } else if ct == 3 {
-      let idx = if bd == 8 {
-        pixels[i]
-      } else {
-        pdf_png_subbyte(pixels, c.width, i, bd)
-      }
-      let po = idx * 3
-      if po >= 0 && po + 2 < c.palette.length() {
-        rgb.push(c.palette[po])
-        rgb.push(c.palette[po + 1])
-        rgb.push(c.palette[po + 2])
-      } else {
-        rgb.push(0)
-        rgb.push(0)
-        rgb.push(0)
-      }
-      if c.trns.length() > 0 {
-        if idx >= 0 && idx < c.trns.length() {
-          alpha.push(c.trns[idx])
-        } else {
-          alpha.push(255)
-        }
-      }
-    } else if ct == 4 {
-      if bd == 8 {
-        let off = i * 2
-        rgb.push(pixels[off])
-        alpha.push(pixels[off + 1])
-      } else {
-        let off = i * 4
-        rgb.push(pixels[off])
-        alpha.push(pixels[off + 2])
-      }
-    } else if bd == 8 {
-      let off = i * 4
-      rgb.push(pixels[off])
-      rgb.push(pixels[off + 1])
-      rgb.push(pixels[off + 2])
-      alpha.push(pixels[off + 3])
-    } else {
-      let off = i * 8
-      rgb.push(pixels[off])
-      rgb.push(pixels[off + 2])
-      rgb.push(pixels[off + 4])
-      alpha.push(pixels[off + 6])
-    }
-    i = i + 1
+  Some((pixels, offset + stride * height))
+}
+
+///|
+fn pdf_png_sample(
+  pixels : Array[Int32],
+  row_start : Int32,
+  col : Int32,
+  sample : Int32,
+  bd : Int32,
+  samples : Int32,
+) -> Int32 {
+  if bd == 8 {
+    pixels[row_start + col * samples + sample]
+  } else if bd == 16 {
+    pixels[row_start + (col * samples + sample) * 2]
+  } else {
+    let bit = col * bd
+    let byte = pixels[row_start + bit / 8]
+    let shift = 8 - bd - bit % 8
+    byte / pdf_pow2(shift) % pdf_pow2(bd)
   }
-  let mut has_alpha = alpha.length() > 0
+}
+
+///|
+fn pdf_png_store(
+  rgb : Array[Int32],
+  alpha : Array[Int32],
+  dst : Int32,
+  c : PngChunks,
+  ct : Int32,
+  bd : Int32,
+  samples : Int32,
+  pixels : Array[Int32],
+  row_start : Int32,
+  col : Int32,
+) -> Unit {
+  let rgb_i = dst * (if ct == 0 || ct == 4 { 1 } else { 3 })
+  if ct == 0 {
+    let raw = pdf_png_sample(pixels, row_start, col, 0, bd, samples)
+    rgb[rgb_i] = if bd == 8 || bd == 16 {
+      raw
+    } else {
+      raw * 255 / (pdf_pow2(bd) - 1)
+    }
+  } else if ct == 2 {
+    rgb[rgb_i] = pdf_png_sample(pixels, row_start, col, 0, bd, samples)
+    rgb[rgb_i + 1] = pdf_png_sample(pixels, row_start, col, 1, bd, samples)
+    rgb[rgb_i + 2] = pdf_png_sample(pixels, row_start, col, 2, bd, samples)
+  } else if ct == 3 {
+    let idx = pdf_png_sample(pixels, row_start, col, 0, bd, samples)
+    let po = idx * 3
+    if po >= 0 && po + 2 < c.palette.length() {
+      rgb[rgb_i] = c.palette[po]
+      rgb[rgb_i + 1] = c.palette[po + 1]
+      rgb[rgb_i + 2] = c.palette[po + 2]
+    } else {
+      rgb[rgb_i] = 0
+      rgb[rgb_i + 1] = 0
+      rgb[rgb_i + 2] = 0
+    }
+    if c.trns.length() > 0 {
+      alpha[dst] = if idx >= 0 && idx < c.trns.length() {
+        c.trns[idx]
+      } else {
+        255
+      }
+    }
+  } else if ct == 4 {
+    rgb[rgb_i] = pdf_png_sample(pixels, row_start, col, 0, bd, samples)
+    alpha[dst] = pdf_png_sample(pixels, row_start, col, 1, bd, samples)
+  } else {
+    rgb[rgb_i] = pdf_png_sample(pixels, row_start, col, 0, bd, samples)
+    rgb[rgb_i + 1] = pdf_png_sample(pixels, row_start, col, 1, bd, samples)
+    rgb[rgb_i + 2] = pdf_png_sample(pixels, row_start, col, 2, bd, samples)
+    alpha[dst] = pdf_png_sample(pixels, row_start, col, 3, bd, samples)
+  }
+}
+
+///|
+/// Decode a PNG data URI payload into 8-bit gray/RGB samples plus an optional
+/// alpha mask. Supports non-interlaced and Adam7-interlaced PNGs with color
+/// types 0/2/3/4/6 (8-bit and common sub-byte palettes/grayscale; 16-bit
+/// reduced to the high byte).
+fn pdf_png_decode(
+  data : Array[Int32],
+) -> (Int32, Int32, Int32, Array[Int32], Array[Int32])? {
+  let c = match pdf_png_parse(data) {
+    Some(c) => c
+    None => return None
+  }
+  let ct = c.color_type
+  let bd = c.bit_depth
+  let ok_combo = match ct {
+    0 => bd == 1 || bd == 2 || bd == 4 || bd == 8 || bd == 16
+    2 => bd == 8 || bd == 16
+    3 => bd == 1 || bd == 2 || bd == 4 || bd == 8
+    4 => bd == 8 || bd == 16
+    6 => bd == 8 || bd == 16
+    _ => false
+  }
+  if !ok_combo || (c.interlace != 0 && c.interlace != 1) {
+    return None
+  }
+  let samples : Int32 = if ct == 0 || ct == 3 {
+    1
+  } else if ct == 4 {
+    2
+  } else if ct == 2 {
+    3
+  } else {
+    4
+  }
+  let bits_per_pixel = samples * bd
+  let bpp = (bits_per_pixel + 7) / 8
+  let xs : Array[Int32] = if c.interlace == 1 {
+    [0, 4, 0, 2, 0, 1, 0]
+  } else {
+    [0]
+  }
+  let ys : Array[Int32] = if c.interlace == 1 {
+    [0, 0, 4, 0, 2, 0, 1]
+  } else {
+    [0]
+  }
+  let xst : Array[Int32] = if c.interlace == 1 {
+    [8, 8, 4, 4, 2, 2, 1]
+  } else {
+    [1]
+  }
+  let yst : Array[Int32] = if c.interlace == 1 {
+    [8, 8, 8, 4, 4, 2, 2]
+  } else {
+    [1]
+  }
+  let npasses = xs.length()
+  let mut expected : Int32 = 0
+  for p = 0; p < npasses; p = p + 1 {
+    let pw = if c.width > xs[p] {
+      (c.width - xs[p] + xst[p] - 1) / xst[p]
+    } else {
+      0
+    }
+    let ph = if c.height > ys[p] {
+      (c.height - ys[p] + yst[p] - 1) / yst[p]
+    } else {
+      0
+    }
+    if pw > 0 && ph > 0 {
+      let row_bytes = (pw * bits_per_pixel + 7) / 8
+      expected = expected + (row_bytes + 1) * ph
+    }
+  }
+  if expected <= 0 {
+    return None
+  }
+  let inflated = @zlib.decompress(
+    pdf_bytes_of_ints(c.idat),
+    max_output_bytes=expected + 1024,
+  ) catch {
+    _ => return None
+  }
+  if inflated.length() < expected {
+    return None
+  }
+  let raw = pdf_ints_from_bytes(inflated)
+  let count = c.width * c.height
+  let out_comp : Int32 = if ct == 0 || ct == 4 { 1 } else { 3 }
+  let rgb : Array[Int32] = []
+  for i = 0; i < count * out_comp; i = i + 1 {
+    rgb.push(0)
+  }
+  let alpha : Array[Int32] = []
+  let need_alpha = (ct == 3 && c.trns.length() > 0) || ct == 4 || ct == 6
+  if need_alpha {
+    for i = 0; i < count; i = i + 1 {
+      alpha.push(0)
+    }
+  }
+  let mut off : Int32 = 0
+  for p = 0; p < npasses; p = p + 1 {
+    let pw = if c.width > xs[p] {
+      (c.width - xs[p] + xst[p] - 1) / xst[p]
+    } else {
+      0
+    }
+    let ph = if c.height > ys[p] {
+      (c.height - ys[p] + yst[p] - 1) / yst[p]
+    } else {
+      0
+    }
+    if pw <= 0 || ph <= 0 {
+      continue
+    }
+    let row_bytes = (pw * bits_per_pixel + 7) / 8
+    let unf = match pdf_png_unfilter(raw, off, row_bytes, ph, bpp) {
+      Some(u) => u
+      None => return None
+    }
+    let pixels = unf.0
+    off = unf.1
+    let mut row = 0
+    while row < ph {
+      let row_start = row * row_bytes
+      let mut col = 0
+      while col < pw {
+        let dst = (ys[p] + row * yst[p]) * c.width + (xs[p] + col * xst[p])
+        pdf_png_store(
+          rgb, alpha, dst, c, ct, bd, samples, pixels, row_start, col,
+        )
+        col = col + 1
+      }
+      row = row + 1
+    }
+  }
+  let mut has_alpha = need_alpha
   if has_alpha {
     let mut all_opaque = true
     for a in alpha {

@@ -91,7 +91,7 @@
 | `id` | number | 否 | 唯一 |
 | `from` `to` | number | 否 | 引用 Shape 的 `id`；引用不存在的 id 时该边不绘制 |
 | `label` | string | 否 | 边标签，可为空 |
-| `via` | `[number, number][]` | **是** | 用户指定的正交折点（世界坐标）；缺省为空，走自动避障路由 |
+| `via` | `[number, number][]` | **是** | 用户指定的折点（世界坐标）；正交路由为折点，`curve` 路由为贝塞尔控制点（1 个按二次曲线转三次，2 个及以上取前两个作三次控制点）；缺省为空，走自动避障路由 |
 | `stroke` | string | **是** | 连线颜色 `#rrggbb`；缺省 `#a3a3a3` |
 | `dashed` | bool | **是** | 是否虚线；缺省 `false` |
 | `arrowStart` | bool | **是** | 起点是否画箭头；缺省 `false` |

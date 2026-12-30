@@ -173,6 +173,42 @@ body {
   background: var(--bg);
   overflow-y: auto;
   scrollbar-width: none;
+  transition: width 0.15s ease, padding 0.15s ease;
+}
+
+.rail-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 20px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--faint);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rail-toggle:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.rail.collapsed {
+  width: 26px;
+  padding: 8px 3px;
+  overflow: hidden;
+}
+
+.rail.collapsed .rail-btn,
+.rail.collapsed .rail-group {
+  display: none;
 }
 
 .rail::-webkit-scrollbar {
@@ -190,7 +226,7 @@ body {
   user-select: none;
 }
 
-.rail-group:first-child {
+.rail-group:first-of-type {
   padding-top: 0;
 }
 

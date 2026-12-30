@@ -391,12 +391,25 @@ fn on_down(x : Double, y : Double, button : Int32, shift : Bool) -> Unit {
           match edge_at(app_state.scene, wx, wy) {
             Some(e) => {
               if shift && app_state.sel_edge == e.id {
+                if @k.edge_routing(e) == "curve" && e.via.length() >= 2 {
+                  ffi_status(
+                    "曲线最多 2 个控制点，双击已有控制点可删除",
+                  )
+                  render_all()
+                  return
+                }
                 snapshot()
                 e.via.push((wx, wy))
                 app_state.drag = Waypoint(e.id, e.via.length() - 1)
-                ffi_status(
-                  "已添加折点 · 拖动调整，双击折点删除",
-                )
+                if @k.edge_routing(e) == "curve" {
+                  ffi_status(
+                    "已添加曲线控制点 · 拖动调整，双击删除",
+                  )
+                } else {
+                  ffi_status(
+                    "已添加折点 · 拖动调整，双击折点删除",
+                  )
+                }
                 render_all()
                 return
               }
@@ -754,6 +767,21 @@ fn on_key(key : String, ctrl : Bool, shift : Bool) -> Unit {
 // ---------------------------------------------------------------------------
 
 ///|
+fn on_gesture(
+  dx : Double,
+  dy : Double,
+  scale : Double,
+  cx : Double,
+  cy : Double,
+) -> Unit {
+  let v = @k.pinch_view(app_state.view(), dx, dy, scale, cx, cy)
+  app_state.cam_x = v.cam_x
+  app_state.cam_y = v.cam_y
+  app_state.zoom = v.zoom
+  render_all()
+}
+
+///|
 #export_name("boot")
 pub fn boot() -> Unit {
   let saved = ffi_local_get(storage_key)
@@ -783,7 +811,9 @@ pub fn boot() -> Unit {
     app_state.active = 0
   }
   let c = ffi_dom_canvas("board")
-  ffi_attach(c, on_down, on_move, on_up, on_dbl, on_wheel, on_key, on_resize)
+  ffi_attach(
+    c, on_down, on_move, on_up, on_dbl, on_wheel, on_key, on_resize, on_gesture,
+  )
   // Write the starting document so a reload restores exactly what is on screen.
   persist()
   ffi_status("就绪 · 拖拽移动，滚轮缩放，双击改文字")

@@ -566,3 +566,240 @@ test "mermaid node stroke-width and color round-trip" {
   assert_eq(sc2.shapes[1].stroke_width, 2.0)
   assert_eq(sc2.shapes[1].text_color, "#00aa00")
 }
+
+///|
+test "png decoder handles Adam7 interlaced RGBA and palette" {
+  let rgba_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAAGzCI4dAAAAiElEQVR4nBWMAREAMQjDkIIUpExKpSAFKTjpwt1+/fS6RITuyNyy+KJCnmtK/FwTJVfJIqeuGIqhIIeMDPmF3OTe2yz5ldzk3pMUC7Eg96Q5LIYFueeIlDPlSvmlLLjhgTdv8OR8cj35PVlwwwPvu0FjaAyNoTHADQ+8fYPFsBgWw2KAGx544Q8DB5bCH+OzpAAAAABJRU5ErkJggg=="
+  let rgba = pdf_base64_decode(rgba_b64)
+  match pdf_png_decode(rgba) {
+    Some((w, h, colors, pixels, mask)) => {
+      assert_eq(w, 8)
+      assert_eq(h, 8)
+      assert_eq(colors, 3)
+      assert_eq(pixels.length(), 8 * 8 * 3)
+      // pixel (1,0) = (32, 0, 128)
+      assert_eq(pixels[3], 32)
+      assert_eq(pixels[4], 0)
+      assert_eq(pixels[5], 128)
+      // pixel (7,7) = (224, 224, 128)
+      let last = (7 * 8 + 7) * 3
+      assert_eq(pixels[last], 224)
+      assert_eq(pixels[last + 1], 224)
+      assert_eq(pixels[last + 2], 128)
+      // alpha: (0,0) transparent, everything else opaque
+      assert_eq(mask.length(), 64)
+      assert_eq(mask[0], 0)
+      assert_eq(mask[1], 255)
+      assert_eq(mask[63], 255)
+    }
+    None => fail("expected Adam7 RGBA png to decode")
+  }
+  let pal_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAMAAAGE1n4vAAAAGFBMVEUA/wAe6w881x5awy14rzyWm0u0h1rSc2l9K/21AAAACHRSTlP/yJZkUDwoCpIn9ZoAAAAzSURBVHicLcm5DcBADASx2UdS/x07OGcECJSClzWLi7ugzHHKMKeQOZHOHjLyI/eTF+kHIBsA4RRM+a4AAAAASUVORK5CYII="
+  let pal = pdf_base64_decode(pal_b64)
+  match pdf_png_decode(pal) {
+    Some((w, h, colors, pixels, mask)) => {
+      assert_eq(w, 8)
+      assert_eq(h, 8)
+      assert_eq(colors, 3)
+      assert_eq(pixels.length(), 8 * 8 * 3)
+      // palette index 0 -> (0,255,0), alpha 255
+      assert_eq(pixels[0], 0)
+      assert_eq(pixels[1], 255)
+      assert_eq(pixels[2], 0)
+      assert_eq(mask[0], 255)
+      // pixel (1,0): index 1 -> (30,235,15), alpha 200
+      assert_eq(pixels[3], 30)
+      assert_eq(pixels[4], 235)
+      assert_eq(pixels[5], 15)
+      assert_eq(mask[1], 200)
+      // pixel (7,7): index (7+21)%8 = 4 -> (120,175,60), alpha 80
+      let last = 7 * 8 + 7
+      assert_eq(pixels[last * 3], 120)
+      assert_eq(pixels[last * 3 + 1], 175)
+      assert_eq(pixels[last * 3 + 2], 60)
+      assert_eq(mask[last], 80)
+    }
+    None => fail("expected Adam7 palette png to decode")
+  }
+  let sc = new_scene()
+  let _ = add_shape(
+    sc,
+    Image,
+    0.0,
+    0.0,
+    10.0,
+    10.0,
+    "data:image/png;base64," + rgba_b64,
+  )
+  let pdf = scene_to_pdf(sc)
+  assert_true(pdf.contains("/XObject << /Im0 7 0 R >>"))
+  assert_true(pdf.contains("/SMask 8 0 R"))
+  assert_true(pdf_test_content(pdf).contains("/Im0 Do"))
+}
+
+///|
+test "drawio exports and round-trips chart, gantt and stroke as SVG image cells" {
+  let sc = new_scene()
+  let chart = add_shape(
+    sc,
+    Chart,
+    10.0,
+    20.0,
+    200.0,
+    120.0,
+    "bar|一月|二月",
+  )
+  chart.set_data([12.0, 30.0])
+  let bar = add_shape(sc, GanttBar, 10.0, 200.0, 80.0, 22.0, "")
+  bar.set_span(2.0, 7.0, 1)
+  bar.restyle("#ebf5ff", "#0070f3")
+  let axis = add_shape(sc, GanttAxis, 100.0, 240.0, 1.0, 10.0, "5")
+  axis.set_span(5.0, 0.0, 0)
+  let stroke = add_stroke(sc, [0.0, 0.0, 40.0, 20.0, 80.0, 0.0], "#e2162a")
+  let xml = scene_to_drawio(sc)
+  assert_true(xml.contains("shape=image"))
+  assert_true(xml.contains("moondrawKind=chart"))
+  assert_true(xml.contains("moondrawKind=gantt;"))
+  assert_true(xml.contains("moondrawKind=gantt-axis"))
+  assert_true(xml.contains("moondrawKind=stroke"))
+  assert_true(xml.contains("moondrawData=12,30"))
+  let back = parse_drawio(xml)
+  assert_eq(back.shapes.length(), 4)
+  match back.shapes[0].kind {
+    Chart => ()
+    _ => fail("expected chart to round-trip")
+  }
+  assert_eq(back.shapes[0].text, "bar|一月|二月")
+  assert_eq(back.shapes[0].data.length(), 2)
+  assert_true(absd(back.shapes[0].data[1] - 30.0) < 0.001)
+  match back.shapes[1].kind {
+    GanttBar => ()
+    _ => fail("expected gantt bar to round-trip")
+  }
+  assert_eq(back.shapes[1].start, 2.0)
+  assert_eq(back.shapes[1].end, 7.0)
+  assert_eq(back.shapes[1].lane, 1)
+  assert_eq(back.shapes[1].fill, "#ebf5ff")
+  match back.shapes[2].kind {
+    GanttAxis => ()
+    _ => fail("expected gantt axis to round-trip")
+  }
+  assert_eq(back.shapes[2].start, 5.0)
+  assert_eq(back.shapes[2].text, "5")
+  match back.shapes[3].kind {
+    Stroke => ()
+    _ => fail("expected stroke to round-trip")
+  }
+  assert_eq(back.shapes[3].data.length(), stroke.data.length())
+}
+
+///|
+test "custom curve control points drive SVG, PDF and geometry" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 100.0, 60.0, "A")
+  let b = add_shape(sc, Rect, 300.0, 200.0, 100.0, 60.0, "B")
+  let e = add_edge(sc, a.id, b.id, "")
+  e.set_routing("curve")
+  e.via.push((150.0, 0.0))
+  e.via.push((250.0, 260.0))
+  let pts = route_edge(sc, e)
+  assert_eq(pts.length(), 17)
+  let first = pts[0]
+  let last = pts[16]
+  let (c1, c2) = edge_curve_controls(e, first, last)
+  assert_eq(c1, (150.0, 0.0))
+  assert_eq(c2, (250.0, 260.0))
+  let mid_x = (first.0 + 3.0 * c1.0 + 3.0 * c2.0 + last.0) / 8.0
+  let mid_y = (first.1 + 3.0 * c1.1 + 3.0 * c2.1 + last.1) / 8.0
+  assert_true(absd(pts[8].0 - mid_x) < 0.001)
+  assert_true(absd(pts[8].1 - mid_y) < 0.001)
+  let svg = scene_to_svg(sc)
+  assert_true(svg.contains("<path"))
+  assert_true(svg.contains(" C 150 0 250 260"))
+  let pdf = scene_to_pdf(sc)
+  assert_true(pdf_test_content(pdf).contains(" c\n"))
+  // One handle acts as a quadratic control converted to a cubic.
+  let e2 = add_edge(sc, a.id, b.id, "")
+  e2.set_routing("curve")
+  e2.via.push((200.0, 0.0))
+  let (q1, q2) = edge_curve_controls(e2, (0.0, 0.0), (300.0, 0.0))
+  assert_true(absd(q1.0 - 133.33333333333331) < 0.01)
+  assert_true(absd(q2.0 - 233.33333333333331) < 0.01)
+  let json = scene_to_json(sc)
+  match parse_json_text(json) {
+    Some(v) => {
+      let back = scene_from_json_val(v)
+      assert_eq(back.edges[0].via.length(), 2)
+      assert_eq(back.edges[0].routing, "curve")
+    }
+    None => fail("expected curve json to parse")
+  }
+}
+
+///|
+test "pinch_view keeps world anchor and clamps zoom" {
+  let v = View::{ cam_x: 90.0, cam_y: 70.0, zoom: 1.0, }
+  let n = pinch_view(v, 20.0, 10.0, 2.0, 220.0, 210.0)
+  assert_eq(n.zoom, 2.0)
+  assert_true(absd(n.cam_x - (220.0 - 110.0 * 2.0)) < 0.001)
+  assert_true(absd(n.cam_y - (210.0 - 130.0 * 2.0)) < 0.001)
+  let z = pinch_view(v, 0.0, 0.0, 10.0, 0.0, 0.0)
+  assert_eq(z.zoom, 3.0)
+  let z2 = pinch_view(v, 0.0, 0.0, 0.01, 0.0, 0.0)
+  assert_eq(z2.zoom, 0.25)
+  let p = pinch_view(v, 15.0, -5.0, 1.0, 100.0, 100.0)
+  assert_eq(p.zoom, 1.0)
+  assert_true(absd(p.cam_x - (v.cam_x + 15.0)) < 0.001)
+  assert_true(absd(p.cam_y - (v.cam_y - 5.0)) < 0.001)
+}
+
+///|
+test "mermaid imports sequence, state and class diagrams" {
+  let seq_src =
+    #|sequenceDiagram
+    #|  participant A as 客户端
+    #|  participant B as 服务端
+    #|  A->>B: 请求
+    #|  B-->>A: 响应
+  let seq = parse_mermaid(seq_src)
+  assert_eq(seq.nodes.length(), 2)
+  assert_eq(seq.nodes[0].key, "A")
+  assert_eq(seq.nodes[0].text, "客户端")
+  assert_eq(seq.edges.length(), 2)
+  assert_eq(seq.edges[0].label, "请求")
+  assert_false(seq.edges[0].dashed)
+  assert_true(seq.edges[1].dashed)
+  let sc = scene_from_mermaid(seq)
+  assert_eq(sc.shapes.length(), 2)
+  assert_eq(sc.edges.length(), 2)
+  assert_eq(sc.edges[0].label, "请求")
+  let state_src =
+    #|stateDiagram-v2
+    #|  [*] --> Still
+    #|  Still --> Moving : go
+    #|  Moving --> [*]
+  let state = parse_mermaid(state_src)
+  assert_eq(state.nodes.length(), 4)
+  assert_eq(state.edges.length(), 3)
+  assert_eq(state.edges[1].label, "go")
+  let sc2 = scene_from_mermaid(state)
+  assert_eq(sc2.shapes.length(), 4)
+  match sc2.shapes[0].kind {
+    Circle => ()
+    _ => fail("expected start state to be a circle")
+  }
+  assert_eq(sc2.shapes[0].text, "开始")
+  let cls_src =
+    #|classDiagram
+    #|  class Animal
+    #|  class Duck
+    #|  Animal <|-- Duck : extends
+    #|  Animal "1" --> "many" Duck : has
+  let cls = parse_mermaid(cls_src)
+  assert_eq(cls.nodes.length(), 2)
+  assert_eq(cls.edges.length(), 2)
+  assert_eq(cls.edges[0].from, "Duck")
+  assert_eq(cls.edges[0].to, "Animal")
+  assert_eq(cls.edges[0].label, "extends")
+  assert_eq(cls.edges[1].label, "has")
+}

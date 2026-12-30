@@ -2,6 +2,15 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.22.0 — 2026-12
+
+- **PNG / PDF**：PNG 解码支持 Adam7 隔行（7 个 pass 反滤波与合成，覆盖 RGBA/调色板等既有色彩类型与位深），隔行 PNG 不再退化为占位框；保持 ASCII85+Flate 图像 XObject 与 RGBA SMask。
+- **draw.io 全图元**：图表 / 甘特条 / 甘特轴 / 笔迹不再跳过——导出为内嵌 SVG 的 `shape=image` 单元格，样式携带 `moondrawKind`、`moondrawData`、`moondrawStart`/`moondrawEnd`/`moondrawLane` 与样式字段，导入时无损恢复为原生图形（含数据、时间与颜色）。
+- **曲线控制点**：曲线路由下 `Edge.via` 作为贝塞尔控制点（1 个按二次曲线转三次，2 个为三次控制点），`edge_curve_controls` / `edge_bezier_points` 统一供几何、SVG、Canvas、PDF 使用；交互上 Shift+点击添加控制点、拖动调整、双击删除，最多 2 个。
+- **Mermaid 更多图类型**：新增 `sequenceDiagram`、`stateDiagram`/`stateDiagram-v2`、`classDiagram` 导入（参与者/状态/类映射为图形，消息/迁移/关系映射为带标签连线，`[*]` 映射为开始/结束圆形节点，识别类图 multiplicity 与关系方向）；导出仍统一为 flowchart。
+- **触摸与界面**：双指捏合缩放与双指平移（`pinch_view` 内核相机函数 + `ffi_attach` 双指 Touch 处理）；左侧形状图库支持折叠/展开并读写 localStorage。
+- 文档与测试：新增内核测试覆盖 Adam7 PNG、drawio 全图元往返、曲线控制点、`pinch_view` 与 Mermaid 多图类型；e2e 新增 Z1–Z4（共 140 条断言）；更新 README、`docs/feature-gap.md`、`docs/moondraw-format.md`、`src/kernel/README.md`、`shell/README.md` 与 Tauri 安装包版本 0.22.0。
+
 ## 0.21.0 — 2026-12
 
 - **图形样式**：`Shape` 新增 `strokeWidth`（描边宽度，缺省 1.5）与 `textColor`（文字颜色，缺省 `#171717`，`Text` 为 `#0070f3`）；新增 `set_border_width` / `set_text_color` 与 `shape_stroke_width` / `shape_text_color`；JSON / 剪贴板 / Canvas / SVG / PDF / draw.io（`strokeWidth` / `fontColor`）/ Mermaid（节点 `style` / `classDef` 的 `stroke-width` 与 `color`）全链路读写；属性面板「外观」新增线宽与文字颜色输入。

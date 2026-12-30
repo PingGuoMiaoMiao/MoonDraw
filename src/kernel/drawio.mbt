@@ -1,9 +1,11 @@
 // draw.io (.drawio / mxGraph XML) import + export.
 //
-// Export covers the diagram shapes and edges (including edge waypoints);
-// charts/gantt/stroke/image shapes have no simple mxGraph counterpart and are
-// skipped. Import is a small tag/attribute reader for mxCell / mxGeometry /
-// mxPoint: enough for files written by draw.io and by this exporter.
+// Export covers diagram shapes, images, and edges (including edge waypoints).
+// Charts, gantt bars/axes and strokes are embedded as SVG image cells with a
+// `moondrawKind` marker plus their payload in the style, so they display in
+// draw.io and round-trip back to native shapes. Import is a small tag/attribute
+// reader for mxCell / mxGeometry / mxPoint: enough for files written by
+// draw.io and by this exporter.
 
 ///|
 fn drawio_chars_to_string(
@@ -343,7 +345,18 @@ pub fn parse_drawio(xml : String) -> Scene {
       if lower.trim().has_prefix("group") {
         continue
       }
-      let kind = drawio_kind(cell.style)
+      let marker = drawio_style_get(cell.style, "moondrawKind")
+      let kind = if marker == "chart" {
+        Chart
+      } else if marker == "gantt" {
+        GanttBar
+      } else if marker == "gantt-axis" {
+        GanttAxis
+      } else if marker == "stroke" {
+        Stroke
+      } else {
+        drawio_kind(cell.style)
+      }
       let text = match kind {
         Image => drawio_unescape_image(drawio_style_get(cell.style, "image"))
         _ => cell.value
@@ -394,6 +407,22 @@ pub fn parse_drawio(xml : String) -> Scene {
       let fc = drawio_style_get(cell.style, "fontColor")
       if fc.length() > 0 {
         s.set_text_color(fc)
+      }
+      if marker == "chart" || marker == "stroke" {
+        let vals = drawio_parse_numbers(
+          drawio_style_get(cell.style, "moondrawData"),
+        )
+        if vals.length() > 0 {
+          s.set_data(vals)
+        }
+      }
+      if marker == "gantt" || marker == "gantt-axis" {
+        let st = drawio_number_from_style(cell.style, "moondrawStart", 0.0)
+        let en = drawio_number_from_style(cell.style, "moondrawEnd", 0.0)
+        let lane = drawio_number_from_style(cell.style, "moondrawLane", 0.0).to_int()
+        if st != 0.0 || en != 0.0 || lane != 0 {
+          s.set_span(st, en, lane)
+        }
       }
       id_map.push((cell.id, s.id))
     }
@@ -517,16 +546,164 @@ fn drawio_style_for(s : Shape) -> String {
 }
 
 ///|
-fn drawio_exportable(kind : ShapeKind) -> Bool {
-  match kind {
-    Chart | Stroke | GanttBar | GanttAxis => false
-    _ => true
+fn drawio_exportable(_kind : ShapeKind) -> Bool {
+  true
+}
+
+///|
+fn drawio_parse_numbers(s : String) -> Array[Double] {
+  let out : Array[Double] = []
+  for part in s.split(",") {
+    let t = part.to_owned().trim().to_owned()
+    if t.length() > 0 {
+      match parse_number(t) {
+        Some(v) => out.push(v)
+        None => ()
+      }
+    }
+  }
+  out
+}
+
+///|
+fn drawio_number_from_style(
+  style : String,
+  key : String,
+  default : Double,
+) -> Double {
+  match parse_number(drawio_style_get(style, key)) {
+    Some(v) => v
+    None => default
   }
 }
 
 ///|
-/// Export a scene as draw.io (mxGraph) XML. Diagram shapes and edges (with
-/// waypoints) are kept; charts/gantt/strokes/images are skipped.
+fn drawio_base64(data : Bytes) -> String {
+  let alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".to_array()
+  let arr = data.to_array()
+  let n = arr.length()
+  let b = StringBuilder(capacity=(n + 2) / 3 * 4)
+  let mut i = 0
+  while i < n {
+    let b0 = arr[i].to_int()
+    let has1 = i + 1 < n
+    let has2 = i + 2 < n
+    let b1 = if has1 { arr[i + 1].to_int() } else { 0 }
+    let b2 = if has2 { arr[i + 2].to_int() } else { 0 }
+    let v = b0 * 65536 + b1 * 256 + b2
+    b.write_char(alpha[v / 262144])
+    b.write_char(alpha[v / 4096 % 64])
+    b.write_char(if has1 { alpha[v / 64 % 64] } else { '=' })
+    b.write_char(if has2 { alpha[v % 64] } else { '=' })
+    i = i + 3
+  }
+  b.to_string()
+}
+
+///|
+/// Render one non-diagram shape as a standalone SVG image cell.
+fn drawio_shape_svg(s : Shape) -> String {
+  let tmp = new_scene()
+  let w = maxd(s.w, 1.0)
+  let h = maxd(s.h, 1.0)
+  let c = add_shape(tmp, s.kind, s.x, s.y, w, h, s.text)
+  c.restyle(s.fill, s.stroke)
+  c.set_data(s.data.copy())
+  c.set_span(s.start, s.end, s.lane)
+  if s.angle != 0.0 && s.angle == s.angle {
+    c.set_angle(s.angle)
+  }
+  if s.stroke_width > 0.0 && s.stroke_width == s.stroke_width {
+    c.set_border_width(s.stroke_width)
+  }
+  if s.text_color.length() > 0 {
+    c.set_text_color(s.text_color)
+  }
+  let pad = match s.kind {
+    GanttAxis => 24.0
+    _ => 4.0
+  }
+  scene_to_svg_in(tmp, (s.x, s.y, s.x + w, s.y + h), pad)
+}
+
+///|
+fn drawio_special_kind(kind : ShapeKind) -> String {
+  match kind {
+    Chart => "chart"
+    GanttBar => "gantt"
+    GanttAxis => "gantt-axis"
+    Stroke => "stroke"
+    _ => ""
+  }
+}
+
+///|
+/// Style for chart/gantt/stroke cells: a self-contained SVG image plus the
+/// marker and payload needed to rebuild the native shape on import.
+fn drawio_special_style(s : Shape) -> String {
+  let svg = drawio_shape_svg(s)
+  let uri = "data:image/svg+xml;base64," + drawio_base64(@utf8.encode(svg))
+  let b = StringBuilder(capacity=128 + uri.length() * 2)
+  b.write_string(
+    "shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;aspect=fixed;image=",
+  )
+  b.write_string(drawio_escape_image(uri))
+  b.write_string(";moondrawKind=")
+  b.write_string(drawio_special_kind(s.kind))
+  b.write_string(";")
+  match s.kind {
+    Chart | Stroke =>
+      if s.data.length() > 0 {
+        b.write_string("moondrawData=")
+        for i = 0; i < s.data.length(); i = i + 1 {
+          if i > 0 {
+            b.write_string(",")
+          }
+          b.write_string(fmt(s.data[i]))
+        }
+        b.write_string(";")
+      }
+    GanttBar | GanttAxis => {
+      b.write_string("moondrawStart=")
+      b.write_string(fmt(s.start))
+      b.write_string(";moondrawEnd=")
+      b.write_string(fmt(s.end))
+      b.write_string(";moondrawLane=")
+      b.write_string(s.lane.to_string())
+      b.write_string(";")
+    }
+    _ => ()
+  }
+  b.write_string("fillColor=")
+  b.write_string(s.fill)
+  b.write_string(";strokeColor=")
+  b.write_string(s.stroke)
+  b.write_string(";")
+  if s.stroke_width > 0.0 && s.stroke_width == s.stroke_width {
+    b.write_string("strokeWidth=")
+    b.write_string(fmt(s.stroke_width))
+    b.write_string(";")
+  }
+  if s.text_color.length() > 0 {
+    b.write_string("fontColor=")
+    b.write_string(s.text_color)
+    b.write_string(";")
+  }
+  b.to_string()
+}
+
+///|
+fn drawio_export_style(s : Shape) -> String {
+  if drawio_special_kind(s.kind).length() > 0 {
+    drawio_special_style(s)
+  } else {
+    drawio_style_for(s)
+  }
+}
+
+///|
+/// Export a scene as draw.io (mxGraph) XML. Diagram shapes, images, edges
+/// (with waypoints), and chart/gantt/stroke SVG-image cells are kept.
 pub fn scene_to_drawio(scene : Scene) -> String {
   let b = StringBuilder(capacity=1024)
   b.write_string("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -605,7 +782,7 @@ pub fn scene_to_drawio(scene : Scene) -> String {
       b.write_string("\" value=\"")
       b.write_string(xml_escape(s.text))
       b.write_string("\" style=\"")
-      b.write_string(xml_escape(drawio_style_for(s)))
+      b.write_string(xml_escape(drawio_export_style(s)))
       b.write_string("\" vertex=\"1\" parent=\"")
       b.write_string(parent)
       b.write_string("\"><mxGeometry x=\"")

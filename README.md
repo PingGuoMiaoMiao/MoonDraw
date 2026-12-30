@@ -4,7 +4,7 @@
 
 **仓库**：<https://github.com/PingGuoMiaoMiao/MoonDraw>
 **在线版**：<https://pingguomiaomiao.github.io/MoonDraw/>
-**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.21.0`
+**mooncakes**：`moon add PingGuoMiaoMiao/moondraw@0.22.0`
 
 > **当月申报书**：[`申报书-2026-12.md`](申报书-2026-12.md)（2026 年 12 月）。
 > 历史材料在 [`docs/archive/`](docs/archive/)，数字可能过期，以当月申报书为准。
@@ -17,12 +17,12 @@
 
 | 交付面 | 形态 | 说明 |
 |---|---|---|
-| **图内核** | `moondraw/kernel`（mooncakes） | 文档模型、12 种图形（含三角形/星形）、图形样式（填充/描边/描边宽度/文字颜色）、连线样式（虚线/箭头/颜色/线宽/路由/锚点）、Mermaid/大纲/项目图/draw.io 解析、Mermaid 双向导出、正交路由、SVG / PDF / draw.io 导出、图片节点与内置模板，零 FFI |
+| **图内核** | `moondraw/kernel`（mooncakes） | 文档模型、12 种图形（含三角形/星形）、图形样式（填充/描边/描边宽度/文字颜色）、连线样式（虚线/箭头/颜色/线宽/路由/锚点/曲线控制点）、Mermaid（flowchart / sequence / state / class）/大纲/项目图/draw.io 解析、Mermaid 双向导出、正交路由、SVG / PDF（含 Adam7 PNG）/ draw.io（全图元往返）导出、图片节点与内置模板，零 FFI |
 | **布局** | `moondraw/elk_layout` | 桥接 Eclipse Layout Kernel（MoonBit 移植） |
 | **命令行** | `moondraw render/mindmap/deps/chart/gantt/whiteboard/poster/layout/check/mermaid/pdf/drawio/bench` | native 可执行，CI 与脚本可用 |
 | **编辑器** | <https://pingguomiaomiao.github.io/MoonDraw/> | 参考前端，证明内核可用 |
 
-**安装：** `moon add PingGuoMiaoMiao/moondraw@0.21.0`
+**安装：** `moon add PingGuoMiaoMiao/moondraw@0.22.0`
 
 ## 快速开始 / Quickstart
 
@@ -57,11 +57,11 @@ moondraw drawio     <in.mmd|.moondraw|.drawio> <out.drawio>  # draw.io XML
 moondraw bench      [--nodes 120] [--algorithm <name>]  # 布局算法耗时矩阵 + 内核序列化基准
 ```
 
-`mermaid` 把场景导回 Mermaid flowchart（节点键 `N<id>`）：矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱可往返，`--direction TD|LR` 指定方向；`.moondraw` / `.json` 同样可导出。
+`mermaid` 把场景导回 Mermaid flowchart（节点键 `N<id>`）：矩形 / 圆角 / 菱形 / 椭圆 / 圆 / 平行四边形 / 六边形 / 圆柱可往返，`--direction TD|LR` 指定方向；`.moondraw` / `.json` 同样可导出。导入端还支持 `sequenceDiagram` / `stateDiagram` / `classDiagram`（参与者/状态/类映射为图形，消息/迁移/关系映射为带标签连线）。
 
 `bench` 在同一组合成图上运行 ELK 实际注册的全部算法，输出耗时与状态表，并附带 `kernel_bench` 的 JSON/SVG 序列化基准：`moondraw bench --nodes 120`，或用 `--algorithm layered` 只看单个算法。
 
-`pdf` 输出单页矢量 PDF（中文以 STSong-Light CID 字体的 UTF-16BE 十六进制文本写入，内容流 ASCII85 + FlateDecode 压缩；支持旋转矩阵、连线样式/路由/线宽/锚点与真实图片 XObject：JPEG 及非隔行 PNG 的灰度/RGB/RGBA/调色板与 1/2/4/8/16-bit 均以压缩流嵌入，RGBA 使用 SMask；隔行 PNG / SVG / 远程 URL 仍为占位框）；`drawio` 输出 draw.io XML（含节点样式（含描边宽度/文字色）、连线样式/折点/路由/锚点/线宽、组容器与 `shape=image` 图片，跳过图表/甘特/笔迹），`.drawio` 也可直接作为 `render` / `layout` / `check` / `mermaid` / `pdf` 的输入。
+`pdf` 输出单页矢量 PDF（中文以 STSong-Light CID 字体的 UTF-16BE 十六进制文本写入，内容流 ASCII85 + FlateDecode 压缩；支持旋转矩阵、连线样式/路由/线宽/锚点与曲线控制点，以及真实图片 XObject：JPEG 与 PNG（非隔行及 Adam7 隔行）的灰度/RGB/RGBA/调色板与 1/2/4/8/16-bit 均以压缩流嵌入，RGBA 使用 SMask；SVG / 远程 URL 仍为占位框）；`drawio` 输出 draw.io XML（含节点样式（含描边宽度/文字色）、连线样式/折点/路由/锚点/线宽、组容器、`shape=image` 图片；图表/甘特/笔迹以 SVG `shape=image` 单元嵌入并携带 `moondrawKind` 标记与载荷，可往返为原生图形），`.drawio` 也可直接作为 `render` / `layout` / `check` / `mermaid` / `pdf` 的输入。
 
 **退出码**：`0` 成功；`1` 输入/内容问题（解析失败、或 `check` 发现环）；`2` 用法错误
 （未知命令、缺参数）。脚本可直接据此判断：
@@ -120,7 +120,7 @@ $ moondraw check examples/flow/cycle.mmd
 | 网页 | `moon build --target js --release` → 打开 `index.html` | 无（`file://` 可用） |
 | 单文件 | `tools/build-exe.ps1` | `dist/moondraw.html` · 9.3 MB（内联 ELK） |
 | 便携 exe | 双击 `dist/MoonDraw.exe` 或 `dist/MoonDraw.cmd` | `dist/MoonDraw.exe` · 9.5 MB |
-| Tauri 安装包 | `shell/tauri` 下 `npm run build`（或 `tauri build --bundles nsis`） | `MoonDraw_0.21.0_x64-setup.exe` · 37.9 MiB（复用 WebView2） |
+| Tauri 安装包 | `shell/tauri` 下 `npm run build`（或 `tauri build --bundles nsis`） | `MoonDraw_0.22.0_x64-setup.exe` · 38.0 MiB（复用 WebView2） |
 
 详见 [shell/README.md](shell/README.md)（Tauri 壳已能构建 release exe 与 NSIS 安装包）。
 
@@ -149,12 +149,12 @@ moon build --target js --release     # 开发：直接打开 index.html
 pwsh tools/build-exe.ps1             # 单文件 + 便携 exe（dist/）
 pwsh tools/verify.ps1                # 一条命令：check + 单测 + 构建 + 产物新鲜度 + 端到端
 pwsh tools/publish-pages.ps1         # 生成 docs/index.html（Pages 用的单文件，已提交）
-moon test --target js                # 192 个用例（含内核 doc-tests）
-moon test --target native            # 140 个用例（内核与 DOM 无关的证明）
+moon test --target js                # 197 个用例（含内核 doc-tests）
+moon test --target native            # 145 个用例（内核与 DOM 无关的证明）
 moon build --target native           # 内核 + 命令行示例，不需要浏览器
 moon run src/cmd_mermaid_preview --target js   # 5 节点 / 5 连线 / 2.7 KB SVG
 moon run src/kernel_demo --target native       # parse -> layout -> svg，与 js 后端输出一致
-pwsh tools/cdp-e2e.ps1               # 136 项端到端断言（需要本机 Chrome）
+pwsh tools/cdp-e2e.ps1               # 140 项端到端断言（需要本机 Chrome）
 pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 ```
 
@@ -171,9 +171,10 @@ pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 | 等间距分布 | 选中 3+ 图形后点「⇹ 横分布 / ⇕ 纵分布」，两端不动、中间等间距（不吸附，保证严格相等） |
 | 缩放图形 | 拖拽四角控制点（仅单选时出现） |
 | 新建图形 | 左侧分类图库（基础 / 流程 / 扩展 / 操作）：矩形/圆角/菱形/椭圆/圆形/文本/平行四边形/六边形/圆柱/文档/三角形/星形；拖拽或单击给默认尺寸，落点吸附 8px 网格 |
+| 图库折叠 | 图库顶部 « / » 按钮折叠或展开左侧工具轨，折叠状态写入 localStorage 并在刷新后保持 |
 | 图形外观 | 选中单个图形后在属性面板改填充 / 描边 / 描边线宽 / 文字颜色，实时生效并随 `.moondraw` 保存，同步进入 SVG / PDF / draw.io / Mermaid 导出 |
 | 连线 | 连线工具：从 A 拖到 B；单击可选中（高亮），Delete 删除；属性面板改标签/颜色/虚线/箭头（终点/起点/双向/无）/线宽/路径（正交、直线、曲线）/起点终点锚点（自动、上右下左） |
-| 连线折点 | 选中连线后 Shift+点击添加折点，拖动折点调整，双击折点删除；同一对图形的多条连线自动分散 |
+| 连线折点 | 选中连线后 Shift+点击添加折点，拖动折点调整，双击折点删除；曲线路由下折点作为贝塞尔控制点（最多 2 个：1 个按二次曲线转换、2 个为三次控制点）；同一对图形的多条连线自动分散 |
 | 连线端点 | 选中连线后拖动两端的方形手柄到另一图形即可重连；松开在空白处取消 |
 | 改文字 / 连线标签 | 双击图形改文字，双击连线改标签，双击空白处插入文本 |
 | 平移 / 缩放画布 | H 或中键拖拽 / 滚轮（以指针为锚点） |
@@ -188,7 +189,7 @@ pwsh tools/cdp-shot.ps1              # 生成 docs/*.png 截图
 | 编辑数据 | 选中图表：改「标签,数值」文本或切柱状/折线；选中甘特条：改开始与时长 |
 | 自动布局 | 顶栏选算法（分层/力导向/应力/树形/辐射/装箱）→「自动布局」；Mermaid 导入也走 ELK |
 | 演示模式 | 底栏「演示」隐藏顶栏、图库、面板与底栏，只留画布；Esc 退出 |
-| 触摸 / 触控笔 | 单指触摸映射鼠标事件，可拖拽移动/框选/绘制（多指手势暂未支持） |
+| 触摸 / 触控笔 | 单指触摸映射鼠标事件（拖拽/框选/绘制）；双指捏合缩放、双指平移画布（以两指中点为锚点） |
 
 ## 架构
 
@@ -199,9 +200,10 @@ src/kernel/         纯 MoonBit 内核：不引用 FFI，js / native / wasm 都�
   scene.mbt      增删改查、示例文档、JSON 序列化（含转义）、包围盒
   select.mbt     选择集、框选、连线命中、删除、网格吸附、对齐辅助线
   mermaid.mbt    Mermaid flowchart 子集解析（节点/连线/标签/方向，含扩展图形）
+  mermaid_kinds.mbt  Mermaid sequenceDiagram / stateDiagram / classDiagram 导入
   mermaid_export.mbt  Mermaid 导出（scene -> flowchart，节点键 N<id>）
-  drawio.mbt     draw.io XML 导出 / 导入（mxCell / mxGeometry / 边折点 / 组容器 / 边样式）
-  pdf.mbt        单页矢量 PDF 导出（纯 MoonBit，内容流 Flate 压缩，含旋转/边样式/路由与 PNG·JPEG 图片嵌入）
+  drawio.mbt     draw.io XML 导出 / 导入（mxCell / mxGeometry / 边折点 / 组容器 / 边样式 / 图表甘特笔迹 SVG 单元）
+  pdf.mbt        单页矢量 PDF 导出（纯 MoonBit，内容流 Flate 压缩，含旋转/边样式/路由与 PNG（含 Adam7）·JPEG 图片嵌入）
   templates.mbt  内置流程图 / 组织结构 / 思维导图模板
   layout.mbt     分层自动布局（BFS 定层 → 按层排布）
   svg.mbt        SVG 导出（与画布同一套坐标与样式）
@@ -214,14 +216,14 @@ src/kernel/         纯 MoonBit 内核：不引用 FFI，js / native / wasm 都�
   kernel_wbtest.mbt   内核单测
   import_wbtest.mbt   Mermaid 解析与布局单测
   interop_wbtest.mbt  图片 / draw.io / PDF 互操作测试
-  features_wbtest.mbt 图形 / 边样式 / 模板 / linkStyle / drawio 组测试
+  features_wbtest.mbt 图形 / 边样式 / 模板 / linkStyle / drawio / 曲线控制点 / 手势 / Mermaid 多图类型测试
 src/app/            JS 后端：交互状态机 + Canvas 渲染 + 文件 IO
   app.mbt render.mbt ffi.mbt docs.mbt scene_json.mbt types_app.mbt
   select.mbt arrange.mbt
   *_wbtest.mbt
 tools/
   build-exe.ps1  内联前端 + 编译便携壳 → dist/moondraw.html、dist/MoonDraw.exe
-  cdp-e2e.ps1    136 项端到端断言：真实鼠标/键盘事件 → 状态 → 持久化 → 磁盘文件
+  cdp-e2e.ps1    140 项端到端断言：真实鼠标/键盘/触摸事件 → 状态 → 持久化 → 磁盘文件
   cdp-shot.ps1   抓取 board / multi-select / band-select / mermaid-import 截图
 shell/
   launcher/      零依赖 Rust 便携壳（9.5 MB，内嵌前端 + ELK，Edge/Chrome app 模式）
@@ -237,12 +239,12 @@ shell/
 - **高 DPI**：后备存储 = CSS 尺寸 × `devicePixelRatio`，几何一律用 CSS 像素。
 - **吸附优先级**：先对齐网格，再叠加对齐辅助线（对齐线优先，和 Figma 一致），所以最终坐标不一定落在 8 的倍数上——这是有意的。
 - **撤销**用序列化快照（JSON），简单、可预测；代价是每步 O(文档大小)。
-- **Mermaid 导入保留图结构与可编辑样式**：`subgraph` 映射为组，`style` / `classDef` / `class` 的 fill/stroke/stroke-width/color 写回图形；`linkStyle`、`click` 等渲染/交互指令仍忽略——编辑器要的是可编辑的图，不是一张画。
+- **Mermaid 导入保留图结构与可编辑样式**：`subgraph` 映射为组，`style` / `classDef` / `class` 的 fill/stroke/stroke-width/color 写回图形；sequenceDiagram / stateDiagram / classDiagram 统一映射为图形+连线；`linkStyle`、`click` 等渲染/交互指令仍忽略——编辑器要的是可编辑的图，不是一张画。
 
 ## 验证结果（可复现）
 
-单元测试：`moon test --target js` → **192 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **140 passed / 0 failed**。
-端到端：`tools/cdp-e2e.ps1` → **136/136 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
+单元测试：`moon test --target js` → **197 passed / 0 failed**（含 3 条 kernel doc-tests）；`moon test --target native` → **145 passed / 0 failed**。
+端到端：`tools/cdp-e2e.ps1` → **140/140 PASS**（真实 CDP 事件，断言落在 localStorage、DOM 与磁盘文件上）。
 
 | 断言 | 结果 |
 | --- | --- |
@@ -266,7 +268,7 @@ shell/
 | 高 DPI 后备存储 | CSS 1230×612 → 后备 2460×1224（dpr=2） |
 | 工具栏不溢出 | 1440/1180/980/760 四档 `scrollWidth == clientWidth` |
 | 内核性能 | `moondraw bench --nodes 120` 输出各布局算法耗时矩阵；`kernel_bench` 附带 JSON / SVG 序列化耗时与体积（每次数字随机器变化，CI 验证输出结构） |
-| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 140 项测试通过 |
+| 跨后端 | `moon build --target native` 成功；`moon check --deny-warn` 覆盖 js / native / wasm-gc / wasm；native 145 项测试通过 |
 
 端到端抓到过两个单测漏掉的真 bug：`delete_selected` 忘了记快照（Delete 后无法撤销）、Mermaid 的 `|标签|` 被当成链接符吞掉。都已修复并被断言覆盖。
 
@@ -274,15 +276,15 @@ shell/
 
 - 中文 IME 的**候选框与真实上屏**（自动化已覆盖 `compositionstart/update/end` 事件链路，但输入法候选窗只能人工看）。
 - Canvas 帧时间：headless 虚拟时钟下 `performance.now()` 不推进，测不出可信帧率；需 DevTools 手测。
-- 触摸 / 触控笔。
+- 触摸 / 触控笔：双指缩放/平移通过合成 TouchEvent 断言；真实触屏/触控笔硬件与更多手势未验证。
 - 撤销 / 重做栈按标签独立保留，但不写入 localStorage（刷新页面后清空）。
-- Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`（虚线/粗线/无箭头写回边样式）、`|标签|` 与 `-- 标签 -->`，以及引号内括号；`subgraph` 映射为组（导出为 `subgraph G<id>`）；`style` / `classDef` / `class` 支持 `fill` / `stroke` / `stroke-width` / `color` 并导回 `style N<id> ...`；`linkStyle` 支持 `stroke`、`stroke-dasharray` 与 `stroke-width`（写回边颜色/虚线/线宽并导出）。`click`、时序图/类图等其它图类型仍不支持；`scene_to_mermaid` 对 `Text` / `Document` / `Triangle` / `Star` 导出为矩形且不导出坐标。
+- Mermaid 支持 flowchart 子集：`A[文本]`、`B(圆角)`、`C((椭圆))`、`D{菱形}`、`E(((圆)))`、`F[/平行四边形/]`、`G{{六边形}}`、`H[(圆柱)]`、`-->` / `---` / `-.->` / `==>`（虚线/粗线/无箭头写回边样式）、`|标签|` 与 `-- 标签 -->`，以及引号内括号；`subgraph` 映射为组（导出为 `subgraph G<id>`）；`style` / `classDef` / `class` 支持 `fill` / `stroke` / `stroke-width` / `color` 并导回 `style N<id> ...`；`linkStyle` 支持 `stroke`、`stroke-dasharray` 与 `stroke-width`（写回边颜色/虚线/线宽并导出）。`click` 仍忽略；`sequenceDiagram` / `stateDiagram` / `classDiagram` 导入时映射为可编辑图形+连线（时序/状态/类图按图模型近似，导出仍为 flowchart）；`erDiagram` / `gitGraph` / `pie` 等其它图类型仍不支持；`scene_to_mermaid` 对 `Text` / `Document` / `Triangle` / `Star` 导出为矩形且不导出坐标。
 - 图表支持单系列与多系列（`标签,数值1,数值2`，首行非数字即表头；分组柱 / 多折线 + 图例）；饼图、面积图、堆叠柱等其它图型不支持。
 - 正交路由避障使用简单走廊 + 稀疏障碍栅格 Dijkstra（最多 48 个障碍、4096 个网格点，超出回退简单走廊），未实现 libavoid 的全局通道优化与端口分配。
-- PDF 导出为单页压缩矢量：文本依赖查看器的 STSong-Light CID 字体支持，内容流用 ASCII85 + FlateDecode 压缩；图片内嵌 JPEG 及非隔行 PNG（灰度/RGB/RGBA/调色板，1/2/4/8/16-bit，RGBA 带 SMask），隔行 PNG / SVG / 远程 URL 仍为占位框；旋转以 `cm` 矩阵包裹（图形与文字一同旋转）；draw.io 导出覆盖图形与连线（含样式、描边宽度/文字色、`via` 折点、组容器、路由/锚点/线宽）与图片（`shape=image`），跳过图表/甘特/笔迹；图片以 URL/data URI 存入 Shape `text`，Canvas 异步加载完成前显示占位框。
+- PDF 导出为单页压缩矢量：文本依赖查看器的 STSong-Light CID 字体支持，内容流用 ASCII85 + FlateDecode 压缩；图片内嵌 JPEG 及 PNG（非隔行与 Adam7 隔行；灰度/RGB/RGBA/调色板，1/2/4/8/16-bit，RGBA 带 SMask），SVG / 远程 URL 仍为占位框；旋转以 `cm` 矩阵包裹（图形与文字一同旋转）；draw.io 导出覆盖图形、连线（含样式、描边宽度/文字色、`via` 折点、组容器、路由/锚点/线宽）、图片（`shape=image`），以及图表/甘特/笔迹（渲染为 SVG `shape=image` 单元格 + `moondrawKind` 标记与数据载荷，导入恢复为原生图形）；图片以 URL/data URI 存入 Shape `text`，Canvas 异步加载完成前显示占位框。
 - 打开文件走浏览器文件选择框，端到端测试无法驱动（该路径只在单测层面覆盖）。
 - **便携 exe 的窗口弹出**：`MoonDraw.cmd` 已验证出窗口（像素已核对）；`MoonDraw.exe` 自解包与浏览器解析正确，但**它自己拉起浏览器的那一步在本机被拦**——同一条命令行从 shell 执行正常，从 GUI 子进程执行时 Chrome 以 `0x80000003` 退出、Edge 报 `%TEMP% is not writable` 后停白页。这是环境限制，不是命令拼写问题。
-- Tauri 壳已构建 release exe（`shell/tauri/src-tauri/target/release/moondraw-shell.exe`，约 42 MB）与 NSIS 安装包（`bundle/nsis/MoonDraw_0.21.0_x64-setup.exe`，约 37.9 MiB，由 `@tauri-apps/cli` 2.13.1 + NSIS 3.13 生成）；release exe 启动后进程保持存活；NSIS 安装包的完整安装/卸载流程与窗口交互需桌面环境人工确认。
+- Tauri 壳已构建 release exe（`shell/tauri/src-tauri/target/release/moondraw-shell.exe`，约 42 MB）与 NSIS 安装包（`bundle/nsis/MoonDraw_0.22.0_x64-setup.exe`，约 38.0 MiB / 39,811,798 字节，由 `@tauri-apps/cli` 2.13.1 + NSIS 3.13 生成）；release exe 启动后进程保持存活；NSIS 安装包的完整安装/卸载流程与窗口交互需桌面环境人工确认。
 
 ## M4 产物体积对比
 
@@ -290,11 +292,11 @@ shell/
 | --- | --- | --- |
 | ioDraw（Electron 便携单文件） | 256.7 MiB | 自带 Chromium |
 | MoonDraw（本方案，含 ELK 布局引擎） | **9.3 MB** | 复用系统 Edge/Chrome |
-| MoonDraw + Tauri（已打 NSIS 安装包） | 37.9 MiB 安装包 / 42.4 MB exe | 复用系统 WebView2 |
+| MoonDraw + Tauri（已打 NSIS 安装包） | 38.0 MiB 安装包 / 42.4 MB exe | 复用系统 WebView2 |
 
 ## 后续
 
-- 功能方向见 [docs/feature-gap.md](docs/feature-gap.md)：Mermaid 其它图类型、drawio 图表/甘特/笔迹近似、分类抽屉折叠、曲线控制点自定义、隔行 PNG/SVG 嵌入等。
+- 功能方向见 [docs/feature-gap.md](docs/feature-gap.md)：PDF/SVG 中的 SVG 与远程 URL 图片嵌入、Mermaid ER/甘特/饼图等其它图类型、正交路由全局通道优化、更多模板等。
 - 想要真正的独立窗口而不依赖系统浏览器：在 `shell/tauri` 下构建 release exe 或 NSIS 安装包（步骤见 `shell/README.md`）。
 - 想要零依赖且不依赖浏览器：需要自己实现 WebView2 COM 绑定或原生自绘渲染，代价见最初的风险表。
 

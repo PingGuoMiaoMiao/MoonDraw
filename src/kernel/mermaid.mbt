@@ -1,9 +1,11 @@
 // Mermaid flowchart import.
 //
-// Maps the subset that corresponds to editable nodes: node shapes and text,
-// style/classDef fill/stroke/stroke-width/color, subgraphs, linkStyle and
-// directed/undirected links with optional labels. Click handlers and other
-// directives are skipped — an editor wants a graph, not a painted picture.
+// Maps the subset that corresponds to editable nodes: flowchart node shapes
+// and text, style/classDef fill/stroke/stroke-width/color, subgraphs,
+// linkStyle and directed/undirected links with optional labels. Also accepts
+// sequenceDiagram / stateDiagram / classDiagram and maps them onto the same
+// graph model (see mermaid_kinds.mbt). Click handlers and other directives are
+// skipped — an editor wants a graph, not a painted picture.
 
 ///|
 pub(all) enum Direction {
@@ -460,6 +462,16 @@ fn should_skip(lower : String) -> Bool {
 ///|
 /// Parse a Mermaid `flowchart` / `graph` document.
 pub fn parse_mermaid(src : String) -> MermaidDoc {
+  let first = mermaid_first_header(src)
+  if first.has_prefix("sequencediagram") {
+    return parse_sequence_diagram(src)
+  }
+  if first.has_prefix("statediagram") {
+    return parse_state_diagram(src)
+  }
+  if first.has_prefix("classdiagram") {
+    return parse_class_diagram(src)
+  }
   let nodes : Array[ParsedNode] = []
   let edges : Array[ParsedEdge] = []
   let warnings : Array[String] = []
