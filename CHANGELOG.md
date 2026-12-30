@@ -2,6 +2,13 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.25.0 — 2026-12
+
+- **PDF SVG 裁剪与内嵌位图**：SVG data URI 支持 `<clipPath>`（rect / circle / ellipse / polygon / polyline / path，支持元素与 `<g>` 上的 `clip-path="url(#id)"`，以 `q ... W n ... Q` 裁剪，保留变换与嵌套裁剪）；支持 `<image href="data:image/png|jpeg;base64,...">` 内嵌位图（含 `xlink:href`、x/y/width/height 与 transform 矩阵）转为 PDF Image XObject 复用 PNG/JPEG 嵌入管线；仍跳过 `<filter>` 与嵌套 SVG。
+- **Mermaid 更多图类型**：新增 `journey`（section 分区链 + 任务节点，分数写入 `data`、演员写入标签）、`sankey-beta`（CSV 流向关系映射为带数值标签的边，支持引号字段）、`xychart-beta`（title / x-axis 标签 / bar 与 line 映射为 Chart 节点并携带数据）导入；导出仍统一为 flowchart。
+- **安装包验证**：重新构建 `shell/tauri/src-tauri/target/release/bundle/nsis/MoonDraw_0.25.0_x64-setup.exe`（37.98 MiB / 39,819,610 字节）与 `moondraw-shell.exe`（42,401,792 字节），并实测 NSIS 静默安装/卸载（`/S /NS /D=...` 安装 exit 0，生成 `moondraw-shell.exe` 与 `uninstall.exe`；`uninstall.exe /S` 卸载 exit 0，等待自删除后残留文件 0；需要可写 TEMP）；交互式安装向导与窗口交互仍需桌面环境人工确认。
+- 文档与测试：新增 SVG clipPath/内嵌 PNG 与 Mermaid journey/sankey/xychart 测试；js 207 / native 155 用例；更新 README、feature-gap、moondraw-format、kernel/shell README 与申报书。
+
 ## 0.24.0 — 2026-12
 
 - **PDF SVG 渐变**：SVG data URI 中的 `linearGradient` / `radialGradient`（`fill` / `stroke` 的 `url(#id)`、百分比或小数 `offset`、多 stop）转为 PDF Shading 资源（线性 ShadingType 2 / 径向 ShadingType 3；2 stop 用 FunctionType 2，多 stop 用 FunctionType 3 + `/Bounds` / `/Encode` / `/Extend`），按路径裁剪并用 `/ShN sh` 填充、随后重放描边；渐变文字取首 stop 纯色，无法解析的渐变回退首 stop。

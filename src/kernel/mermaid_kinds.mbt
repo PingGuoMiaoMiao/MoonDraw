@@ -1085,3 +1085,390 @@ fn parse_quadrant_diagram(src : String) -> MermaidDoc {
   }
   MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
 }
+
+// ---------------------------------------------------------------------------
+// journey
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_csv_fields(line : String) -> Array[String] {
+  let out : Array[String] = []
+  let cur = StringBuilder(capacity=16)
+  let cs = line.to_array()
+  let mut i = 0
+  let mut in_quote = false
+  while i < cs.length() {
+    let ch = cs[i]
+    if in_quote {
+      if ch == '"' {
+        if i + 1 < cs.length() && cs[i + 1] == '"' {
+          cur.write_char('"')
+          i = i + 2
+        } else {
+          in_quote = false
+          i = i + 1
+        }
+      } else {
+        cur.write_char(ch)
+        i = i + 1
+      }
+    } else if ch == '"' {
+      in_quote = true
+      i = i + 1
+    } else if ch == ',' {
+      out.push(cur.to_string().trim().to_owned())
+      let _ = cur.reset()
+      i = i + 1
+    } else {
+      cur.write_char(ch)
+      i = i + 1
+    }
+  }
+  out.push(cur.to_string().trim().to_owned())
+  out
+}
+
+///|
+fn mk_journey_task_text(
+  name : String,
+  score : String,
+  actors : String,
+) -> String {
+  let mut t = name
+  if score.length() > 0 {
+    t = t + " (" + score + ")"
+  }
+  if actors.length() > 0 {
+    t = t + " · " + actors
+  }
+  t
+}
+
+///|
+fn parse_journey_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let mut title = ""
+  let mut section_key = ""
+  let mut prev_section = ""
+  let mut section_no = 0
+  let mut task_no = 0
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("journey") {
+      continue
+    }
+    if lower.has_prefix("title ") {
+      title = line[6:].trim().to_owned()
+      continue
+    }
+    if lower.has_prefix("section ") {
+      let name = line[8:].trim().to_owned()
+      let key = "js_s" + section_no.to_string()
+      section_no = section_no + 1
+      mk_ensure_node(nodes, key, name, Round)
+      if prev_section.length() > 0 {
+        edges.push(ParsedEdge::{
+          from: prev_section,
+          to: key,
+          label: "",
+          stroke: "",
+          dashed: false,
+          stroke_width: 0.0,
+          arrow_end: true,
+        })
+      }
+      prev_section = key
+      section_key = key
+      continue
+    }
+    let (head, rest) = mk_split_label(line)
+    let name = unquote(head.trim().to_owned()).trim().to_owned()
+    let (score_text, actors) = if rest.length() > 0 {
+      let (s, a) = mk_split_label(rest)
+      (s.trim().to_owned(), a.trim().to_owned())
+    } else {
+      ("", "")
+    }
+    let score : Double? = if score_text.length() > 0 {
+      parse_number(score_text)
+    } else {
+      None
+    }
+    if name.length() == 0 ||
+      (rest.length() > 0 && score_text.length() > 0 && score is None) {
+      warnings.push("无法解析: " + line)
+      continue
+    }
+    if section_key.length() == 0 {
+      let key = "js_s" + section_no.to_string()
+      section_no = section_no + 1
+      mk_ensure_node(nodes, key, "Journey", Round)
+      if prev_section.length() > 0 {
+        edges.push(ParsedEdge::{
+          from: prev_section,
+          to: key,
+          label: "",
+          stroke: "",
+          dashed: false,
+          stroke_width: 0.0,
+          arrow_end: true,
+        })
+      }
+      prev_section = key
+      section_key = key
+    }
+    let key = "js_t" + task_no.to_string()
+    task_no = task_no + 1
+    let data : Array[Double] = match score {
+      Some(v) => [v]
+      None => []
+    }
+    nodes.push(ParsedNode::{
+      key,
+      text: mk_journey_task_text(name, score_text, actors),
+      kind: Rect,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data,
+    })
+    edges.push(ParsedEdge::{
+      from: section_key,
+      to: key,
+      label: "",
+      stroke: "",
+      dashed: false,
+      stroke_width: 0.0,
+      arrow_end: false,
+    })
+  }
+  if title.length() > 0 {
+    nodes.push(ParsedNode::{
+      key: "__title",
+      text: title,
+      kind: Text,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data: [],
+    })
+  }
+  MermaidDoc::{ direction: LeftRight, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// sankey-beta
+// ---------------------------------------------------------------------------
+
+///|
+fn parse_sankey_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let key_map : Map[String, String] = Map([])
+  let mut node_no = 0
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("sankey-beta") {
+      continue
+    }
+    let fields = mk_csv_fields(line)
+    if fields.length() < 3 {
+      warnings.push("无法解析: " + line)
+      continue
+    }
+    let from = unquote(fields[0].trim().to_owned()).trim().to_owned()
+    let to = unquote(fields[1].trim().to_owned()).trim().to_owned()
+    let value_text = fields[2].trim().to_owned()
+    if from.length() == 0 ||
+      to.length() == 0 ||
+      parse_number(value_text) is None {
+      warnings.push("无法解析: " + line)
+      continue
+    }
+    let fkey = match key_map.get(from) {
+      Some(k) => k
+      None => {
+        let k = "sk_n" + node_no.to_string()
+        node_no = node_no + 1
+        key_map[from] = k
+        mk_ensure_node(nodes, k, from, Rect)
+        k
+      }
+    }
+    let tkey = match key_map.get(to) {
+      Some(k) => k
+      None => {
+        let k = "sk_n" + node_no.to_string()
+        node_no = node_no + 1
+        key_map[to] = k
+        mk_ensure_node(nodes, k, to, Rect)
+        k
+      }
+    }
+    edges.push(ParsedEdge::{
+      from: fkey,
+      to: tkey,
+      label: value_text,
+      stroke: "",
+      dashed: false,
+      stroke_width: 0.0,
+      arrow_end: true,
+    })
+  }
+  MermaidDoc::{ direction: LeftRight, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// xychart-beta
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_parse_axis_labels(s : String) -> Array[String] {
+  let out : Array[String] = []
+  match s.find("[") {
+    Some(start) =>
+      match s.find("]") {
+        Some(end) =>
+          if end > start {
+            let inner = s[start + 1:end].to_owned()
+            for part in inner.split(",") {
+              let t = unquote(part.to_owned().trim().to_owned())
+                .trim()
+                .to_owned()
+              if t.length() > 0 {
+                out.push(t)
+              }
+            }
+          }
+        None => ()
+      }
+    None => ()
+  }
+  out
+}
+
+///|
+fn mk_xychart_text(
+  kind : String,
+  labels : Array[String],
+  count : Int32,
+) -> String {
+  let b = StringBuilder(capacity=32)
+  b.write_string(kind)
+  b.write_string("|")
+  for i = 0; i < count; i = i + 1 {
+    if i > 0 {
+      b.write_string("|")
+    }
+    let lab = if i < labels.length() && labels[i].length() > 0 {
+      labels[i]
+    } else {
+      (i + 1).to_string()
+    }
+    b.write_string(lab.replace_all(old="|", new="/"))
+  }
+  b.to_string()
+}
+
+///|
+fn parse_xychart_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let mut title = ""
+  let mut labels : Array[String] = []
+  let mut bar_vals : Array[Double] = []
+  let mut line_vals : Array[Double] = []
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("xychart-beta") {
+      continue
+    }
+    if lower.has_prefix("title ") {
+      title = unquote(line[6:].trim().to_owned()).trim().to_owned()
+      continue
+    }
+    if lower.has_prefix("x-axis") {
+      labels = mk_parse_axis_labels(line)
+      continue
+    }
+    if lower.has_prefix("y-axis") {
+      continue
+    }
+    if lower.has_prefix("bar ") || lower.has_prefix("line ") {
+      let is_bar = lower.has_prefix("bar ")
+      let off = if is_bar { 4 } else { 5 }
+      let rest = line[off:].trim().to_owned()
+      let body = rest.replace_all(old="[", new="").replace_all(old="]", new="")
+      let vals = svg_num_list(body)
+      if vals.length() == 0 {
+        warnings.push("无法解析: " + line)
+      } else if is_bar {
+        bar_vals = vals
+      } else {
+        line_vals = vals
+      }
+      continue
+    }
+    warnings.push("无法解析: " + line)
+  }
+  if title.length() > 0 {
+    nodes.push(ParsedNode::{
+      key: "__title",
+      text: title,
+      kind: Text,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data: [],
+    })
+  }
+  if bar_vals.length() > 0 {
+    nodes.push(ParsedNode::{
+      key: "__xychart_bar",
+      text: mk_xychart_text("bar", labels, bar_vals.length()),
+      kind: Chart,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data: bar_vals,
+    })
+  }
+  if line_vals.length() > 0 {
+    nodes.push(ParsedNode::{
+      key: "__xychart_line",
+      text: mk_xychart_text("line", labels, line_vals.length()),
+      kind: Chart,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data: line_vals,
+    })
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}

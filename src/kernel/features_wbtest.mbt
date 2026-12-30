@@ -1044,3 +1044,105 @@ test "mermaid imports timeline, mindmap and quadrant diagrams" {
   let sc_q = scene_from_mermaid(q)
   assert_eq(sc_q.shapes.length(), 6)
 }
+
+///|
+test "mermaid imports journey, sankey and xychart diagrams" {
+  let journey_src =
+    #|journey
+    #|  title My day
+    #|  section Work
+    #|    Make tea: 5: Me
+    #|    Write code: 4: Me, Cat
+    #|  section Home
+    #|    Rest: 3
+  let j = parse_mermaid(journey_src)
+  assert_eq(j.nodes.length(), 6)
+  assert_eq(j.edges.length(), 4)
+  assert_eq(j.nodes[0].text, "Work")
+  assert_eq(j.nodes[1].text, "Make tea (5) · Me")
+  assert_eq(j.nodes[1].data.length(), 1)
+  assert_eq(j.nodes[1].data[0], 5.0)
+  assert_eq(j.nodes[2].text, "Write code (4) · Me, Cat")
+  assert_eq(j.nodes[3].text, "Home")
+  assert_eq(j.nodes[4].text, "Rest (3)")
+  assert_eq(j.nodes[5].text, "My day")
+  let sc_j = scene_from_mermaid(j)
+  assert_eq(sc_j.shapes.length(), 6)
+  assert_eq(sc_j.edges.length(), 4)
+  let sankey_src =
+    #|sankey-beta
+    #|A,B,10
+    #|"B", "C", 20
+    #|A,C,5
+  let sk = parse_mermaid(sankey_src)
+  assert_eq(sk.nodes.length(), 3)
+  assert_eq(sk.edges.length(), 3)
+  assert_eq(sk.nodes[0].text, "A")
+  assert_eq(sk.nodes[1].text, "B")
+  assert_eq(sk.nodes[2].text, "C")
+  assert_eq(sk.edges[0].label, "10")
+  assert_eq(sk.edges[1].label, "20")
+  let xy_src =
+    #|xychart-beta
+    #|  title "Sales"
+    #|  x-axis [jan, feb, mar]
+    #|  y-axis "Revenue" 4000 --> 11000
+    #|  bar [5000, 6000, 7500]
+    #|  line [4000, 6500, 8000]
+  let xy = parse_mermaid(xy_src)
+  assert_eq(xy.nodes.length(), 3)
+  assert_eq(xy.nodes[0].text, "Sales")
+  assert_eq(xy.nodes[1].text, "bar|jan|feb|mar")
+  assert_eq(xy.nodes[1].data.length(), 3)
+  assert_eq(xy.nodes[1].data[2], 7500.0)
+  assert_eq(xy.nodes[2].text, "line|jan|feb|mar")
+  assert_eq(xy.nodes[2].data[1], 6500.0)
+  match xy.nodes[1].kind {
+    Chart => ()
+    _ => fail("expected xychart bar to map to a chart shape")
+  }
+  let sc_xy = scene_from_mermaid(xy)
+  assert_eq(sc_xy.shapes.length(), 3)
+}
+
+///|
+test "pdf renders svg clip paths and embedded raster images" {
+  let png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+  let svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><defs><clipPath id='c'><rect x='1' y='1' width='5' height='8'/></clipPath></defs><rect width='10' height='10' fill='#ff0000' clip-path='url(#c)'/><g clip-path='url(#c)'><circle cx='5' cy='5' r='4' fill='#00ff00'/></g><image href='" +
+    png +
+    "' x='2' y='2' width='6' height='6'/></svg>"
+  let b64 = drawio_base64(@utf8.encode(svg))
+  let sc = new_scene()
+  let _ = add_shape(
+    sc,
+    Image,
+    0.0,
+    0.0,
+    100.0,
+    100.0,
+    "data:image/svg+xml;base64," + b64,
+  )
+  let pdf = scene_to_pdf(sc)
+  let content = pdf_test_content(pdf)
+  assert_true(pdf.contains("/XObject << /Im0 "))
+  assert_true(content.contains("/Im0 Do"))
+  assert_true(content.split("W n").collect().length() >= 3)
+  assert_true(content.contains("Q\n"))
+  let sc2 = new_scene()
+  let svg_none = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><image href='" +
+    png +
+    "' x='0' y='0' width='10' height='10'/><rect x='2' y='2' width='4' height='4' fill='#00ff00'/></svg>"
+  let b642 = drawio_base64(@utf8.encode(svg_none))
+  let _ = add_shape(
+    sc2,
+    Image,
+    0.0,
+    0.0,
+    100.0,
+    100.0,
+    "data:image/svg+xml;base64," + b642,
+  )
+  let pdf2 = scene_to_pdf(sc2)
+  assert_true(pdf2.contains("/XObject << /Im0 "))
+  assert_true(pdf_test_content(pdf2).contains("/Im0 Do"))
+}

@@ -561,7 +561,7 @@ fn pdf_draw_shape_body(
         }
         None => ()
       }
-      if pdf_draw_svg_data_uri(b, bounds, page_h, s, shadings) {
+      if pdf_draw_svg_data_uri(b, bounds, page_h, s, images, shadings) {
         return
       }
       pdf_set_fill(b, "#fafafa")
@@ -749,9 +749,19 @@ pub fn scene_to_pdf(scene : Scene) -> String {
   for s in scene.shapes {
     match s.kind {
       Image =>
-        match pdf_extract_image(s.text, s.id, images.length()) {
-          Some(img) => images.push(img)
-          None => ()
+        match pdf_svg_from_data_uri(s.text) {
+          Some(svg) =>
+            for href in pdf_svg_image_refs(svg) {
+              match pdf_extract_image(href, s.id, images.length(), href) {
+                Some(img) => images.push(img)
+                None => ()
+              }
+            }
+          None =>
+            match pdf_extract_image(s.text, s.id, images.length(), "") {
+              Some(img) => images.push(img)
+              None => ()
+            }
         }
       _ => ()
     }
@@ -963,6 +973,7 @@ pub fn scene_to_pdf(scene : Scene) -> String {
 ///|
 priv struct PdfImage {
   shape_id : Int32
+  key : String
   index : Int32
   width : Int32
   height : Int32
@@ -977,7 +988,21 @@ priv struct PdfImage {
 ///|
 fn pdf_find_image(images : Array[PdfImage], shape_id : Int32) -> PdfImage? {
   for img in images {
-    if img.shape_id == shape_id {
+    if img.shape_id == shape_id && img.key.length() == 0 {
+      return Some(img)
+    }
+  }
+  None
+}
+
+///|
+fn pdf_find_svg_image(
+  images : Array[PdfImage],
+  shape_id : Int32,
+  key : String,
+) -> PdfImage? {
+  for img in images {
+    if img.shape_id == shape_id && img.key == key {
       return Some(img)
     }
   }
@@ -1138,7 +1163,12 @@ fn pdf_png_tag_is(data : Array[Int32], pos : Int32, tag : String) -> Bool {
 }
 
 ///|
-fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
+fn pdf_extract_image(
+  s : String,
+  shape_id : Int32,
+  index : Int32,
+  key : String,
+) -> PdfImage? {
   let marker_pos = match s.find(";base64,") {
     Some(p) => p
     None => return None
@@ -1151,6 +1181,7 @@ fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
       Some((w, h, comps)) =>
         Some(PdfImage::{
           shape_id,
+          key,
           index,
           width: w,
           height: h,
@@ -1168,6 +1199,7 @@ fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
       Some((w, h, cols, pixels, mask)) =>
         Some(PdfImage::{
           shape_id,
+          key,
           index,
           width: w,
           height: h,

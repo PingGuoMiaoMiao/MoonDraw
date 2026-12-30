@@ -16,9 +16,9 @@
 | 思维导图 | ✅ 专用模式 | ✅ 缩进大纲 + mrtree 树布局 | — |
 | 甘特图 | ✅ 专用模式 | ✅ 时间轴 + 可选依赖箭头（第 4 列 `dep;dep`） | — |
 | 白板/手绘 | ✅ 画笔 | ✅ 笔迹折线 + Chaikin 平滑 | — |
-| Mermaid | ✅ 导入+编辑 | ✅ 导入 + 导出（往返，含子图分组、fill/stroke/stroke-width/color 节点样式、`linkStyle` stroke/dasharray/stroke-width、`-.->`/`==>`/`---` 运算符样式）；导入支持 flowchart 以及 sequenceDiagram / stateDiagram / classDiagram / erDiagram / gitGraph / pie / timeline / mindmap / quadrantChart（映射为图形+连线/图表）+ 自动布局 | journey/sankey 等其它图类型待补 |
-| 图片插入 | ✅ | ✅ 插入本地图片（data URI / URL），Canvas / SVG / draw.io 绘制/往返；PDF 内嵌 JPEG、PNG（非隔行及 Adam7 隔行）与 SVG data URI 矢量渲染（基本图元/path/text/变换/linear+radial 渐变 shading）；CLI `pdf` 异步下载远程 http(s) 图片（PNG/JPEG/SVG）转 data URI 嵌入 | SVG 滤镜/裁剪/SVG 内嵌位图等特性仍跳过；远程下载仅 CLI，库 API 保持同步 |
-| 导出 | PNG/SVG/PDF/JSON/drawio | ✅ PNG/SVG/JSON/PDF/drawio（PDF 内容流 Flate 压缩、旋转矩阵、边样式/路由/线宽/锚点与完整 PNG（含 Adam7）/JPEG 嵌入、SVG 矢量与渐变 shading；drawio 支持节点样式（含 strokeWidth/fontColor）、组容器、边样式/路由/锚点/线宽、图片，以及图表/甘特/笔迹的 SVG image 单元与往返） | — |
+| Mermaid | ✅ 导入+编辑 | ✅ 导入 + 导出（往返，含子图分组、fill/stroke/stroke-width/color 节点样式、`linkStyle` stroke/dasharray/stroke-width、`-.->`/`==>`/`---` 运算符样式）；导入支持 flowchart 以及 sequenceDiagram / stateDiagram / classDiagram / erDiagram / gitGraph / pie / timeline / mindmap / quadrantChart / journey / sankey-beta / xychart-beta（映射为图形+连线/图表）+ 自动布局 | gantt/packet 等其它图类型待补 |
+| 图片插入 | ✅ | ✅ 插入本地图片（data URI / URL），Canvas / SVG / draw.io 绘制/往返；PDF 内嵌 JPEG、PNG（非隔行及 Adam7 隔行）与 SVG data URI 矢量渲染（基本图元/path/text/变换/linear+radial 渐变 shading/clipPath/内嵌 PNG+JPEG）；CLI `pdf` 异步下载远程 http(s) 图片（PNG/JPEG/SVG）转 data URI 嵌入 | SVG 滤镜与嵌套 SVG 等特性仍跳过；远程下载仅 CLI，库 API 保持同步 |
+| 导出 | PNG/SVG/PDF/JSON/drawio | ✅ PNG/SVG/JSON/PDF/drawio（PDF 内容流 Flate 压缩、旋转矩阵、边样式/路由/线宽/锚点与完整 PNG（含 Adam7）/JPEG 嵌入、SVG 矢量（含渐变 shading、clipPath 与内嵌 PNG/JPEG）；drawio 支持节点样式（含 strokeWidth/fontColor）、组容器、边样式/路由/锚点/线宽、图片，以及图表/甘特/笔迹的 SVG image 单元与往返） | — |
 | 撤销/重做 | ✅ | ✅（每个标签独立保留撤销/重做栈） | — |
 | 演示模式 | ✅ | ✅ 底栏「演示」隐藏全部界面，Esc 退出 | — |
 | 触摸 / 触控笔 | ✅ | ✅ 单指触摸映射鼠标事件（拖拽/框选/绘制）；双指捏合缩放与双指平移 | 真实硬件验证 |

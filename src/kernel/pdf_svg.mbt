@@ -2,10 +2,11 @@
 //
 // The kernel stays self-contained, so instead of rasterizing SVG this module
 // interprets a useful subset of SVG XML directly into PDF vector operators:
-// rect / circle / ellipse / line / polyline / polygon / path / text, basic
-// fill/stroke/stroke-width attributes and inline styles, viewBox aspect-fit
-// placement, and translate/scale/rotate/matrix transforms (including <g>).
-// Unsupported elements (gradients, filters, images, ...) are skipped.
+// rect / circle / ellipse / line / polyline / polygon / path / text / image,
+// basic fill/stroke/stroke-width attributes and inline styles, viewBox
+// aspect-fit placement, translate/scale/rotate/matrix transforms (including
+// <g>), linear/radial gradient shadings, clipPath clipping and embedded
+// PNG/JPEG data-URI images. Filters and other unsupported elements are skipped.
 
 ///|
 priv struct SvgState {
@@ -761,16 +762,13 @@ fn svg_path_is_cmd(c : Char) -> Bool {
 }
 
 ///|
-fn svg_draw_path(
-  out : StringBuilder,
+fn svg_build_path(
+  b : StringBuilder,
   bounds : (Double, Double, Double, Double),
   page_h : Double,
   st : SvgState,
   d : String,
-  gradients : Map[String, SvgGradient],
-  shadings : Array[(String, String)],
-) -> Unit {
-  let b = StringBuilder(capacity=128)
+) -> (Bool, (Double, Double, Double, Double)) {
   let bb : Array[Double] = [
     1000000000.0, 1000000000.0, -1000000000.0, -1000000000.0,
   ]
@@ -1026,6 +1024,25 @@ fn svg_draw_path(
     } else {
       (bb[0], bb[1], bb[2], bb[3])
     }
+    (true, bbox)
+  } else {
+    (false, (0.0, 0.0, 1.0, 1.0))
+  }
+}
+
+///|
+fn svg_draw_path(
+  out : StringBuilder,
+  bounds : (Double, Double, Double, Double),
+  page_h : Double,
+  st : SvgState,
+  d : String,
+  gradients : Map[String, SvgGradient],
+  shadings : Array[(String, String)],
+) -> Unit {
+  let b = StringBuilder(capacity=128)
+  let (drew, bbox) = svg_build_path(b, bounds, page_h, st, d)
+  if drew {
     svg_paint_built(
       out,
       b.to_string(),
@@ -1146,13 +1163,15 @@ fn pdf_svg_from_data_uri(uri : String) -> String? {
 }
 
 ///|
-/// Draw an SVG data-URI image shape as PDF vector operators.
+/// Draw an SVG data-URI image shape as PDF vector operators (including
+/// gradients, clip paths and embedded PNG/JPEG images).
 /// Returns true when at least one element was drawn.
 fn pdf_draw_svg_data_uri(
   b : StringBuilder,
   bounds : (Double, Double, Double, Double),
   page_h : Double,
   s : Shape,
+  images : Array[PdfImage],
   shadings : Array[(String, String)],
 ) -> Bool {
   let svg = match pdf_svg_from_data_uri(s.text) {
@@ -1160,12 +1179,15 @@ fn pdf_draw_svg_data_uri(
     None => return false
   }
   let gradients = svg_parse_gradients(svg)
+  let clips = svg_parse_clips(svg)
   let cs = svg.to_array()
   let n = cs.length()
   let stack : Array[SvgState] = [svg_identity()]
+  let clip_stack : Array[Bool] = [false]
   let mut i = 0
   let mut saw_svg = false
   let mut in_defs = false
+  let mut in_clip = false
   let mut drew = false
   while i < n {
     if cs[i] != '<' {
@@ -1214,10 +1236,19 @@ fn pdf_draw_svg_data_uri(
     }
     if raw.has_prefix("/") {
       let name = raw[1:].trim().to_lower().to_owned()
-      if name == "g" && stack.length() > 1 && !in_defs {
+      if name == "g" && stack.length() > 1 && !in_defs && !in_clip {
         let _ = stack.pop()
+        let opened = match clip_stack.pop() {
+          Some(v) => v
+          None => false
+        }
+        if opened {
+          b.write_string("Q\n")
+        }
       } else if name == "defs" {
         in_defs = false
+      } else if name == "clippath" {
+        in_clip = false
       }
       i = next_i
       continue
@@ -1230,7 +1261,14 @@ fn pdf_draw_svg_data_uri(
       i = next_i
       continue
     }
-    if in_defs {
+    if name == "clippath" {
+      if !self_close {
+        in_clip = true
+      }
+      i = next_i
+      continue
+    }
+    if in_defs || in_clip {
       i = next_i
       continue
     }
@@ -1244,13 +1282,26 @@ fn pdf_draw_svg_data_uri(
     }
     if name == "g" {
       let st = svg_apply_state(base, attrs)
+      let mut opened = false
+      let cp = svg_attr_val(attrs, "clip-path")
+      if cp.length() > 0 {
+        opened = svg_apply_clip(b, bounds, page_h, st, cp, clips)
+      }
       if !self_close {
         stack.push(st)
+        clip_stack.push(opened)
+      } else if opened {
+        b.write_string("Q\n")
       }
       i = next_i
       continue
     }
     let st = svg_apply_state(base, attrs)
+    let mut elem_clipped = false
+    let cp = svg_attr_val(attrs, "clip-path")
+    if cp.length() > 0 {
+      elem_clipped = svg_apply_clip(b, bounds, page_h, st, cp, clips)
+    }
     if name == "rect" {
       svg_draw_rect(b, bounds, page_h, st, attrs, gradients, shadings)
       drew = true
@@ -1339,6 +1390,45 @@ fn pdf_draw_svg_data_uri(
         shadings,
       )
       drew = true
+    } else if name == "image" {
+      let href = svg_image_href(attrs)
+      match pdf_find_svg_image(images, s.id, href) {
+        Some(img) => {
+          let iw = svg_num(attrs, "width", img.width.to_double())
+          let ih = svg_num(attrs, "height", img.height.to_double())
+          if iw > 0.0 && ih > 0.0 {
+            let ix = svg_num(attrs, "x", 0.0)
+            let iy = svg_num(attrs, "y", 0.0)
+            let bl = svg_tp(st, ix, iy + ih)
+            let br = svg_tp(st, ix + iw, iy + ih)
+            let tl = svg_tp(st, ix, iy)
+            let qbl = pdf_pt(bounds, page_h, bl.0, bl.1)
+            let qbr = pdf_pt(bounds, page_h, br.0, br.1)
+            let qtl = pdf_pt(bounds, page_h, tl.0, tl.1)
+            let ux = qbr.0 - qbl.0
+            let uy = qbr.1 - qbl.1
+            let vx = qtl.0 - qbl.0
+            let vy = qtl.1 - qbl.1
+            b.write_string("q\n")
+            b.write_string(fmt(ux))
+            b.write_string(" ")
+            b.write_string(fmt(uy))
+            b.write_string(" ")
+            b.write_string(fmt(vx))
+            b.write_string(" ")
+            b.write_string(fmt(vy))
+            b.write_string(" ")
+            b.write_string(fmt(qbl.0))
+            b.write_string(" ")
+            b.write_string(fmt(qbl.1))
+            b.write_string(" cm\n/Im")
+            b.write_string(img.index.to_string())
+            b.write_string(" Do\nQ\n")
+            drew = true
+          }
+        }
+        None => ()
+      }
     } else if name == "text" && !self_close {
       let tail = svg[next_i:].to_owned()
       match tail.find("</text>") {
@@ -1387,11 +1477,17 @@ fn pdf_draw_svg_data_uri(
             )
             drew = true
           }
+          if elem_clipped {
+            b.write_string("Q\n")
+          }
           i = next_i + p + 7
           continue
         }
         None => ()
       }
+    }
+    if elem_clipped {
+      b.write_string("Q\n")
     }
     i = next_i
   }
@@ -1757,5 +1853,453 @@ fn svg_box_add(bb : Array[Double], x : Double, y : Double) -> Unit {
   }
   if y > bb[3] {
     bb[3] = y
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Clipping paths and embedded raster images inside SVG data URIs
+// ---------------------------------------------------------------------------
+
+///|
+priv struct SvgClip {
+  transform : String
+  inner : String
+}
+
+///|
+fn svg_image_href(attrs : Array[(String, String)]) -> String {
+  let href = attr_get(attrs, "href")
+  if href.length() > 0 {
+    href
+  } else {
+    attr_get(attrs, "xlink:href")
+  }
+}
+
+///|
+fn pdf_svg_image_refs(svg : String) -> Array[String] {
+  let refs : Array[String] = []
+  let cs = svg.to_array()
+  let n = cs.length()
+  let mut i = 0
+  while i < n {
+    if cs[i] != '<' {
+      i = i + 1
+      continue
+    }
+    if i + 3 < n && cs[i + 1] == '!' && cs[i + 2] == '-' && cs[i + 3] == '-' {
+      let mut j = i + 4
+      while j + 2 < n && !(cs[j] == '-' && cs[j + 1] == '-' && cs[j + 2] == '>') {
+        j = j + 1
+      }
+      i = if j + 2 < n { j + 3 } else { n }
+      continue
+    }
+    if i + 1 < n && (cs[i + 1] == '?' || cs[i + 1] == '!') {
+      let mut j = i + 1
+      while j < n && cs[j] != '>' {
+        j = j + 1
+      }
+      i = if j < n { j + 1 } else { n }
+      continue
+    }
+    let mut j = i + 1
+    let mut quote : Char = ' '
+    while j < n {
+      let c = cs[j]
+      if quote != ' ' {
+        if c == quote {
+          quote = ' '
+        }
+      } else if c == '"' || c == '\'' {
+        quote = c
+      } else if c == '>' {
+        break
+      }
+      j = j + 1
+    }
+    if j >= n {
+      break
+    }
+    let raw = svg_slice(cs, i + 1, j).trim().to_owned()
+    let next_i = j + 1
+    if raw.length() > 0 && !raw.has_prefix("/") {
+      let (name, attrs, _) = svg_tag_attrs(raw)
+      if name == "image" {
+        let href = svg_image_href(attrs)
+        let lower = href.to_lower()
+        if href.contains(";base64,") &&
+          (
+            lower.has_prefix("data:image/png") ||
+            lower.has_prefix("data:image/jpeg") ||
+            lower.has_prefix("data:image/jpg")
+          ) {
+          let mut seen = false
+          for r in refs {
+            if r == href {
+              seen = true
+            }
+          }
+          if !seen {
+            refs.push(href)
+          }
+        }
+      }
+    }
+    i = next_i
+  }
+  refs
+}
+
+///|
+fn svg_find_close_tag(
+  cs : Array[Char],
+  start : Int32,
+  tag : String,
+) -> (Int32, Int32)? {
+  let n = cs.length()
+  let mut i = start
+  while i < n {
+    if cs[i] == '<' && i + 1 < n && cs[i + 1] == '/' {
+      let mut k = i + 2
+      while k < n &&
+            (cs[k] == ' ' || cs[k] == '\t' || cs[k] == '\n' || cs[k] == '\r') {
+        k = k + 1
+      }
+      let name_start = k
+      while k < n &&
+            cs[k] != '>' &&
+            cs[k] != ' ' &&
+            cs[k] != '\t' &&
+            cs[k] != '\n' &&
+            cs[k] != '\r' {
+        k = k + 1
+      }
+      let name = svg_slice(cs, name_start, k).to_lower()
+      while k < n && cs[k] != '>' {
+        k = k + 1
+      }
+      if name == tag {
+        return Some((i, if k < n { k + 1 } else { n }))
+      }
+      i = if k < n { k + 1 } else { n }
+    } else {
+      i = i + 1
+    }
+  }
+  None
+}
+
+///|
+fn svg_url_ref_id(v : String) -> String {
+  let t = v.trim().to_owned()
+  if !t.to_lower().has_prefix("url(") {
+    return ""
+  }
+  match t.find("#") {
+    Some(h) =>
+      match t.find(")") {
+        Some(e) =>
+          if e > h + 1 {
+            let mut id = t[h + 1:e].trim().to_owned()
+            if id.length() >= 2 && (id.has_prefix("'") || id.has_prefix("\"")) {
+              id = id[1:id.length() - 1].trim().to_owned()
+            }
+            id
+          } else {
+            ""
+          }
+        None => ""
+      }
+    None => ""
+  }
+}
+
+///|
+fn svg_parse_clips(svg : String) -> Map[String, SvgClip] {
+  let map : Map[String, SvgClip] = Map([])
+  let cs = svg.to_array()
+  let n = cs.length()
+  let mut i = 0
+  while i < n {
+    if cs[i] != '<' {
+      i = i + 1
+      continue
+    }
+    if i + 3 < n && cs[i + 1] == '!' && cs[i + 2] == '-' && cs[i + 3] == '-' {
+      let mut j = i + 4
+      while j + 2 < n && !(cs[j] == '-' && cs[j + 1] == '-' && cs[j + 2] == '>') {
+        j = j + 1
+      }
+      i = if j + 2 < n { j + 3 } else { n }
+      continue
+    }
+    if i + 1 < n && (cs[i + 1] == '?' || cs[i + 1] == '!') {
+      let mut j = i + 1
+      while j < n && cs[j] != '>' {
+        j = j + 1
+      }
+      i = if j < n { j + 1 } else { n }
+      continue
+    }
+    let mut j = i + 1
+    let mut quote : Char = ' '
+    while j < n {
+      let c = cs[j]
+      if quote != ' ' {
+        if c == quote {
+          quote = ' '
+        }
+      } else if c == '"' || c == '\'' {
+        quote = c
+      } else if c == '>' {
+        break
+      }
+      j = j + 1
+    }
+    if j >= n {
+      break
+    }
+    let raw = svg_slice(cs, i + 1, j).trim().to_owned()
+    let next_i = j + 1
+    if raw.length() == 0 || raw.has_prefix("/") {
+      i = next_i
+      continue
+    }
+    let (name, attrs, self_close) = svg_tag_attrs(raw)
+    if name == "clippath" && !self_close {
+      let id = attr_get(attrs, "id")
+      let tf = attr_get(attrs, "transform")
+      match svg_find_close_tag(cs, next_i, "clippath") {
+        Some((inner_end, after_end)) => {
+          if id.length() > 0 {
+            map[id] = SvgClip::{
+              transform: tf,
+              inner: svg_slice(cs, next_i, inner_end),
+            }
+          }
+          i = after_end
+          continue
+        }
+        None => ()
+      }
+    }
+    i = next_i
+  }
+  map
+}
+
+///|
+fn svg_emit_clip_poly(
+  pb : StringBuilder,
+  bounds : (Double, Double, Double, Double),
+  page_h : Double,
+  st : SvgState,
+  pts : Array[(Double, Double)],
+  close : Bool,
+) -> Unit {
+  if pts.length() < 2 {
+    return
+  }
+  let p0 = svg_tp(st, pts[0].0, pts[0].1)
+  pdf_m(pb, bounds, page_h, p0.0, p0.1)
+  for i = 1; i < pts.length(); i = i + 1 {
+    let p = svg_tp(st, pts[i].0, pts[i].1)
+    pdf_l(pb, bounds, page_h, p.0, p.1)
+  }
+  if close {
+    pb.write_string("h\n")
+  }
+}
+
+///|
+fn svg_emit_clip_shape(
+  pb : StringBuilder,
+  bounds : (Double, Double, Double, Double),
+  page_h : Double,
+  name : String,
+  attrs : Array[(String, String)],
+  base_st : SvgState,
+) -> Bool {
+  let st = svg_apply_state(base_st, attrs)
+  if name == "rect" {
+    let x = svg_num(attrs, "x", 0.0)
+    let y = svg_num(attrs, "y", 0.0)
+    let w = svg_num(attrs, "width", 0.0)
+    let h = svg_num(attrs, "height", 0.0)
+    if w <= 0.0 || h <= 0.0 {
+      return false
+    }
+    let rx = svg_num(attrs, "rx", 0.0)
+    let ry = svg_num(attrs, "ry", 0.0)
+    let r = if rx > 0.0 && ry > 0.0 {
+      mind(rx, ry)
+    } else if rx > 0.0 {
+      rx
+    } else {
+      ry
+    }
+    if r > 0.0 && st.b == 0.0 && st.c == 0.0 {
+      let p = svg_tp(st, x, y)
+      let sx = absd(st.a)
+      let sy = absd(st.d)
+      pdf_round_rect(
+        pb,
+        bounds,
+        page_h,
+        p.0,
+        p.1,
+        w * sx,
+        h * sy,
+        r * mind(sx, sy),
+      )
+    } else {
+      svg_emit_clip_poly(
+        pb,
+        bounds,
+        page_h,
+        st,
+        [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
+        true,
+      )
+    }
+    return true
+  }
+  if name == "circle" || name == "ellipse" {
+    let cx = svg_num(attrs, "cx", 0.0)
+    let cy = svg_num(attrs, "cy", 0.0)
+    let rx = if name == "circle" {
+      svg_num(attrs, "r", 0.0)
+    } else {
+      svg_num(attrs, "rx", 0.0)
+    }
+    let ry = if name == "circle" {
+      svg_num(attrs, "r", 0.0)
+    } else {
+      svg_num(attrs, "ry", 0.0)
+    }
+    if rx <= 0.0 || ry <= 0.0 {
+      return false
+    }
+    if st.b == 0.0 && st.c == 0.0 {
+      let p = svg_tp(st, cx, cy)
+      pdf_ellipse(
+        pb,
+        bounds,
+        page_h,
+        p.0,
+        p.1,
+        rx * absd(st.a),
+        ry * absd(st.d),
+      )
+    } else {
+      let pts : Array[(Double, Double)] = []
+      let steps = 36
+      for i = 0; i < steps; i = i + 1 {
+        let ang = i.to_double() * 2.0 * 3.141592653589793 / steps.to_double()
+        pts.push((cx + @math.cos(ang) * rx, cy + @math.sin(ang) * ry))
+      }
+      svg_emit_clip_poly(pb, bounds, page_h, st, pts, true)
+    }
+    return true
+  }
+  if name == "polygon" || name == "polyline" {
+    let pts = svg_parse_points(attr_get(attrs, "points"))
+    if pts.length() < 2 {
+      return false
+    }
+    svg_emit_clip_poly(pb, bounds, page_h, st, pts, true)
+    return true
+  }
+  if name == "path" {
+    let (drew, _) = svg_build_path(pb, bounds, page_h, st, attr_get(attrs, "d"))
+    return drew
+  }
+  false
+}
+
+///|
+fn svg_apply_clip(
+  b : StringBuilder,
+  bounds : (Double, Double, Double, Double),
+  page_h : Double,
+  base_st : SvgState,
+  clip_attr : String,
+  clips : Map[String, SvgClip],
+) -> Bool {
+  let id = svg_url_ref_id(clip_attr)
+  if id.length() == 0 {
+    return false
+  }
+  match clips.get(id) {
+    Some(clip) => {
+      let cst = if clip.transform.length() > 0 {
+        svg_transform(base_st, clip.transform)
+      } else {
+        base_st
+      }
+      let pb = StringBuilder(capacity=128)
+      let cs = clip.inner.to_array()
+      let n = cs.length()
+      let mut i = 0
+      while i < n {
+        if cs[i] != '<' {
+          i = i + 1
+          continue
+        }
+        if i + 3 < n && cs[i + 1] == '!' && cs[i + 2] == '-' && cs[i + 3] == '-' {
+          let mut j = i + 4
+          while j + 2 < n &&
+                !(cs[j] == '-' && cs[j + 1] == '-' && cs[j + 2] == '>') {
+            j = j + 1
+          }
+          i = if j + 2 < n { j + 3 } else { n }
+          continue
+        }
+        if i + 1 < n && (cs[i + 1] == '?' || cs[i + 1] == '!') {
+          let mut j = i + 1
+          while j < n && cs[j] != '>' {
+            j = j + 1
+          }
+          i = if j < n { j + 1 } else { n }
+          continue
+        }
+        let mut j = i + 1
+        let mut quote : Char = ' '
+        while j < n {
+          let c = cs[j]
+          if quote != ' ' {
+            if c == quote {
+              quote = ' '
+            }
+          } else if c == '"' || c == '\'' {
+            quote = c
+          } else if c == '>' {
+            break
+          }
+          j = j + 1
+        }
+        if j >= n {
+          break
+        }
+        let raw = svg_slice(cs, i + 1, j).trim().to_owned()
+        let next_i = j + 1
+        if raw.length() > 0 && !raw.has_prefix("/") {
+          let (name, attrs, _) = svg_tag_attrs(raw)
+          let _ = svg_emit_clip_shape(pb, bounds, page_h, name, attrs, cst)
+        }
+        i = next_i
+      }
+      let path = pb.to_string()
+      if path.length() > 0 {
+        b.write_string("q\n")
+        b.write_string(path)
+        b.write_string("W n\n")
+        true
+      } else {
+        false
+      }
+    }
+    None => false
   }
 }
