@@ -367,16 +367,26 @@ fn svg_apply_state(
   }
   let fill_v = svg_attr_val(attrs, "fill")
   if fill_v.length() > 0 {
-    match svg_color(fill_v) {
-      Some(h) => st.fill = h
-      None => ()
+    let tv = fill_v.trim().to_owned()
+    if tv.to_lower().has_prefix("url(") {
+      st.fill = tv
+    } else {
+      match svg_color(fill_v) {
+        Some(h) => st.fill = h
+        None => ()
+      }
     }
   }
   let stroke_v = svg_attr_val(attrs, "stroke")
   if stroke_v.length() > 0 {
-    match svg_color(stroke_v) {
-      Some(h) => st.stroke = h
-      None => ()
+    let tv = stroke_v.trim().to_owned()
+    if tv.to_lower().has_prefix("url(") {
+      st.stroke = tv
+    } else {
+      match svg_color(stroke_v) {
+        Some(h) => st.stroke = h
+        None => ()
+      }
     }
   }
   let sw_v = svg_attr_val(attrs, "stroke-width")
@@ -390,30 +400,122 @@ fn svg_apply_state(
 }
 
 ///|
-fn svg_emit_paint(
+fn svg_apply_stroke_style(b : StringBuilder, st : SvgState) -> Unit {
+  let det = absd(st.a * st.d - st.b * st.c)
+  let sc = sqrt_d(det)
+  let w = if st.stroke_w > 0.0 {
+    maxd(st.stroke_w * (if sc > 0.0 { sc } else { 1.0 }), 0.1)
+  } else {
+    0.0
+  }
+  if w > 0.0 {
+    b.write_string(fmt(w))
+    b.write_string(" w\n")
+  }
+}
+
+///|
+fn svg_paint_built(
   b : StringBuilder,
+  path : String,
+  bounds : (Double, Double, Double, Double),
+  page_h : Double,
   st : SvgState,
   fill : String,
   stroke : String,
+  bbox : (Double, Double, Double, Double),
+  gradients : Map[String, SvgGradient],
+  shadings : Array[(String, String)],
 ) -> Unit {
-  if fill != "none" && fill.length() > 0 {
-    pdf_set_fill(b, fill)
-  }
-  if stroke != "none" && stroke.length() > 0 {
-    pdf_set_stroke(b, stroke)
-    let det = absd(st.a * st.d - st.b * st.c)
-    let sc = sqrt_d(det)
-    let w = if st.stroke_w > 0.0 {
-      maxd(st.stroke_w * (if sc > 0.0 { sc } else { 1.0 }), 0.1)
-    } else {
-      0.0
+  let fill_grad = svg_resolve_gradient(fill, gradients)
+  let stroke_grad = svg_resolve_gradient(stroke, gradients)
+  match fill_grad {
+    Some(g) => {
+      let stops = svg_norm_stops(g)
+      if stops.length() >= 2 {
+        let body = svg_shading_body(g, stops, st, bbox, bounds, page_h)
+        if body.length() > 0 {
+          let idx = shadings.length()
+          let name = "/Sh" + idx.to_string()
+          shadings.push((name, body))
+          b.write_string(path)
+          b.write_string("q\nW n\n")
+          b.write_string(name)
+          b.write_string(" sh\nQ\n")
+          if stroke != "none" && stroke.length() > 0 {
+            let sc = match stroke_grad {
+              Some(sg) => svg_first_stop_color(sg)
+              None =>
+                if stroke.to_lower().has_prefix("url(") {
+                  "none"
+                } else {
+                  stroke
+                }
+            }
+            if sc != "none" && sc.length() > 0 {
+              b.write_string(path)
+              pdf_set_stroke(b, sc)
+              svg_apply_stroke_style(b, st)
+              b.write_string("S\n")
+            }
+          }
+          return
+        }
+      }
     }
-    if w > 0.0 {
-      b.write_string(fmt(w))
-      b.write_string(" w\n")
-    }
+    None => ()
   }
-  pdf_paint(b, fill, stroke)
+  let fill_c = if fill.to_lower().has_prefix("url(") {
+    match fill_grad {
+      Some(g) => svg_first_stop_color(g)
+      None => "none"
+    }
+  } else if fill.length() == 0 || fill == "none" {
+    "none"
+  } else {
+    fill
+  }
+  let stroke_c = if stroke.to_lower().has_prefix("url(") {
+    match stroke_grad {
+      Some(g) => svg_first_stop_color(g)
+      None => "none"
+    }
+  } else if stroke.length() == 0 || stroke == "none" {
+    "none"
+  } else {
+    stroke
+  }
+  if path.length() > 0 {
+    b.write_string(path)
+  }
+  if fill_c != "none" && fill_c.length() > 0 {
+    pdf_set_fill(b, fill_c)
+  }
+  if stroke_c != "none" && stroke_c.length() > 0 {
+    pdf_set_stroke(b, stroke_c)
+    svg_apply_stroke_style(b, st)
+  }
+  pdf_paint(b, fill_c, stroke_c)
+}
+
+///|
+fn svg_pts_bbox(
+  pts : Array[(Double, Double)],
+) -> (Double, Double, Double, Double) {
+  if pts.length() == 0 {
+    return (0.0, 0.0, 1.0, 1.0)
+  }
+  let mut x0 = pts[0].0
+  let mut y0 = pts[0].1
+  let mut x1 = pts[0].0
+  let mut y1 = pts[0].1
+  for i = 1; i < pts.length(); i = i + 1 {
+    x0 = mind(x0, pts[i].0)
+    y0 = mind(y0, pts[i].1)
+    x1 = maxd(x1, pts[i].0)
+    y1 = maxd(y1, pts[i].1)
+  }
+  (x0, y0, x1, y1)
 }
 
 ///|
@@ -425,20 +527,34 @@ fn svg_poly_path(
   pts : Array[(Double, Double)],
   close : Bool,
   fill : String,
+  gradients : Map[String, SvgGradient],
+  shadings : Array[(String, String)],
 ) -> Unit {
   if pts.length() < 2 {
     return
   }
+  let pb = StringBuilder(capacity=64)
   let p0 = svg_tp(st, pts[0].0, pts[0].1)
-  pdf_m(b, bounds, page_h, p0.0, p0.1)
+  pdf_m(pb, bounds, page_h, p0.0, p0.1)
   for i = 1; i < pts.length(); i = i + 1 {
     let p = svg_tp(st, pts[i].0, pts[i].1)
-    pdf_l(b, bounds, page_h, p.0, p.1)
+    pdf_l(pb, bounds, page_h, p.0, p.1)
   }
   if close {
-    b.write_string("h\n")
+    pb.write_string("h\n")
   }
-  svg_emit_paint(b, st, fill, st.stroke)
+  svg_paint_built(
+    b,
+    pb.to_string(),
+    bounds,
+    page_h,
+    st,
+    fill,
+    st.stroke,
+    svg_pts_bbox(pts),
+    gradients,
+    shadings,
+  )
 }
 
 ///|
@@ -448,6 +564,8 @@ fn svg_draw_rect(
   page_h : Double,
   st : SvgState,
   attrs : Array[(String, String)],
+  gradients : Map[String, SvgGradient],
+  shadings : Array[(String, String)],
 ) -> Unit {
   let x = svg_num(attrs, "x", 0.0)
   let y = svg_num(attrs, "y", 0.0)
@@ -465,12 +583,14 @@ fn svg_draw_rect(
   } else {
     ry
   }
+  let bbox = (x, y, x + w, y + h)
   if r > 0.0 && st.b == 0.0 && st.c == 0.0 {
     let p = svg_tp(st, x, y)
     let sx = absd(st.a)
     let sy = absd(st.d)
+    let pb = StringBuilder(capacity=64)
     pdf_round_rect(
-      b,
+      pb,
       bounds,
       page_h,
       p.0,
@@ -479,7 +599,18 @@ fn svg_draw_rect(
       h * sy,
       r * mind(sx, sy),
     )
-    svg_emit_paint(b, st, st.fill, st.stroke)
+    svg_paint_built(
+      b,
+      pb.to_string(),
+      bounds,
+      page_h,
+      st,
+      st.fill,
+      st.stroke,
+      bbox,
+      gradients,
+      shadings,
+    )
   } else {
     svg_poly_path(
       b,
@@ -489,6 +620,8 @@ fn svg_draw_rect(
       [(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
       true,
       st.fill,
+      gradients,
+      shadings,
     )
   }
 }
@@ -503,14 +636,29 @@ fn svg_draw_ellipse(
   cy : Double,
   rx : Double,
   ry : Double,
+  gradients : Map[String, SvgGradient],
+  shadings : Array[(String, String)],
 ) -> Unit {
   if rx <= 0.0 || ry <= 0.0 {
     return
   }
+  let bbox = (cx - rx, cy - ry, cx + rx, cy + ry)
   if st.b == 0.0 && st.c == 0.0 {
     let p = svg_tp(st, cx, cy)
-    pdf_ellipse(b, bounds, page_h, p.0, p.1, rx * absd(st.a), ry * absd(st.d))
-    svg_emit_paint(b, st, st.fill, st.stroke)
+    let pb = StringBuilder(capacity=128)
+    pdf_ellipse(pb, bounds, page_h, p.0, p.1, rx * absd(st.a), ry * absd(st.d))
+    svg_paint_built(
+      b,
+      pb.to_string(),
+      bounds,
+      page_h,
+      st,
+      st.fill,
+      st.stroke,
+      bbox,
+      gradients,
+      shadings,
+    )
   } else {
     let pts : Array[(Double, Double)] = []
     let steps = 36
@@ -518,7 +666,17 @@ fn svg_draw_ellipse(
       let ang = i.to_double() * 2.0 * 3.141592653589793 / steps.to_double()
       pts.push((cx + @math.cos(ang) * rx, cy + @math.sin(ang) * ry))
     }
-    svg_poly_path(b, bounds, page_h, st, pts, true, st.fill)
+    svg_poly_path(
+      b,
+      bounds,
+      page_h,
+      st,
+      pts,
+      true,
+      st.fill,
+      gradients,
+      shadings,
+    )
   }
 }
 
@@ -604,12 +762,18 @@ fn svg_path_is_cmd(c : Char) -> Bool {
 
 ///|
 fn svg_draw_path(
-  b : StringBuilder,
+  out : StringBuilder,
   bounds : (Double, Double, Double, Double),
   page_h : Double,
   st : SvgState,
   d : String,
+  gradients : Map[String, SvgGradient],
+  shadings : Array[(String, String)],
 ) -> Unit {
+  let b = StringBuilder(capacity=128)
+  let bb : Array[Double] = [
+    1000000000.0, 1000000000.0, -1000000000.0, -1000000000.0,
+  ]
   let cs = d.to_array()
   let n = cs.length()
   let mut i = 0
@@ -655,6 +819,7 @@ fn svg_draw_path(
             Some((ny, nj)) => {
               let x = if rel { cur_x + nx } else { nx }
               let y = if rel { cur_y + ny } else { ny }
+              svg_box_add(bb, x, y)
               let p = svg_tp(st, x, y)
               pdf_m(b, bounds, page_h, p.0, p.1)
               cur_x = x
@@ -678,6 +843,7 @@ fn svg_draw_path(
             Some((ny, nj)) => {
               let x = if rel { cur_x + nx } else { nx }
               let y = if rel { cur_y + ny } else { ny }
+              svg_box_add(bb, x, y)
               let p = svg_tp(st, x, y)
               pdf_l(b, bounds, page_h, p.0, p.1)
               cur_x = x
@@ -694,6 +860,7 @@ fn svg_draw_path(
       match svg_path_number(cs, i) {
         Some((nx, ni)) => {
           let x = if rel { cur_x + nx } else { nx }
+          svg_box_add(bb, x, cur_y)
           let p = svg_tp(st, x, cur_y)
           pdf_l(b, bounds, page_h, p.0, p.1)
           cur_x = x
@@ -707,6 +874,7 @@ fn svg_draw_path(
       match svg_path_number(cs, i) {
         Some((ny, ni)) => {
           let y = if rel { cur_y + ny } else { ny }
+          svg_box_add(bb, cur_x, y)
           let p = svg_tp(st, cur_x, y)
           pdf_l(b, bounds, page_h, p.0, p.1)
           cur_y = y
@@ -753,6 +921,9 @@ fn svg_draw_path(
       let c2y = if rel { cur_y + nums[base + 1] } else { nums[base + 1] }
       let ex = if rel { cur_x + nums[base + 2] } else { nums[base + 2] }
       let ey = if rel { cur_y + nums[base + 3] } else { nums[base + 3] }
+      svg_box_add(bb, x1, y1)
+      svg_box_add(bb, c2x, c2y)
+      svg_box_add(bb, ex, ey)
       let p1 = svg_tp(st, x1, y1)
       let p2 = svg_tp(st, c2x, c2y)
       let p3 = svg_tp(st, ex, ey)
@@ -803,6 +974,8 @@ fn svg_draw_path(
       let c1y = cur_y + (qy - cur_y) * 2.0 / 3.0
       let c2x = ex + (qx - ex) * 2.0 / 3.0
       let c2y = ey + (qy - ey) * 2.0 / 3.0
+      svg_box_add(bb, qx, qy)
+      svg_box_add(bb, ex, ey)
       let p1 = svg_tp(st, c1x, c1y)
       let p2 = svg_tp(st, c2x, c2y)
       let p3 = svg_tp(st, ex, ey)
@@ -835,6 +1008,7 @@ fn svg_draw_path(
       }
       let ex = if rel { cur_x + nums[5] } else { nums[5] }
       let ey = if rel { cur_y + nums[6] } else { nums[6] }
+      svg_box_add(bb, ex, ey)
       let p = svg_tp(st, ex, ey)
       pdf_l(b, bounds, page_h, p.0, p.1)
       cur_x = ex
@@ -847,7 +1021,23 @@ fn svg_draw_path(
     }
   }
   if drew {
-    svg_emit_paint(b, st, st.fill, st.stroke)
+    let bbox = if bb[0] > bb[2] {
+      (0.0, 0.0, 1.0, 1.0)
+    } else {
+      (bb[0], bb[1], bb[2], bb[3])
+    }
+    svg_paint_built(
+      out,
+      b.to_string(),
+      bounds,
+      page_h,
+      st,
+      st.fill,
+      st.stroke,
+      bbox,
+      gradients,
+      shadings,
+    )
   }
 }
 
@@ -963,11 +1153,13 @@ fn pdf_draw_svg_data_uri(
   bounds : (Double, Double, Double, Double),
   page_h : Double,
   s : Shape,
+  shadings : Array[(String, String)],
 ) -> Bool {
   let svg = match pdf_svg_from_data_uri(s.text) {
     Some(v) => v
     None => return false
   }
+  let gradients = svg_parse_gradients(svg)
   let cs = svg.to_array()
   let n = cs.length()
   let stack : Array[SvgState] = [svg_identity()]
@@ -1060,7 +1252,7 @@ fn pdf_draw_svg_data_uri(
     }
     let st = svg_apply_state(base, attrs)
     if name == "rect" {
-      svg_draw_rect(b, bounds, page_h, st, attrs)
+      svg_draw_rect(b, bounds, page_h, st, attrs, gradients, shadings)
       drew = true
     } else if name == "circle" {
       let r = svg_num(attrs, "r", 0.0)
@@ -1073,6 +1265,8 @@ fn pdf_draw_svg_data_uri(
         svg_num(attrs, "cy", 0.0),
         r,
         r,
+        gradients,
+        shadings,
       )
       drew = true
     } else if name == "ellipse" {
@@ -1085,6 +1279,8 @@ fn pdf_draw_svg_data_uri(
         svg_num(attrs, "cy", 0.0),
         svg_num(attrs, "rx", 0.0),
         svg_num(attrs, "ry", 0.0),
+        gradients,
+        shadings,
       )
       drew = true
     } else if name == "line" {
@@ -1092,18 +1288,56 @@ fn pdf_draw_svg_data_uri(
       let y1 = svg_num(attrs, "y1", 0.0)
       let x2 = svg_num(attrs, "x2", 0.0)
       let y2 = svg_num(attrs, "y2", 0.0)
-      svg_poly_path(b, bounds, page_h, st, [(x1, y1), (x2, y2)], false, "none")
+      svg_poly_path(
+        b,
+        bounds,
+        page_h,
+        st,
+        [(x1, y1), (x2, y2)],
+        false,
+        "none",
+        gradients,
+        shadings,
+      )
       drew = true
     } else if name == "polyline" {
       let pts = svg_parse_points(attr_get(attrs, "points"))
-      svg_poly_path(b, bounds, page_h, st, pts, false, st.fill)
+      svg_poly_path(
+        b,
+        bounds,
+        page_h,
+        st,
+        pts,
+        false,
+        st.fill,
+        gradients,
+        shadings,
+      )
       drew = true
     } else if name == "polygon" {
       let pts = svg_parse_points(attr_get(attrs, "points"))
-      svg_poly_path(b, bounds, page_h, st, pts, true, st.fill)
+      svg_poly_path(
+        b,
+        bounds,
+        page_h,
+        st,
+        pts,
+        true,
+        st.fill,
+        gradients,
+        shadings,
+      )
       drew = true
     } else if name == "path" {
-      svg_draw_path(b, bounds, page_h, st, attr_get(attrs, "d"))
+      svg_draw_path(
+        b,
+        bounds,
+        page_h,
+        st,
+        attr_get(attrs, "d"),
+        gradients,
+        shadings,
+      )
       drew = true
     } else if name == "text" && !self_close {
       let tail = svg[next_i:].to_owned()
@@ -1125,7 +1359,15 @@ fn pdf_draw_svg_data_uri(
             }
           }
           let txt = xml_unescape(text.to_string()).trim().to_owned()
-          if txt.length() > 0 && st.fill != "none" {
+          let text_fill = if st.fill.to_lower().has_prefix("url(") {
+            match svg_resolve_gradient(st.fill, gradients) {
+              Some(g) => svg_first_stop_color(g)
+              None => "#000000"
+            }
+          } else {
+            st.fill
+          }
+          if txt.length() > 0 && text_fill != "none" {
             let x = svg_num(attrs, "x", 0.0)
             let y = svg_num(attrs, "y", 0.0)
             let fs = svg_num(attrs, "font-size", 12.0)
@@ -1140,7 +1382,7 @@ fn pdf_draw_svg_data_uri(
               p.1,
               txt,
               maxd(fs * sc, 1.0),
-              st.fill,
+              text_fill,
               false,
             )
             drew = true
@@ -1154,4 +1396,366 @@ fn pdf_draw_svg_data_uri(
     i = next_i
   }
   saw_svg && drew
+}
+
+// ---------------------------------------------------------------------------
+// Gradients (linear / radial, multi-stop PDF shadings)
+// ---------------------------------------------------------------------------
+
+///|
+priv struct SvgGradient {
+  radial : Bool
+  user_space : Bool
+  x1 : Double
+  y1 : Double
+  x2 : Double
+  y2 : Double
+  cx : Double
+  cy : Double
+  r : Double
+  stops : Array[(Double, String)]
+}
+
+///|
+fn svg_grad_value(s : String, default : Double) -> Double {
+  let t = s.trim().to_owned()
+  if t.length() == 0 {
+    return default
+  }
+  let pct = t.has_suffix("%")
+  let body = if pct { t[:t.length() - 1].to_owned() } else { t }
+  match parse_number(body) {
+    Some(v) => if pct { v / 100.0 } else { v }
+    None => default
+  }
+}
+
+///|
+fn svg_grad_offset(s : String) -> Double {
+  let v = svg_grad_value(s, 0.0)
+  if v < 0.0 {
+    0.0
+  } else if v > 1.0 {
+    1.0
+  } else {
+    v
+  }
+}
+
+///|
+fn svg_parse_gradients(svg : String) -> Map[String, SvgGradient] {
+  let map : Map[String, SvgGradient] = Map([])
+  let cs = svg.to_array()
+  let n = cs.length()
+  let mut i = 0
+  let mut cur_id = ""
+  let mut cur_grad : SvgGradient? = None
+  while i < n {
+    if cs[i] != '<' {
+      i = i + 1
+      continue
+    }
+    if i + 3 < n && cs[i + 1] == '!' && cs[i + 2] == '-' && cs[i + 3] == '-' {
+      let mut j = i + 4
+      while j + 2 < n && !(cs[j] == '-' && cs[j + 1] == '-' && cs[j + 2] == '>') {
+        j = j + 1
+      }
+      i = if j + 2 < n { j + 3 } else { n }
+      continue
+    }
+    if i + 1 < n && (cs[i + 1] == '?' || cs[i + 1] == '!') {
+      let mut j = i + 1
+      while j < n && cs[j] != '>' {
+        j = j + 1
+      }
+      i = if j < n { j + 1 } else { n }
+      continue
+    }
+    let mut j = i + 1
+    let mut quote : Char = ' '
+    while j < n {
+      let c = cs[j]
+      if quote != ' ' {
+        if c == quote {
+          quote = ' '
+        }
+      } else if c == '"' || c == '\'' {
+        quote = c
+      } else if c == '>' {
+        break
+      }
+      j = j + 1
+    }
+    if j >= n {
+      break
+    }
+    let raw = svg_slice(cs, i + 1, j).trim().to_owned()
+    let next_i = j + 1
+    if raw.length() == 0 {
+      i = next_i
+      continue
+    }
+    if raw.has_prefix("/") {
+      let name = raw[1:].trim().to_lower().to_owned()
+      if (name == "lineargradient" || name == "radialgradient") &&
+        cur_id.length() > 0 {
+        match cur_grad {
+          Some(g) => {
+            map[cur_id] = g
+            cur_id = ""
+            cur_grad = None
+          }
+          None => ()
+        }
+      }
+      i = next_i
+      continue
+    }
+    let (name, attrs, self_close) = svg_tag_attrs(raw)
+    if name == "lineargradient" || name == "radialgradient" {
+      let id = attr_get(attrs, "id")
+      if id.length() > 0 {
+        let radial = name == "radialgradient"
+        let units = attr_get(attrs, "gradientUnits").to_lower()
+        let user_space = units.contains("userspaceonuse")
+        let g = SvgGradient::{
+          radial,
+          user_space,
+          x1: svg_grad_value(attr_get(attrs, "x1"), 0.0),
+          y1: svg_grad_value(attr_get(attrs, "y1"), 0.0),
+          x2: svg_grad_value(attr_get(attrs, "x2"), 1.0),
+          y2: svg_grad_value(attr_get(attrs, "y2"), 0.0),
+          cx: svg_grad_value(attr_get(attrs, "cx"), 0.5),
+          cy: svg_grad_value(attr_get(attrs, "cy"), 0.5),
+          r: svg_grad_value(attr_get(attrs, "r"), 0.5),
+          stops: [],
+        }
+        if self_close {
+          map[id] = g
+        } else {
+          cur_id = id
+          cur_grad = Some(g)
+        }
+      }
+    } else if name == "stop" {
+      match cur_grad {
+        Some(g) => {
+          let off = svg_grad_offset(attr_get(attrs, "offset"))
+          let cv = svg_attr_val(attrs, "stop-color")
+          let hex = match svg_color(cv) {
+            Some(h) => if h == "none" { "#000000" } else { h }
+            None => "#000000"
+          }
+          g.stops.push((off, hex))
+        }
+        None => ()
+      }
+    }
+    i = next_i
+  }
+  if cur_id.length() > 0 {
+    match cur_grad {
+      Some(g) => map[cur_id] = g
+      None => ()
+    }
+  }
+  map
+}
+
+///|
+fn svg_resolve_gradient(
+  paint : String,
+  gradients : Map[String, SvgGradient],
+) -> SvgGradient? {
+  let t = paint.trim().to_owned()
+  if !t.to_lower().has_prefix("url(") {
+    return None
+  }
+  match t.find("#") {
+    Some(h) =>
+      match t.find(")") {
+        Some(e) => {
+          let mut id = t[h + 1:e].trim().to_owned()
+          if id.length() >= 2 && (id.has_prefix("'") || id.has_prefix("\"")) {
+            id = id[1:id.length() - 1].trim().to_owned()
+          }
+          gradients.get(id)
+        }
+        None => None
+      }
+    None => None
+  }
+}
+
+///|
+fn svg_norm_stops(g : SvgGradient) -> Array[(Double, String)] {
+  let out : Array[(Double, String)] = []
+  let n = g.stops.length()
+  if n == 0 {
+    return out
+  }
+  let arr : Array[(Double, String)] = []
+  for s in g.stops {
+    arr.push(s)
+  }
+  for i = 1; i < arr.length(); i = i + 1 {
+    let key = arr[i]
+    let mut j = i - 1
+    while j >= 0 && arr[j].0 > key.0 {
+      arr[j + 1] = arr[j]
+      j = j - 1
+    }
+    arr[j + 1] = key
+  }
+  for i = 0; i < arr.length(); i = i + 1 {
+    let o = if arr[i].0 < 0.0 {
+      0.0
+    } else if arr[i].0 > 1.0 {
+      1.0
+    } else {
+      arr[i].0
+    }
+    if i == 0 {
+      out.push((0.0, arr[i].1))
+    } else if i < arr.length() - 1 {
+      if o > out[out.length() - 1].0 + 0.001 && o < 0.999 {
+        out.push((o, arr[i].1))
+      }
+    }
+  }
+  let final_color = arr[arr.length() - 1].1
+  if out[out.length() - 1].0 < 0.999 {
+    out.push((1.0, final_color))
+  } else {
+    out[out.length() - 1] = (1.0, final_color)
+  }
+  if out.length() == 1 {
+    out.push((1.0, final_color))
+  }
+  out
+}
+
+///|
+fn svg_first_stop_color(g : SvgGradient) -> String {
+  let stops = svg_norm_stops(g)
+  if stops.length() > 0 {
+    stops[0].1
+  } else {
+    "#000000"
+  }
+}
+
+///|
+fn svg_rgb_text(hex : String) -> String {
+  let c = pdf_color(hex)
+  fmt(c.0) + " " + fmt(c.1) + " " + fmt(c.2)
+}
+
+///|
+fn svg_fn2(c0 : String, c1 : String) -> String {
+  "<< /FunctionType 2 /Domain [0 1] /C0 [" +
+  svg_rgb_text(c0) +
+  "] /C1 [" +
+  svg_rgb_text(c1) +
+  "] /N 1 >>"
+}
+
+///|
+fn svg_shading_body(
+  g : SvgGradient,
+  stops : Array[(Double, String)],
+  st : SvgState,
+  bbox : (Double, Double, Double, Double),
+  bounds : (Double, Double, Double, Double),
+  page_h : Double,
+) -> String {
+  let bw = bbox.2 - bbox.0
+  let bh = bbox.3 - bbox.1
+  let bw = if bw > 0.0001 { bw } else { 1.0 }
+  let bh = if bh > 0.0001 { bh } else { 1.0 }
+  let det = absd(st.a * st.d - st.b * st.c)
+  let sc = sqrt_d(det)
+  let sc = if sc > 0.0 { sc } else { 1.0 }
+  let coords = if !g.radial {
+    let lx1 = if g.user_space { g.x1 } else { bbox.0 + g.x1 * bw }
+    let ly1 = if g.user_space { g.y1 } else { bbox.1 + g.y1 * bh }
+    let lx2 = if g.user_space { g.x2 } else { bbox.0 + g.x2 * bw }
+    let ly2 = if g.user_space { g.y2 } else { bbox.1 + g.y2 * bh }
+    let p1 = svg_tp(st, lx1, ly1)
+    let p2 = svg_tp(st, lx2, ly2)
+    let q1 = pdf_pt(bounds, page_h, p1.0, p1.1)
+    let q2 = pdf_pt(bounds, page_h, p2.0, p2.1)
+    fmt(q1.0) + " " + fmt(q1.1) + " " + fmt(q2.0) + " " + fmt(q2.1)
+  } else {
+    let lx = if g.user_space { g.cx } else { bbox.0 + g.cx * bw }
+    let ly = if g.user_space { g.cy } else { bbox.1 + g.cy * bh }
+    let p1 = svg_tp(st, lx, ly)
+    let q1 = pdf_pt(bounds, page_h, p1.0, p1.1)
+    let radius = if g.r > 0.0 {
+      g.r * (if g.user_space { 1.0 } else { mind(bw, bh) }) * sc
+    } else {
+      maxd(bw, bh) * sc * 0.5
+    }
+    fmt(q1.0) +
+    " " +
+    fmt(q1.1) +
+    " 0 " +
+    fmt(q1.0) +
+    " " +
+    fmt(q1.1) +
+    " " +
+    fmt(maxd(radius, 0.01))
+  }
+  let fn_s = StringBuilder(capacity=256)
+  if stops.length() == 2 {
+    fn_s.write_string(svg_fn2(stops[0].1, stops[1].1))
+  } else {
+    fn_s.write_string("<< /FunctionType 3 /Domain [0 1] /Functions [")
+    for i = 0; i + 1 < stops.length(); i = i + 1 {
+      if i > 0 {
+        fn_s.write_string(" ")
+      }
+      fn_s.write_string(svg_fn2(stops[i].1, stops[i + 1].1))
+    }
+    fn_s.write_string("] /Bounds [")
+    for i = 1; i + 1 < stops.length(); i = i + 1 {
+      if i > 1 {
+        fn_s.write_string(" ")
+      }
+      fn_s.write_string(fmt(stops[i].0))
+    }
+    fn_s.write_string("] /Encode [")
+    for i = 0; i + 1 < stops.length(); i = i + 1 {
+      if i > 0 {
+        fn_s.write_string(" ")
+      }
+      fn_s.write_string("0 1")
+    }
+    fn_s.write_string("] >>")
+  }
+  let b = StringBuilder(capacity=384)
+  b.write_string("<< /ShadingType ")
+  b.write_string(if g.radial { "3" } else { "2" })
+  b.write_string(" /ColorSpace /DeviceRGB /Coords [")
+  b.write_string(coords)
+  b.write_string("] /Function ")
+  b.write_string(fn_s.to_string())
+  b.write_string(" /Extend [true true] >>")
+  b.to_string()
+}
+
+///|
+fn svg_box_add(bb : Array[Double], x : Double, y : Double) -> Unit {
+  if x < bb[0] {
+    bb[0] = x
+  }
+  if y < bb[1] {
+    bb[1] = y
+  }
+  if x > bb[2] {
+    bb[2] = x
+  }
+  if y > bb[3] {
+    bb[3] = y
+  }
 }

@@ -5,7 +5,7 @@
 | 方案 | 产物 | 体积 | 前提 | 本机验证 |
 | --- | --- | --- | --- | --- |
 | `launcher/`（已交付） | `MoonDraw.exe` | 460 KiB（内含 218 KB 前端） | 目标机有 Edge 或 Chrome（Win10/11 默认有） | 构建、内嵌、解包、浏览器解析全部验证；窗口弹出受沙箱限制，见下 |
-| `tauri/`（已出 NSIS 安装包） | `src-tauri/target/release/moondraw-shell.exe`；`bundle/nsis/MoonDraw_0.23.0_x64-setup.exe` | 42.4 MB exe / 38.0 MiB 安装包 | Rust 1.95+、Node/npm、WebView2 运行时、依赖下载 | ✅ 通过 rsproxy 镜像拉取 379 个 crate，`cargo build --release` 成功，启动 3 秒后进程存活；`@tauri-apps/cli` 2.13.1 + NSIS 3.13 成功生成安装包 |
+| `tauri/`（已出 NSIS 安装包） | `src-tauri/target/release/moondraw-shell.exe`；`bundle/nsis/MoonDraw_0.24.0_x64-setup.exe` | 42.4 MB exe / 38.0 MiB 安装包 | Rust 1.95+、Node/npm、WebView2 运行时、依赖下载 | ✅ 通过 rsproxy 镜像拉取 379 个 crate，`cargo build --release` 成功，启动 3 秒后进程存活；`@tauri-apps/cli` 2.13.1 + NSIS 3.13 成功生成安装包 |
 
 ## launcher：零依赖便携壳
 
@@ -62,7 +62,7 @@ cd shell/tauri
 node node_modules/@tauri-apps/cli/tauri.js build --bundles nsis
 ```
 
-本机已构建：`src-tauri/target/release/moondraw-shell.exe`（42.4 MB，profile 使用 `codegen-units = 16` / `lto = false` 以缩短链接时间）与 `src-tauri/target/release/bundle/nsis/MoonDraw_0.23.0_x64-setup.exe`（37.97 MiB / 39,810,131 字节）。`tauri build` 首次会从 GitHub Releases 下载 NSIS 3.13 与 `nsis_tauri_utils` 0.6.1（带哈希校验），再调用 `makensis` 产出安装包。release exe 启动 3 秒后进程保持存活（窗口交互需桌面环境人工确认）；NSIS 安装包已实测静默安装/卸载：`/S /NS /D=<目录>` 安装 exit 0（生成 `moondraw-shell.exe` 42,393,600 字节与 `uninstall.exe`），`uninstall.exe /S` 卸载 exit 0 且残留文件 0（运行环境需要可写的 TEMP；当前沙箱默认 TEMP 下 NSIS 无法解包，需 `TEMP/TMP` 指向可写目录）；交互式安装向导仍需桌面环境人工确认。
+本机已构建：`src-tauri/target/release/moondraw-shell.exe`（42.4 MB，profile 使用 `codegen-units = 16` / `lto = false` 以缩短链接时间）与 `src-tauri/target/release/bundle/nsis/MoonDraw_0.24.0_x64-setup.exe`（37.97 MiB / 39,815,007 字节）。`tauri build` 首次会从 GitHub Releases 下载 NSIS 3.13 与 `nsis_tauri_utils` 0.6.1（带哈希校验），再调用 `makensis` 产出安装包。release exe 启动 3 秒后进程保持存活（窗口交互需桌面环境人工确认）；NSIS 安装包已实测静默安装/卸载：`/S /NS /D=<目录>` 安装 exit 0（生成 `moondraw-shell.exe` 42,398,208 字节与 `uninstall.exe`），`uninstall.exe /S` 卸载 exit 0 且等待自删除后残留文件 0（运行环境需要可写的 TEMP；当前沙箱默认 TEMP 下 NSIS 无法解包，需 `TEMP/TMP` 指向可写目录）；交互式安装向导仍需桌面环境人工确认。
 
 修复与踩坑记录：
 
@@ -72,5 +72,5 @@ node node_modules/@tauri-apps/cli/tauri.js build --bundles nsis
 4. crates.io 直连超时，使用 `rsproxy.cn` 稀疏索引镜像拉取依赖；
 5. 原 release profile 的 fat LTO 链接超过 20 分钟仍无结果，改为 `lto = false` 后构建很快完成；
 6. 应用标识原为 `com.moondraw.app`，tauri CLI 警告 `.app` 后缀与 macOS 应用包扩展名冲突，改为 `com.moondraw.desktop`；
-7. `shell/tauri/package.json`、`tauri.conf.json` 与 `src-tauri/Cargo.toml` 版本号同步为 `0.23.0`，`package-lock.json` 锁定 `@tauri-apps/cli` 2.13.1；
+7. `shell/tauri/package.json`、`tauri.conf.json` 与 `src-tauri/Cargo.toml` 版本号同步为 `0.24.0`，`package-lock.json` 锁定 `@tauri-apps/cli` 2.13.1；
 8. NSIS 静默安装（`/S`）在默认沙箱 TEMP 下直接 exit 2，把 `TEMP`/`TMP` 指向可写目录后正常。

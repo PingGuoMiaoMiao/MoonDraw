@@ -2,6 +2,14 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.24.0 — 2026-12
+
+- **PDF SVG 渐变**：SVG data URI 中的 `linearGradient` / `radialGradient`（`fill` / `stroke` 的 `url(#id)`、百分比或小数 `offset`、多 stop）转为 PDF Shading 资源（线性 ShadingType 2 / 径向 ShadingType 3；2 stop 用 FunctionType 2，多 stop 用 FunctionType 3 + `/Bounds` / `/Encode` / `/Extend`），按路径裁剪并用 `/ShN sh` 填充、随后重放描边；渐变文字取首 stop 纯色，无法解析的渐变回退首 stop。
+- **Mermaid 新图类型**：新增 `timeline`（时间段节点串联事件节点，可选标题）、`mindmap`（缩进层级 + `root((mindmap))` / `(圆角)` / `[矩形]` / `{菱形}` 形状语法）、`quadrantChart`（标题 / 轴 / 象限 / 数据点映射为可编辑节点）导入；导出仍统一为 flowchart。
+- **路由拥塞惩罚**：`route_edge` 路由时收集其它连线已路由线段（最多参考 48 条边 / 256 段，平行边仍由端口分散处理），在简单走廊选择与全局稀疏通道网格 Dijkstra 中加入拥塞代价（共线重叠按 80 + 2×重叠长度计罚、垂直交叉计 55），多边分支与交叉口自动错开；`route_avoiding` 公开签名与行为保持兼容。
+- **安装包验证**：重新构建 `shell/tauri/src-tauri/target/release/bundle/nsis/MoonDraw_0.24.0_x64-setup.exe`（37.97 MiB / 39,815,007 字节）与 `moondraw-shell.exe`（42,398,208 字节），并实测 NSIS 静默安装/卸载（`/S /NS /D=...` 安装 exit 0，生成 `moondraw-shell.exe` 与 `uninstall.exe`；`uninstall.exe /S` 卸载 exit 0，等待自删除后残留文件 0；需要可写 TEMP）；交互式安装向导与窗口交互仍需桌面环境人工确认。
+- 文档与测试：新增 SVG PDF 渐变（线性/径向/多 stop）、Mermaid timeline/mindmap/quadrantChart 与路由拥塞/分支分散测试；js 205 / native 153 用例；更新 README、feature-gap、moondraw-format、kernel/shell README 与申报书。
+
 ## 0.23.0 — 2026-12
 
 - **PDF 图片**：新增 SVG data URI 矢量渲染（`pdf_svg.mbt`：rect / circle / ellipse / line / polyline / polygon / path（M/L/H/V/C/S/Q/T/A/Z）/ text，fill/stroke/stroke-width 与内联样式，viewBox 等比适配，translate/scale/rotate/matrix 变换及 `<g>` 继承）；CLI `pdf` 导出前异步下载远程 http(s) 图片（PNG / JPEG / SVG，15s 超时）转为 data URI 后嵌入，失败或不支持的格式回退占位框；库 API `scene_to_pdf` 保持纯同步。

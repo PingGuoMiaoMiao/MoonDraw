@@ -798,3 +798,290 @@ fn parse_pie_diagram(src : String) -> MermaidDoc {
   }
   MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
 }
+
+// ---------------------------------------------------------------------------
+// timeline
+// ---------------------------------------------------------------------------
+
+///|
+fn parse_timeline_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let mut title = ""
+  let mut prev_period = ""
+  let mut period_index = 0
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("timeline") ||
+      lower.has_prefix("section ") ||
+      lower.has_prefix("axisformat") {
+      continue
+    }
+    if lower.has_prefix("title ") {
+      title = line[6:].trim().to_owned()
+      continue
+    }
+    let (head, rest) = mk_split_label(line)
+    let parts : Array[String] = []
+    for p in rest.split(":") {
+      let t = p.to_owned().trim().to_owned()
+      if t.length() > 0 {
+        parts.push(t)
+      }
+    }
+    let period = unquote(head.trim().to_owned())
+    if period.length() == 0 {
+      warnings.push("无法解析: " + line)
+      continue
+    }
+    let pkey = "tl_p" + period_index.to_string()
+    mk_ensure_node(nodes, pkey, period, Round)
+    if prev_period.length() > 0 {
+      edges.push(ParsedEdge::{
+        from: prev_period,
+        to: pkey,
+        label: "",
+        stroke: "",
+        dashed: false,
+        stroke_width: 0.0,
+        arrow_end: true,
+      })
+    }
+    for j = 0; j < parts.length(); j = j + 1 {
+      let ekey = "tl_e" + period_index.to_string() + "_" + j.to_string()
+      mk_ensure_node(nodes, ekey, parts[j], Rect)
+      edges.push(ParsedEdge::{
+        from: pkey,
+        to: ekey,
+        label: "",
+        stroke: "",
+        dashed: false,
+        stroke_width: 0.0,
+        arrow_end: false,
+      })
+    }
+    prev_period = pkey
+    period_index = period_index + 1
+  }
+  if title.length() > 0 {
+    nodes.push(ParsedNode::{
+      key: "__title",
+      text: title,
+      kind: Text,
+      fill: "",
+      stroke: "",
+      group: 0,
+      stroke_width: 0.0,
+      text_color: "",
+      data: [],
+    })
+  }
+  MermaidDoc::{ direction: LeftRight, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// mindmap
+// ---------------------------------------------------------------------------
+
+///|
+fn mk_find_ascii(s : String, code : Int32) -> Int32 {
+  let mut i = 0
+  while i < s.length() {
+    if s[i].to_int() == code {
+      return i
+    }
+    i = i + 1
+  }
+  -1
+}
+
+///|
+fn mk_prefix_is_id(t : String, end : Int32) -> Bool {
+  let mut i = 0
+  while i < end {
+    let c = t[i]
+    if c == ' ' || c == '\t' {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+///|
+fn mk_mindmap_text(raw : String) -> (String, ShapeKind) {
+  let t = raw.trim().to_owned()
+  let n = t.length()
+  if n == 0 {
+    return ("", Rect)
+  }
+  if t.has_prefix("::") {
+    return ("", Rect)
+  }
+  // Mindmap nodes may carry an identifier before their shape delimiters,
+  // e.g. `root((mindmap))` or `item[Label]`.
+  if n > 4 && t.has_suffix("))") {
+    let pos = if t.has_prefix("((") { 0 } else { mk_find_ascii(t, 40) }
+    if pos >= 0 && n - pos > 4 && mk_prefix_is_id(t, pos) {
+      return (t[pos + 2:n - 2].trim().to_owned(), Circle)
+    }
+  }
+  if n > 2 && t.has_suffix(")") {
+    let pos = if t.has_prefix("(") { 0 } else { mk_find_ascii(t, 40) }
+    if pos >= 0 && n - pos > 2 && mk_prefix_is_id(t, pos) {
+      return (t[pos + 1:n - 1].trim().to_owned(), Round)
+    }
+  }
+  if n > 2 && t.has_suffix("]") {
+    let pos = if t.has_prefix("[") { 0 } else { mk_find_ascii(t, 91) }
+    if pos >= 0 && n - pos > 2 && mk_prefix_is_id(t, pos) {
+      return (t[pos + 1:n - 1].trim().to_owned(), Rect)
+    }
+  }
+  if n > 2 && t.has_suffix("}") {
+    let pos = if t.has_prefix("{") { 0 } else { mk_find_ascii(t, 123) }
+    if pos >= 0 && n - pos > 2 && mk_prefix_is_id(t, pos) {
+      return (t[pos + 1:n - 1].trim().to_owned(), Diamond)
+    }
+  }
+  (t, Rect)
+}
+
+///|
+fn parse_mindmap_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let stack_indent : Array[Int32] = []
+  let stack_key : Array[String] = []
+  let mut idx = 0
+  for raw in src.split("\n") {
+    let trimmed = raw.trim().to_owned()
+    if trimmed.length() == 0 || trimmed.has_prefix("%%") {
+      continue
+    }
+    let lower = trimmed.to_lower()
+    if lower.has_prefix("mindmap") {
+      continue
+    }
+    if trimmed.has_prefix("::") ||
+      lower.has_prefix("classdef") ||
+      lower.has_prefix("style ") {
+      continue
+    }
+    let mut indent = 0
+    let cs = raw.to_array()
+    while indent < cs.length() && (cs[indent] == ' ' || cs[indent] == '\t') {
+      indent = indent + 1
+    }
+    let (text, kind) = mk_mindmap_text(trimmed)
+    if text.length() == 0 {
+      continue
+    }
+    while stack_indent.length() > 0 &&
+          stack_indent[stack_indent.length() - 1] >= indent {
+      let _ = stack_indent.pop()
+      let _ = stack_key.pop()
+    }
+    let key = "mm_" + idx.to_string()
+    idx = idx + 1
+    mk_ensure_node(nodes, key, text, kind)
+    if stack_key.length() > 0 {
+      let parent = stack_key[stack_key.length() - 1]
+      edges.push(ParsedEdge::{
+        from: parent,
+        to: key,
+        label: "",
+        stroke: "",
+        dashed: false,
+        stroke_width: 0.0,
+        arrow_end: false,
+      })
+    }
+    stack_indent.push(indent)
+    stack_key.push(key)
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}
+
+// ---------------------------------------------------------------------------
+// quadrantChart
+// ---------------------------------------------------------------------------
+
+///|
+fn parse_quadrant_diagram(src : String) -> MermaidDoc {
+  let nodes : Array[ParsedNode] = []
+  let edges : Array[ParsedEdge] = []
+  let warnings : Array[String] = []
+  let mut idx = 0
+  let mut has_title = false
+  for raw in src.split("\n") {
+    let line = raw.trim().to_owned()
+    if line.length() == 0 || line.has_prefix("%%") {
+      continue
+    }
+    let lower = line.to_lower()
+    if lower.has_prefix("quadrantchart") {
+      continue
+    }
+    if lower.has_prefix("title ") {
+      let key = "qc_t" + idx.to_string()
+      idx = idx + 1
+      mk_ensure_node(nodes, key, line[6:].trim().to_owned(), Text)
+      if !has_title {
+        has_title = true
+      }
+      continue
+    }
+    if lower.has_prefix("x-axis ") || lower.has_prefix("y-axis ") {
+      let key = "qc_a" + idx.to_string()
+      idx = idx + 1
+      mk_ensure_node(nodes, key, line, Text)
+      continue
+    }
+    if lower.has_prefix("quadrant-") {
+      let body = line[9:].trim().to_owned()
+      let (qid, label) = match body.split_once(":") {
+        Some((h, l)) => (h.trim().to_owned(), l.trim().to_owned())
+        None =>
+          match body.split_once(" ") {
+            Some((h, l)) => (h.trim().to_owned(), l.trim().to_owned())
+            None => (body, "")
+          }
+      }
+      let key = "qc_q" + idx.to_string()
+      idx = idx + 1
+      let qname = "quadrant-" + qid
+      let text = if label.length() > 0 { qname + ": " + label } else { qname }
+      mk_ensure_node(nodes, key, text, Round)
+      continue
+    }
+    let (head, rest) = mk_split_label(line)
+    let name = unquote(head.trim().to_owned())
+    if name.length() > 0 && rest.length() > 0 && rest.has_prefix("[") {
+      let key = "qc_p" + idx.to_string()
+      idx = idx + 1
+      let vals = svg_num_list(
+        rest
+        .trim()
+        .to_owned()
+        .replace_all(old="[", new="")
+        .replace_all(old="]", new=""),
+      )
+      let label = if vals.length() >= 2 {
+        name + " (" + vals[0].to_string() + ", " + vals[1].to_string() + ")"
+      } else {
+        name
+      }
+      mk_ensure_node(nodes, key, label, Rect)
+      continue
+    }
+    warnings.push("无法解析: " + line)
+  }
+  MermaidDoc::{ direction: TopDown, nodes, edges, warnings, }
+}

@@ -926,7 +926,8 @@ test "grid router supports corridor centerlines and 64 obstacles" {
   for i = 0; i < 60; i = i + 1 {
     let _ = add_shape(sc, Rect, 20.0 + i.to_double() * 7.0, 200.0, 4.0, 4.0, "")
   }
-  match route_on_grid(sc, a, b) {
+  let empty_avoid : Array[(Double, Double, Double, Double)] = []
+  match route_on_grid_with(sc, a, b, empty_avoid) {
     Some(pts) => {
       assert_true(pts.length() >= 2)
       // Path must not cut through the blocker or the extra obstacles.
@@ -938,4 +939,108 @@ test "grid router supports corridor centerlines and 64 obstacles" {
     }
     None => fail("expected grid route with corridor centerlines")
   }
+}
+
+///|
+test "pdf renders svg linear and radial gradients as shading resources" {
+  let sc = new_scene()
+  let svg =
+    #|<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#ff0000'/><stop offset='100%' stop-color='#0000ff'/></linearGradient></defs><rect width='10' height='10' fill='url(#g)' stroke='black'/></svg>
+  let enc = svg
+    .replace_all(old="#", new="%23")
+    .replace_all(old="<", new="%3C")
+    .replace_all(old=">", new="%3E")
+    .replace_all(old=" ", new="%20")
+  let _ = add_shape(
+    sc,
+    Image,
+    0.0,
+    0.0,
+    100.0,
+    100.0,
+    "data:image/svg+xml," + enc,
+  )
+  let pdf = scene_to_pdf(sc)
+  let content = pdf_test_content(pdf)
+  assert_true(pdf.contains("/Shading << /Sh0 7 0 R >>"))
+  assert_true(content.contains("/Sh0 sh"))
+  assert_true(content.contains("W n\n"))
+  assert_true(pdf.contains("/ShadingType 2"))
+  assert_true(pdf.contains("/FunctionType 2"))
+  assert_true(pdf.contains("1 0 0"))
+  assert_true(pdf.contains("0 0 1"))
+  // Stroke is replayed after the gradient fill via clip + sh.
+  assert_true(content.contains("0 0 0 RG"))
+  let sc2 = new_scene()
+  let svg2 =
+    #|<svg width='10' height='10'><defs><radialGradient id='r'><stop offset='0' stop-color='#ffffff'/><stop offset='0.5' stop-color='#ff0000'/><stop offset='1' stop-color='#0000ff'/></radialGradient></defs><circle cx='5' cy='5' r='4' fill='url(#r)'/></svg>
+  let b64 = drawio_base64(@utf8.encode(svg2))
+  let _ = add_shape(
+    sc2,
+    Image,
+    0.0,
+    0.0,
+    10.0,
+    10.0,
+    "data:image/svg+xml;base64," + b64,
+  )
+  let pdf2 = scene_to_pdf(sc2)
+  assert_true(pdf2.contains("/ShadingType 3"))
+  assert_true(pdf2.contains("/FunctionType 3"))
+  assert_true(pdf2.contains("/Bounds [0.5]"))
+  assert_true(pdf_test_content(pdf2).contains("/Sh0 sh"))
+}
+
+///|
+test "mermaid imports timeline, mindmap and quadrant diagrams" {
+  let tl_src =
+    #|timeline
+    #|  title History
+    #|  2002 : LinkedIn
+    #|  2004 : Facebook : Google
+  let tl = parse_mermaid(tl_src)
+  assert_eq(tl.nodes.length(), 6)
+  assert_eq(tl.edges.length(), 4)
+  assert_eq(tl.nodes[0].text, "2002")
+  assert_eq(tl.nodes[1].text, "LinkedIn")
+  assert_eq(tl.nodes[3].text, "Facebook")
+  assert_eq(tl.nodes[4].text, "Google")
+  let sc_tl = scene_from_mermaid(tl)
+  assert_eq(sc_tl.shapes.length(), 6)
+  assert_eq(sc_tl.edges.length(), 4)
+  let mm_src =
+    #|mindmap
+    #|  root((mindmap))
+    #|    Origins
+    #|      Long history
+    #|    Research
+  let mm = parse_mermaid(mm_src)
+  assert_eq(mm.nodes.length(), 4)
+  assert_eq(mm.edges.length(), 3)
+  assert_eq(mm.nodes[0].text, "mindmap")
+  match mm.nodes[0].kind {
+    Circle => ()
+    _ => fail("expected mindmap root to be a circle")
+  }
+  assert_eq(mm.nodes[1].text, "Origins")
+  assert_eq(mm.nodes[2].text, "Long history")
+  let sc_mm = scene_from_mermaid(mm)
+  assert_eq(sc_mm.shapes.length(), 4)
+  assert_eq(sc_mm.edges.length(), 3)
+  let q_src =
+    #|quadrantChart
+    #|  title Reach
+    #|  x-axis Low --> High
+    #|  y-axis Low --> High
+    #|  quadrant-1 Expand
+    #|  quadrant-2 Promote
+    #|  Campaign A: [0.3, 0.6]
+  let q = parse_mermaid(q_src)
+  assert_eq(q.nodes.length(), 6)
+  assert_eq(q.edges.length(), 0)
+  assert_eq(q.nodes[0].text, "Reach")
+  assert_eq(q.nodes[3].text, "quadrant-1: Expand")
+  assert_eq(q.nodes[5].text, "Campaign A (0.3, 0.6)")
+  let sc_q = scene_from_mermaid(q)
+  assert_eq(sc_q.shapes.length(), 6)
 }

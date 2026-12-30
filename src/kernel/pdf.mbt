@@ -485,6 +485,7 @@ fn pdf_draw_shape_body(
   page_h : Double,
   s : Shape,
   images : Array[PdfImage],
+  shadings : Array[(String, String)],
 ) -> Unit {
   let stroke = if s.stroke.length() > 0 { s.stroke } else { "#d4d4d4" }
   let fill = if s.fill.length() > 0 { s.fill } else { "#ffffff" }
@@ -560,7 +561,7 @@ fn pdf_draw_shape_body(
         }
         None => ()
       }
-      if pdf_draw_svg_data_uri(b, bounds, page_h, s) {
+      if pdf_draw_svg_data_uri(b, bounds, page_h, s, shadings) {
         return
       }
       pdf_set_fill(b, "#fafafa")
@@ -699,6 +700,7 @@ fn pdf_draw_shape(
   page_h : Double,
   s : Shape,
   images : Array[PdfImage],
+  shadings : Array[(String, String)],
 ) -> Unit {
   let rotated = s.angle != 0.0 && s.angle == s.angle
   if rotated {
@@ -722,7 +724,7 @@ fn pdf_draw_shape(
     b.write_string(fmt(f))
     b.write_string(" cm\n")
   }
-  pdf_draw_shape_body(b, bounds, page_h, s, images)
+  pdf_draw_shape_body(b, bounds, page_h, s, images, shadings)
   if rotated {
     b.write_string("Q\n")
   }
@@ -743,6 +745,7 @@ pub fn scene_to_pdf(scene : Scene) -> String {
   let page_w = bounds.2 - bounds.0 + 48.0
   let page_h = bounds.3 - bounds.1 + 48.0
   let images : Array[PdfImage] = []
+  let shadings : Array[(String, String)] = []
   for s in scene.shapes {
     match s.kind {
       Image =>
@@ -843,7 +846,7 @@ pub fn scene_to_pdf(scene : Scene) -> String {
     }
   }
   for s in scene.shapes {
-    pdf_draw_shape(stream, bounds, page_h, s, images)
+    pdf_draw_shape(stream, bounds, page_h, s, images, shadings)
   }
   let content = stream.to_string()
   let content_compressed = @zlib.compress(@utf8.encode(content))
@@ -869,6 +872,8 @@ pub fn scene_to_pdf(scene : Scene) -> String {
     "]"
   add_obj(1, "<< /Type /Catalog /Pages 2 0 R >>")
   add_obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+  let shading_base = next_obj_id
+  next_obj_id = next_obj_id + shadings.length()
   let xobj_b = StringBuilder(capacity=64)
   if images.length() > 0 {
     xobj_b.write_string(" /XObject <<")
@@ -881,7 +886,22 @@ pub fn scene_to_pdf(scene : Scene) -> String {
     }
     xobj_b.write_string(" >>")
   }
-  let resources = "<< /Font << /F2 4 0 R >>" + xobj_b.to_string() + " >>"
+  let shading_b = StringBuilder(capacity=64)
+  if shadings.length() > 0 {
+    shading_b.write_string(" /Shading <<")
+    for i = 0; i < shadings.length(); i = i + 1 {
+      shading_b.write_string(" /Sh")
+      shading_b.write_string(i.to_string())
+      shading_b.write_string(" ")
+      shading_b.write_string((shading_base + i).to_string())
+      shading_b.write_string(" 0 R")
+    }
+    shading_b.write_string(" >>")
+  }
+  let resources = "<< /Font << /F2 4 0 R >>" +
+    xobj_b.to_string() +
+    shading_b.to_string() +
+    " >>"
   add_obj(
     3,
     "<< /Type /Page /Parent 2 0 R /MediaBox " +
@@ -909,6 +929,9 @@ pub fn scene_to_pdf(scene : Scene) -> String {
     if img.mask.length() > 0 {
       add_obj(img.mask_obj_id, pdf_image_mask_object(img))
     }
+  }
+  for i = 0; i < shadings.length(); i = i + 1 {
+    add_obj(shading_base + i, shadings[i].1)
   }
   let obj_count : Int32 = next_obj_id - 1
   let xref_pos = out.to_string().length()

@@ -219,3 +219,52 @@ test "edge waypoints produce an orthogonal path through the point" {
     absd(last.1 - 260.0) < 0.01,
   )
 }
+
+///|
+test "congestion aware routing avoids overlapping edge trunks" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 80.0, 50.0, "A")
+  let b = add_shape(sc, Rect, 400.0, 0.0, 80.0, 50.0, "B")
+  let c = add_shape(sc, Rect, 0.0, 200.0, 80.0, 50.0, "C")
+  let d = add_shape(sc, Rect, 400.0, 200.0, 80.0, 50.0, "D")
+  let other = route(c, b)
+  let avoid : Array[(Double, Double, Double, Double)] = []
+  for i = 0; i + 1 < other.length(); i = i + 1 {
+    let p = other[i]
+    let q = other[i + 1]
+    avoid.push((p.0, p.1, q.0, q.1))
+  }
+  let plain = route(a, d)
+  assert_true(path_congestion(plain, avoid) > 0.0)
+  let routed = route_avoiding_with(sc, a, d, avoid)
+  assert_true(routed.length() >= 2)
+  assert_true(path_congestion(routed, avoid) < path_congestion(plain, avoid))
+  assert_false(polyline_hits(routed, b))
+  assert_false(polyline_hits(routed, c))
+}
+
+///|
+test "route_edge spreads overlapping branches using congestion penalty" {
+  let sc = new_scene()
+  let _ = add_shape(sc, Rect, 0.0, 0.0, 80.0, 50.0, "A")
+  let _ = add_shape(sc, Rect, 400.0, 0.0, 80.0, 50.0, "B")
+  let _ = add_shape(sc, Rect, 400.0, 120.0, 80.0, 50.0, "C")
+  let e1 = add_edge(sc, 1, 2, "")
+  let e2 = add_edge(sc, 1, 3, "")
+  let r1 = route_edge(sc, e1)
+  let r2 = route_edge(sc, e2)
+  let a1 : Array[(Double, Double, Double, Double)] = []
+  for i = 0; i + 1 < r1.length(); i = i + 1 {
+    a1.push((r1[i].0, r1[i].1, r1[i + 1].0, r1[i + 1].1))
+  }
+  let a2 : Array[(Double, Double, Double, Double)] = []
+  for i = 0; i + 1 < r2.length(); i = i + 1 {
+    a2.push((r2[i].0, r2[i].1, r2[i + 1].0, r2[i + 1].1))
+  }
+  assert_true(r1.length() >= 2)
+  assert_true(r2.length() >= 2)
+  assert_true(path_congestion(r1, a2) == 0.0)
+  assert_true(path_congestion(r2, a1) == 0.0)
+  assert_true(absd(r1[1].1 - 25.0) > 1.0)
+  assert_true(absd(r2[1].1 - 25.0) > 1.0)
+}

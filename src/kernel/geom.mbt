@@ -476,6 +476,114 @@ fn route_with_midpoints(vals : Array[Double]) -> Array[Double] {
 }
 
 ///|
+/// Congestion penalty between two axis-aligned routed segments. Overlapping
+/// collinear runs are penalized most (plus a length-proportional term), and
+/// proper perpendicular crossings are penalized so multi-edge routes spread
+/// apart instead of sharing trunks.
+fn seg_congestion_pair(
+  ax : Double,
+  ay : Double,
+  bx : Double,
+  by : Double,
+  cx : Double,
+  cy : Double,
+  dx : Double,
+  dy : Double,
+) -> Double {
+  let ah = absd(ay - by) < 0.001
+  let av = absd(ax - bx) < 0.001
+  let ch = absd(cy - dy) < 0.001
+  let cv = absd(cx - dx) < 0.001
+  if ah && ch {
+    if absd(ay - cy) > 1.0 {
+      return 0.0
+    }
+    let lo = maxd(mind(ax, bx), mind(cx, dx))
+    let hi = mind(maxd(ax, bx), maxd(cx, dx))
+    if hi - lo > 1.0 {
+      return 80.0 + (hi - lo) * 2.0
+    }
+    return 0.0
+  }
+  if av && cv {
+    if absd(ax - cx) > 1.0 {
+      return 0.0
+    }
+    let lo = maxd(mind(ay, by), mind(cy, dy))
+    let hi = mind(maxd(ay, by), maxd(cy, dy))
+    if hi - lo > 1.0 {
+      return 80.0 + (hi - lo) * 2.0
+    }
+    return 0.0
+  }
+  if ah && cv {
+    let hlo = mind(ax, bx)
+    let hhi = maxd(ax, bx)
+    let vlo = mind(cy, dy)
+    let vhi = maxd(cy, dy)
+    if cx > hlo + 0.5 && cx < hhi - 0.5 && ay > vlo + 0.5 && ay < vhi - 0.5 {
+      return 55.0
+    }
+    return 0.0
+  }
+  if av && ch {
+    let vlo = mind(ay, by)
+    let vhi = maxd(ay, by)
+    let hlo = mind(cx, dx)
+    let hhi = maxd(cx, dx)
+    if ax > hlo + 0.5 && ax < hhi - 0.5 && cy > vlo + 0.5 && cy < vhi - 0.5 {
+      return 55.0
+    }
+    return 0.0
+  }
+  0.0
+}
+
+///|
+fn seg_congestion(
+  ax : Double,
+  ay : Double,
+  bx : Double,
+  by : Double,
+  avoid : Array[(Double, Double, Double, Double)],
+) -> Double {
+  let mut p = 0.0
+  for s in avoid {
+    p = p + seg_congestion_pair(ax, ay, bx, by, s.0, s.1, s.2, s.3)
+  }
+  p
+}
+
+///|
+fn path_congestion(
+  pts : Array[(Double, Double)],
+  avoid : Array[(Double, Double, Double, Double)],
+) -> Double {
+  if avoid.length() == 0 {
+    return 0.0
+  }
+  let mut p = 0.0
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    let a = pts[i]
+    let b = pts[i + 1]
+    p = p + seg_congestion(a.0, a.1, b.0, b.1, avoid)
+  }
+  p
+}
+
+///|
+fn path_length(pts : Array[(Double, Double)]) -> Double {
+  let mut total = 0.0
+  for i = 0; i + 1 < pts.length(); i = i + 1 {
+    total = total +
+      absd(pts[i + 1].0 - pts[i].0) +
+      absd(pts[i + 1].1 - pts[i].1)
+  }
+  total
+}
+
+///|
+/// Relax one grid edge in the Dijkstra search (cost = length + bend penalty).///|
 /// Relax one grid edge in the Dijkstra search (cost = length + bend penalty).
 fn grid_relax(
   cur : Int32,
@@ -542,10 +650,11 @@ fn compress_ortho(pts : Array[(Double, Double)]) -> Array[(Double, Double)] {
 ///|
 /// Sparse orthogonal grid search over obstacle boundaries + terminal ports.
 /// Returns None when there are too many obstacles/lines or no path exists.
-fn route_on_grid(
+fn route_on_grid_with(
   scene : Scene,
   a : Shape,
   b : Shape,
+  avoid : Array[(Double, Double, Double, Double)],
 ) -> Array[(Double, Double)]? {
   let obstacles : Array[Shape] = []
   for s in scene.shapes {
@@ -670,7 +779,7 @@ fn route_on_grid(
           dir,
           node - 1,
           0,
-          px - gx[ix - 1],
+          px - gx[ix - 1] + seg_congestion(px, py, gx[ix - 1], py, avoid),
           dist,
           prev,
           visited,
@@ -687,7 +796,7 @@ fn route_on_grid(
           dir,
           node + 1,
           0,
-          gx[ix + 1] - px,
+          gx[ix + 1] - px + seg_congestion(px, py, gx[ix + 1], py, avoid),
           dist,
           prev,
           visited,
@@ -704,7 +813,7 @@ fn route_on_grid(
           dir,
           node - nx,
           1,
-          py - gy[iy - 1],
+          py - gy[iy - 1] + seg_congestion(px, py, px, gy[iy - 1], avoid),
           dist,
           prev,
           visited,
@@ -721,7 +830,7 @@ fn route_on_grid(
           dir,
           node + nx,
           1,
-          gy[iy + 1] - py,
+          gy[iy + 1] - py + seg_congestion(px, py, px, gy[iy + 1], avoid),
           dist,
           prev,
           visited,
@@ -765,15 +874,29 @@ fn route_on_grid(
 ///    preferring the closer one but falling back to the other if the preferred
 ///    corridor hits another shape;
 /// 3. a sparse orthogonal grid search (obstacle boundaries + terminal ports,
-///    Dijkstra with length + bend cost) when both simple corridors are blocked;
+///    Dijkstra with length + bend + congestion cost) when the simple corridors
+///    are blocked or crowded;
 /// 4. the plain route (accept the crossing rather than lose the edge).
 pub fn route_avoiding(
   scene : Scene,
   a : Shape,
   b : Shape,
 ) -> Array[(Double, Double)] {
+  let avoid : Array[(Double, Double, Double, Double)] = []
+  route_avoiding_with(scene, a, b, avoid)
+}
+
+///|
+/// Congestion-aware obstacle routing. `avoid` holds axis-aligned segments from
+/// other edges; overlapping trunks and crossings add a cost so parallel routes
+/// spread apart, bounded by the same grid search limits as obstacle routing.
+fn route_avoiding_with(
+  scene : Scene,
+  a : Shape,
+  b : Shape,
+  avoid : Array[(Double, Double, Double, Double)],
+) -> Array[(Double, Double)] {
   let base = route(a, b)
-  // Collect obstacles that actually block the base path.
   let blockers : Array[Shape] = []
   for s in scene.shapes {
     if s.id == a.id || s.id == b.id {
@@ -783,16 +906,27 @@ pub fn route_avoiding(
       blockers.push(s)
     }
   }
-  if blockers.length() == 0 {
+  let base_pen = path_congestion(base, avoid)
+  if blockers.length() == 0 && base_pen <= 0.0 {
     return base
   }
   let acx = center_x(a)
   let bcx = center_x(b)
   let horizontal = absd(bcx - acx) >= absd(center_y(b) - center_y(a))
   let mut fallback : Array[(Double, Double)] = base
+  let mut best : Array[(Double, Double)] = base
+  let mut best_cost = 999999999999.0
+  let mut best_pen = 999999999999.0
+  let mut has_best = false
+  if blockers.length() == 0 {
+    best = base
+    best_cost = path_length(base) + base_pen
+    best_pen = base_pen
+    has_best = true
+  }
   if horizontal {
-    let mut top = a.y
-    let mut bottom = a.y + a.h
+    let mut top = mind(a.y, b.y)
+    let mut bottom = maxd(a.y + a.h, b.y + b.h)
     for s in blockers {
       top = mind(top, s.y)
       bottom = maxd(bottom, s.y + s.h)
@@ -816,15 +950,21 @@ pub fn route_avoiding(
     let first = if prefer_above { p_above } else { p_below }
     let second = if prefer_above { p_below } else { p_above }
     fallback = first
-    if path_clear(scene, first, a, b) {
-      return first
-    }
-    if path_clear(scene, second, a, b) {
-      return second
+    for cand in [first, second] {
+      if path_clear(scene, cand, a, b) {
+        let pen = path_congestion(cand, avoid)
+        let cost = path_length(cand) + pen
+        if !has_best || cost + 0.001 < best_cost {
+          best = cand
+          best_cost = cost
+          best_pen = pen
+          has_best = true
+        }
+      }
     }
   } else {
-    let mut left = a.x
-    let mut right = a.x + a.w
+    let mut left = mind(a.x, b.x)
+    let mut right = maxd(a.x + a.w, b.x + b.w)
     for s in blockers {
       left = mind(left, s.x)
       right = maxd(right, s.x + s.w)
@@ -848,18 +988,80 @@ pub fn route_avoiding(
     let first = if use_left { p_left } else { p_right }
     let second = if use_left { p_right } else { p_left }
     fallback = first
-    if path_clear(scene, first, a, b) {
-      return first
-    }
-    if path_clear(scene, second, a, b) {
-      return second
+    for cand in [first, second] {
+      if path_clear(scene, cand, a, b) {
+        let pen = path_congestion(cand, avoid)
+        let cost = path_length(cand) + pen
+        if !has_best || cost + 0.001 < best_cost {
+          best = cand
+          best_cost = cost
+          best_pen = pen
+          has_best = true
+        }
+      }
     }
   }
-  match route_on_grid(scene, a, b) {
-    Some(pts) => return pts
+  if has_best && best_pen <= 0.0 {
+    return best
+  }
+  match route_on_grid_with(scene, a, b, avoid) {
+    Some(pts) => {
+      let pen = path_congestion(pts, avoid)
+      let cost = path_length(pts) + pen
+      if !has_best || cost + 0.001 < best_cost {
+        return pts
+      }
+    }
     None => ()
   }
+  if has_best {
+    return best
+  }
   fallback
+}
+
+///|
+/// Segments of the other edges in the scene, used as congestion context when
+/// routing one edge. Bounded to 48 edges / 256 segments for deterministic cost.
+fn edge_avoid_segments(
+  scene : Scene,
+  edge : Edge,
+) -> Array[(Double, Double, Double, Double)] {
+  let segs : Array[(Double, Double, Double, Double)] = []
+  let mut used = 0
+  for e in scene.edges {
+    if used >= 48 || segs.length() >= 256 {
+      break
+    }
+    if e.id == edge.id {
+      continue
+    }
+    if (e.from == edge.from && e.to == edge.to) ||
+      (e.from == edge.to && e.to == edge.from) {
+      continue
+    }
+    match (find_shape(scene, e.from), find_shape(scene, e.to)) {
+      (Some(ea), Some(eb)) => {
+        let pts = if e.via.length() > 0 {
+          route_via(ea, eb, e.via, e.from_port, e.to_port)
+        } else if e.from_port.length() > 0 || e.to_port.length() > 0 {
+          route_ports(ea, eb, e.from_port, e.to_port)
+        } else {
+          route_avoiding(scene, ea, eb)
+        }
+        for i = 0; i + 1 < pts.length(); i = i + 1 {
+          let p = pts[i]
+          let q = pts[i + 1]
+          if absd(p.0 - q.0) > 0.001 || absd(p.1 - q.1) > 0.001 {
+            segs.push((p.0, p.1, q.0, q.1))
+          }
+        }
+        used = used + 1
+      }
+      _ => ()
+    }
+  }
+  segs
 }
 
 ///|
@@ -1206,7 +1408,8 @@ pub fn route_edge(scene : Scene, edge : Edge) -> Array[(Double, Double)] {
         // orthogonal waypoints; derive the border endpoints from the ports /
         // obstacle route first so the curve still attaches cleanly.
         let base = if edge.from_port.length() == 0 && edge.to_port.length() == 0 {
-          route_avoiding(scene, a, b)
+          let avoid = edge_avoid_segments(scene, edge)
+          route_avoiding_with(scene, a, b, avoid)
         } else {
           route_ports(a, b, edge.from_port, edge.to_port)
         }
@@ -1223,7 +1426,8 @@ pub fn route_edge(scene : Scene, edge : Edge) -> Array[(Double, Double)] {
         return route_via(a, b, edge.via, edge.from_port, edge.to_port)
       }
       let base = if edge.from_port.length() == 0 && edge.to_port.length() == 0 {
-        route_avoiding(scene, a, b)
+        let avoid = edge_avoid_segments(scene, edge)
+        route_avoiding_with(scene, a, b, avoid)
       } else {
         route_ports(a, b, edge.from_port, edge.to_port)
       }

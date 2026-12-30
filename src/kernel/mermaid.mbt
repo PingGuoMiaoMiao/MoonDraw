@@ -483,6 +483,15 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   if first.has_prefix("pie") {
     return parse_pie_diagram(src)
   }
+  if first.has_prefix("timeline") {
+    return parse_timeline_diagram(src)
+  }
+  if first.has_prefix("mindmap") {
+    return parse_mindmap_diagram(src)
+  }
+  if first.has_prefix("quadrantchart") {
+    return parse_quadrant_diagram(src)
+  }
   let nodes : Array[ParsedNode] = []
   let edges : Array[ParsedEdge] = []
   let warnings : Array[String] = []
