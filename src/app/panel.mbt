@@ -25,6 +25,14 @@ pub fn selection_panel_json() -> String {
           }
           b.write_string(",\"arrow\":\"")
           b.write_string(arrow)
+          b.write_string("\",\"width\":")
+          b.write_string(@k.edge_width(e).to_string())
+          b.write_string(",\"routing\":\"")
+          b.write_string(@k.edge_routing(e))
+          b.write_string("\",\"fromPort\":\"")
+          b.write_string(e.from_port)
+          b.write_string("\",\"toPort\":\"")
+          b.write_string(e.to_port)
           b.write_string("\",\"count\":1}")
           return b.to_string()
         }
@@ -207,6 +215,17 @@ pub fn ui_set_edge_style(field : String, value : String) -> Unit {
           }
         "stroke" => if value.length() > 0 { e.set_stroke(value) }
         "label" => e.set_label(value)
+        "width" =>
+          match @k.parse_number(value) {
+            Some(w) => e.set_stroke_width(w)
+            None => ()
+          }
+        "routing" =>
+          e.set_routing(if value == "orthogonal" { "" } else { value })
+        "fromPort" =>
+          e.set_ports(if value == "auto" { "" } else { value }, e.to_port)
+        "toPort" =>
+          e.set_ports(e.from_port, if value == "auto" { "" } else { value })
         _ => ()
       }
       persist()

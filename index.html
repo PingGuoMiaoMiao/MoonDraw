@@ -229,6 +229,34 @@
                 </label>
                 <label class="chk"><input id="e-dashed" type="checkbox" /> 虚线</label>
               </div>
+              <div class="grid2" style="margin-top:8px">
+                <label>线宽 <input id="e-width" type="number" step="0.2" min="0.5" max="8" /></label>
+                <label>路径
+                  <select id="e-route" class="select">
+                    <option value="orthogonal">正交</option>
+                    <option value="straight">直线</option>
+                    <option value="curve">曲线</option>
+                  </select>
+                </label>
+              </div>
+              <label class="edge-arrow-label">起点锚点
+                <select id="e-from-port" class="select">
+                  <option value="">自动</option>
+                  <option value="top">上</option>
+                  <option value="right">右</option>
+                  <option value="bottom">下</option>
+                  <option value="left">左</option>
+                </select>
+              </label>
+              <label class="edge-arrow-label">终点锚点
+                <select id="e-to-port" class="select">
+                  <option value="">自动</option>
+                  <option value="top">上</option>
+                  <option value="right">右</option>
+                  <option value="bottom">下</option>
+                  <option value="left">左</option>
+                </select>
+              </label>
               <label class="edge-arrow-label">箭头
                 <select id="e-arrow" class="select">
                   <option value="end">终点箭头</option>
@@ -395,6 +423,10 @@
         eLabel: document.getElementById("e-label"),
         eDashed: document.getElementById("e-dashed"),
         eArrow: document.getElementById("e-arrow"),
+        eWidth: document.getElementById("e-width"),
+        eRoute: document.getElementById("e-route"),
+        eFromPort: document.getElementById("e-from-port"),
+        eToPort: document.getElementById("e-to-port"),
         eStroke: document.getElementById("e-stroke"),
         dataSec: document.getElementById("panel-data"),
         dataChart: document.getElementById("data-chart"),
@@ -450,6 +482,10 @@
           panel.eDashed.checked = !!data.dashed;
           panel.eArrow.value = data.arrow || "end";
           panel.eStroke.value = data.stroke || "#a3a3a3";
+          panel.eWidth.value = data.width || 1.6;
+          panel.eRoute.value = data.routing || "orthogonal";
+          panel.eFromPort.value = data.fromPort || "";
+          panel.eToPort.value = data.toPort || "";
         }
         if (single) {
           panel.x.value = data.x;
@@ -547,6 +583,22 @@
       panel.eArrow.addEventListener("change", () => {
         lastPanelJson = null;
         ui_set_edge_style("arrow", panel.eArrow.value);
+      });
+      panel.eWidth.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("width", panel.eWidth.value);
+      });
+      panel.eRoute.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("routing", panel.eRoute.value);
+      });
+      panel.eFromPort.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("fromPort", panel.eFromPort.value);
+      });
+      panel.eToPort.addEventListener("change", () => {
+        lastPanelJson = null;
+        ui_set_edge_style("toPort", panel.eToPort.value);
       });
       panel.eStroke.addEventListener("input", () => {
         lastPanelJson = null;

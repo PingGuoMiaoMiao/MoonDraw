@@ -69,6 +69,10 @@ pub fn copy_selection(scene : Scene, ids : Array[Int32]) -> Clipboard {
         dashed: e.dashed,
         arrow_start: e.arrow_start,
         arrow_end: e.arrow_end,
+        stroke_width: e.stroke_width,
+        routing: e.routing,
+        from_port: e.from_port,
+        to_port: e.to_port,
       })
     }
   }
@@ -134,6 +138,9 @@ pub fn paste_clipboard(
       ne.set_stroke(e.stroke)
       ne.set_dashed(e.dashed)
       ne.set_arrows(e.arrow_start, e.arrow_end)
+      ne.set_stroke_width(e.stroke_width)
+      ne.set_routing(e.routing)
+      ne.set_ports(e.from_port, e.to_port)
       for p in e.via {
         ne.via.push((p.0 + dx, p.1 + dy))
       }

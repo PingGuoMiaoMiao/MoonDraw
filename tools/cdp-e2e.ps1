@@ -875,6 +875,12 @@ try {
   Start-Sleep -Milliseconds 300
   $xe2 = (Doc).edges[0]
   Assert 'X7 拖动端点重连连线' ($xe2.from -eq 3 -and $xe2.to -eq 2) "from=$($xe2.from) to=$($xe2.to)"
+  Js '(function(){const r=document.getElementById("e-route"); r.value="curve"; r.dispatchEvent(new Event("change")); const w=document.getElementById("e-width"); w.value="3"; w.dispatchEvent(new Event("change")); const fp=document.getElementById("e-from-port"); fp.value="right"; fp.dispatchEvent(new Event("change")); const tp=document.getElementById("e-to-port"); tp.value="left"; tp.dispatchEvent(new Event("change"));})()' | Out-Null
+  Start-Sleep -Milliseconds 500
+  $xe3 = (Doc).edges[0]
+  Assert 'X7b 面板改曲线/线宽/端口锚点' ($xe3.routing -eq 'curve' -and [double]$xe3.strokeWidth -eq 3 -and $xe3.fromPort -eq 'right' -and $xe3.toPort -eq 'left') "routing=$($xe3.routing) width=$($xe3.strokeWidth) from=$($xe3.fromPort) to=$($xe3.toPort)"
+  $ep2 = (Js 'ui_selection_panel()') | ConvertFrom-Json
+  Assert 'X7c 面板回显路由与锚点' ($ep2.routing -eq 'curve' -and $ep2.fromPort -eq 'right' -and $ep2.toPort -eq 'left' -and [double]$ep2.width -eq 3) "routing=$($ep2.routing) from=$($ep2.fromPort) to=$($ep2.toPort) width=$($ep2.width)"
 
   Js 'document.querySelector("[data-action=present]").click()' | Out-Null
   Start-Sleep -Milliseconds 300

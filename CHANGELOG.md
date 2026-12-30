@@ -2,6 +2,14 @@
 
 按版本倒序，只记对使用者可见的变更。所有版本已发布到 mooncakes（`PingGuoMiaoMiao/moondraw`）。
 
+## 0.20.0 — 2026-12
+
+- **连线路由增强**：`Edge` 新增 `strokeWidth` / `routing`（正交 / 直线 / 曲线）/ `fromPort` / `toPort`（自动或上右下左锚点），属性面板可调；SVG / Canvas / PDF（含压缩）/ draw.io / 剪贴板 / JSON 全链路；Mermaid 支持 `-.->` / `==>` / `---` 运算符与 `linkStyle` 的 `stroke-width`；draw.io 导出 `curved` / `edgeStyle=none` / `exitX`… / `strokeWidth`。
+- **PDF 增强**：内容流改为 ASCII85 + FlateDecode 压缩；PNG 解码完整支持灰度/RGB/RGBA/调色板与 1/2/4/8/16-bit（非隔行），RGBA 生成 SMask，所有图片以 FlateDecode 图像 XObject 嵌入；JSON/drawio 图片导出/导入同步（draw.io 用 `shape=image` + 转义 data URI）。
+- **编辑体验**：基础触摸/触控笔事件映射（单指拖拽/绘制）；属性面板连线线条/路由/锚点控件；e2e 增至 132 断言。
+- **Tauri 壳构建**：修复 `frontendDist` 相对路径（`../../../dist`），补充 `icons/icon.ico`，`Cargo.lock` 固定兼容 rustc 1.95 的 `cargo-platform 0.3.3`，release profile 关闭 fat LTO；通过 rsproxy 镜像拉取依赖并成功 `cargo build --release`（`moondraw-shell.exe` 42.4 MB，启动后进程存活）；安装包打包未做（缺 npm/@tauri-apps/cli）。
+- 文档：更新功能对照表、格式文档、README 与内核 README；新增 `docs/bench.md` 已在前一版加入。
+
 ## 0.19.0 — 2026-12
 
 - **图形与图库**：新增 `Triangle` / `Star` 图元（JSON/SVG/Canvas/PDF/drawio 全链路 + 命中测试）；左侧工具轨按「基础 / 流程 / 扩展 / 操作」分类图库，三角/星形工具按钮与快捷键 G/S；Canvas 补齐圆形/平行四边形/六边形/文档/圆柱的绘制。

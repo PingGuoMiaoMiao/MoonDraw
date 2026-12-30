@@ -72,21 +72,38 @@ pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
     if pts.length() >= 2 {
       let ec = @k.edge_color(e)
       ffi_set_stroke(ctx, ec)
-      ffi_set_line_width(ctx, 1.6)
+      ffi_set_line_width(ctx, @k.edge_width(e))
       ffi_set_dash(ctx, e.dashed)
-      ffi_begin_path(ctx)
-      let mut first = true
-      for p in pts {
-        let x = @k.sx(v, p.0)
-        let y = @k.sy(v, p.1)
-        if first {
-          ffi_move_to(ctx, x, y)
-          first = false
-        } else {
-          ffi_line_to(ctx, x, y)
+      if @k.edge_routing(e) == "curve" {
+        let last_pt = pts[pts.length() - 1]
+        let (c1, c2) = @k.edge_bezier_controls(pts[0], last_pt)
+        ffi_begin_path(ctx)
+        ffi_move_to(ctx, @k.sx(v, pts[0].0), @k.sy(v, pts[0].1))
+        ffi_bezier_to(
+          ctx,
+          @k.sx(v, c1.0),
+          @k.sy(v, c1.1),
+          @k.sx(v, c2.0),
+          @k.sy(v, c2.1),
+          @k.sx(v, last_pt.0),
+          @k.sy(v, last_pt.1),
+        )
+        ffi_stroke(ctx)
+      } else {
+        ffi_begin_path(ctx)
+        let mut first = true
+        for p in pts {
+          let x = @k.sx(v, p.0)
+          let y = @k.sy(v, p.1)
+          if first {
+            ffi_move_to(ctx, x, y)
+            first = false
+          } else {
+            ffi_line_to(ctx, x, y)
+          }
         }
+        ffi_stroke(ctx)
       }
-      ffi_stroke(ctx)
       ffi_set_dash(ctx, false)
       let last = pts[pts.length() - 1]
       let prev = pts[pts.length() - 2]
@@ -110,7 +127,9 @@ pub fn draw_edges(ctx : Ctx, v : @k.View, scene : @k.Scene) -> Unit {
         )
       }
       if e.label.length() > 0 {
-        let (mx, my) = if e.via.length() > 0 || pts.length() < 3 {
+        let (mx, my) = if e.via.length() > 0 ||
+          @k.edge_routing(e) != "orthogonal" ||
+          pts.length() < 3 {
           @k.path_midpoint(pts)
         } else {
           let mid = pts[1]

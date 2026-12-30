@@ -53,9 +53,12 @@ test "drawio export/import round-trips shapes, styles, edges and via" {
   assert_true(xml.contains("value=\"开始 &amp; &lt;go&gt;\""))
   assert_true(xml.contains("fillColor=#ffeeee"))
   assert_true(xml.contains("<Array as=\"points\">"))
-  assert_false(xml.contains("n3")) // image shape is skipped
+  assert_true(xml.contains("shape=image"))
+  assert_true(xml.contains("data:image/png%3Bbase64,AAAA"))
   let back = parse_drawio(xml)
-  assert_eq(back.shapes.length(), 2)
+  assert_eq(back.shapes.length(), 3)
+  assert_eq(kind_name(back.shapes[2].kind), "image")
+  assert_eq(back.shapes[2].text, "data:image/png;base64,AAAA")
   assert_eq(back.shapes[0].text, "开始 & <go>")
   assert_eq(kind_name(back.shapes[0].kind), "round")
   assert_eq(back.shapes[0].fill, "#ffeeee")
@@ -101,7 +104,8 @@ test "pdf export is a structurally valid single-page document" {
   assert_true(pdf.contains("/MediaBox [0 0 "))
   assert_true(pdf.contains("/BaseFont /STSong-Light"))
   // UTF-16BE hex for 开始 (U+5F00 U+59CB).
-  assert_true(pdf.contains("5F0059CB"))
+  assert_true(pdf.contains("/Filter [/ASCII85Decode /FlateDecode]"))
+  assert_true(pdf_test_content(pdf).contains("5F0059CB"))
   // The xref offset in startxref points at the xref table.
   match pdf.find("startxref\n") {
     Some(i) => {

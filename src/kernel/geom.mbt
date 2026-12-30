@@ -859,15 +859,122 @@ fn port_toward(s : Shape, tx : Double, ty : Double) -> (Double, Double) {
 }
 
 ///|
+/// Fixed border anchor for a named side, or automatic side facing `(tx, ty)`.
+fn port_point(
+  s : Shape,
+  port : String,
+  tx : Double,
+  ty : Double,
+) -> (Double, Double) {
+  match port {
+    "top" => (center_x(s), s.y)
+    "right" => (s.x + s.w, center_y(s))
+    "bottom" => (center_x(s), s.y + s.h)
+    "left" => (s.x, center_y(s))
+    _ => port_toward(s, tx, ty)
+  }
+}
+
+///|
+/// Orthogonal route between two shapes honoring named endpoint anchors.
+fn route_ports(
+  a : Shape,
+  b : Shape,
+  from_port : String,
+  to_port : String,
+) -> Array[(Double, Double)] {
+  let dx = center_x(b) - center_x(a)
+  let dy = center_y(b) - center_y(a)
+  let auto_h = absd(dx) >= absd(dy)
+  let start = port_point(a, from_port, center_x(b), center_y(b))
+  let end = port_point(b, to_port, center_x(a), center_y(a))
+  let sh = if from_port == "left" || from_port == "right" {
+    true
+  } else if from_port == "top" || from_port == "bottom" {
+    false
+  } else {
+    auto_h
+  }
+  let eh = if to_port == "left" || to_port == "right" {
+    true
+  } else if to_port == "top" || to_port == "bottom" {
+    false
+  } else {
+    auto_h
+  }
+  let raw : Array[(Double, Double)] = []
+  raw.push(start)
+  if sh && eh {
+    let mx = (start.0 + end.0) * 0.5
+    raw.push((mx, start.1))
+    raw.push((mx, end.1))
+  } else if !sh && !eh {
+    let my = (start.1 + end.1) * 0.5
+    raw.push((start.0, my))
+    raw.push((end.0, my))
+  } else if sh {
+    raw.push((end.0, start.1))
+  } else {
+    raw.push((start.0, end.1))
+  }
+  raw.push(end)
+  compress_ortho(raw)
+}
+
+///|
+/// Control points for a smooth cubic curve between two points.
+pub fn edge_bezier_controls(
+  first : (Double, Double),
+  last : (Double, Double),
+) -> ((Double, Double), (Double, Double)) {
+  let dx = last.0 - first.0
+  let dy = last.1 - first.1
+  if absd(dx) >= absd(dy) {
+    ((first.0 + dx * 0.5, first.1), (last.0 - dx * 0.5, last.1))
+  } else {
+    ((first.0, first.1 + dy * 0.5), (last.0, last.1 - dy * 0.5))
+  }
+}
+
+///|
+/// Sample a cubic curve into a polyline (used by hit testing and PDF/arrows).
+pub fn edge_curve_points(
+  first : (Double, Double),
+  last : (Double, Double),
+) -> Array[(Double, Double)] {
+  let (c1, c2) = edge_bezier_controls(first, last)
+  let pts : Array[(Double, Double)] = []
+  let steps = 16
+  let mut i = 0
+  while i <= steps {
+    let t = i.to_double() / steps.to_double()
+    let u = 1.0 - t
+    let x = u * u * u * first.0 +
+      3.0 * u * u * t * c1.0 +
+      3.0 * u * t * t * c2.0 +
+      t * t * t * last.0
+    let y = u * u * u * first.1 +
+      3.0 * u * u * t * c1.1 +
+      3.0 * u * t * t * c2.1 +
+      t * t * t * last.1
+    pts.push((x, y))
+    i = i + 1
+  }
+  pts
+}
+
+///|
 /// Orthogonal polyline through explicit waypoints (border -> via... -> border).
 fn route_via(
   a : Shape,
   b : Shape,
   via : Array[(Double, Double)],
+  from_port : String,
+  to_port : String,
 ) -> Array[(Double, Double)] {
-  let start = port_toward(a, via[0].0, via[0].1)
+  let start = port_point(a, from_port, via[0].0, via[0].1)
   let last = via[via.length() - 1]
-  let goal = port_toward(b, last.0, last.1)
+  let goal = port_point(b, to_port, last.0, last.1)
   let points : Array[(Double, Double)] = []
   points.push(start)
   for p in via {
@@ -907,56 +1014,91 @@ fn route_via(
 /// Route one edge: explicit waypoints if present, else obstacle-aware routing
 /// with parallel edges (same unordered node pair, including reversed) fanned
 /// out along the terminal border so they do not overlap.
+fn fan_edge(
+  scene : Scene,
+  edge : Edge,
+  a : Shape,
+  b : Shape,
+  base : Array[(Double, Double)],
+) -> Array[(Double, Double)] {
+  let peers : Array[Edge] = []
+  for e in scene.edges {
+    if (e.from == edge.from && e.to == edge.to) ||
+      (e.from == edge.to && e.to == edge.from) {
+      peers.push(e)
+    }
+  }
+  if peers.length() <= 1 {
+    return base
+  }
+  let mut index = -1
+  for i = 0; i < peers.length(); i = i + 1 {
+    if peers[i].id == edge.id {
+      index = i
+    }
+  }
+  if index < 0 || base.length() < 2 {
+    return base
+  }
+  let n = base.length()
+  let start_vertical = absd(base[0].0 - base[1].0) < 0.01
+  let end_vertical = absd(base[n - 2].0 - base[n - 1].0) < 0.01
+  if start_vertical != end_vertical {
+    return base
+  }
+  let dim = if start_vertical { mind(a.w, b.w) } else { mind(a.h, b.h) }
+  let allowed = maxd(dim * 0.32 - 2.0, 0.0)
+  let count = peers.length()
+  let span = if count > 1 { (count - 1).to_double() } else { 1.0 }
+  let step = mind(12.0, allowed * 2.0 / span)
+  let off = (index.to_double() - (count - 1).to_double() * 0.5) * step
+  if absd(off) < 0.01 {
+    return base
+  }
+  let out : Array[(Double, Double)] = []
+  for p in base {
+    if start_vertical {
+      out.push((p.0 + off, p.1))
+    } else {
+      out.push((p.0, p.1 + off))
+    }
+  }
+  out
+}
+
+///|
+/// Route one edge: explicit waypoints if present, else obstacle-aware routing
+/// with parallel edges (same unordered node pair, including reversed) fanned
+/// out along the terminal border so they do not overlap. Port anchors and
+/// straight/curved routing are applied on top of the orthogonal base path.
 pub fn route_edge(scene : Scene, edge : Edge) -> Array[(Double, Double)] {
   match (find_shape(scene, edge.from), find_shape(scene, edge.to)) {
     (Some(a), Some(b)) => {
       if edge.via.length() > 0 {
-        return route_via(a, b, edge.via)
+        return route_via(a, b, edge.via, edge.from_port, edge.to_port)
       }
-      let base = route_avoiding(scene, a, b)
-      let peers : Array[Edge] = []
-      for e in scene.edges {
-        if (e.from == edge.from && e.to == edge.to) ||
-          (e.from == edge.to && e.to == edge.from) {
-          peers.push(e)
-        }
+      let base = if edge.from_port.length() == 0 && edge.to_port.length() == 0 {
+        route_avoiding(scene, a, b)
+      } else {
+        route_ports(a, b, edge.from_port, edge.to_port)
       }
-      if peers.length() <= 1 {
-        return base
-      }
-      let mut index = -1
-      for i = 0; i < peers.length(); i = i + 1 {
-        if peers[i].id == edge.id {
-          index = i
-        }
-      }
-      if index < 0 || base.length() < 2 {
-        return base
-      }
-      let n = base.length()
-      let start_vertical = absd(base[0].0 - base[1].0) < 0.01
-      let end_vertical = absd(base[n - 2].0 - base[n - 1].0) < 0.01
-      if start_vertical != end_vertical {
-        return base
-      }
-      let dim = if start_vertical { mind(a.w, b.w) } else { mind(a.h, b.h) }
-      let allowed = maxd(dim * 0.32 - 2.0, 0.0)
-      let count = peers.length()
-      let span = if count > 1 { (count - 1).to_double() } else { 1.0 }
-      let step = mind(12.0, allowed * 2.0 / span)
-      let off = (index.to_double() - (count - 1).to_double() * 0.5) * step
-      if absd(off) < 0.01 {
-        return base
-      }
-      let out : Array[(Double, Double)] = []
-      for p in base {
-        if start_vertical {
-          out.push((p.0 + off, p.1))
+      let routed = fan_edge(scene, edge, a, b, base)
+      let r = edge_routing(edge)
+      if r == "straight" {
+        if routed.length() < 2 {
+          routed
         } else {
-          out.push((p.0, p.1 + off))
+          [routed[0], routed[routed.length() - 1]]
         }
+      } else if r == "curve" {
+        if routed.length() < 2 {
+          routed
+        } else {
+          edge_curve_points(routed[0], routed[routed.length() - 1])
+        }
+      } else {
+        routed
       }
-      out
     }
     _ => []
   }

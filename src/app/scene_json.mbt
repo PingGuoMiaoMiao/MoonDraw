@@ -94,6 +94,27 @@ pub fn scene_from_json(root : JsValue) -> @k.Scene {
       ffi_num(arrow_end_v) != 0.0
     }
     e.set_arrows(arrow_start, arrow_end)
+    let sw_v = ffi_get(o, "strokeWidth")
+    if !ffi_is_null(sw_v) {
+      let sw = ffi_num(sw_v)
+      if is_finite(sw) && sw > 0.0 {
+        e.set_stroke_width(sw)
+      }
+    }
+    let routing_v = ffi_get(o, "routing")
+    if !ffi_is_null(routing_v) {
+      let routing = ffi_str(routing_v)
+      if routing.length() > 0 {
+        e.set_routing(routing)
+      }
+    }
+    let fp_v = ffi_get(o, "fromPort")
+    let tp_v = ffi_get(o, "toPort")
+    let fp = if ffi_is_null(fp_v) { "" } else { ffi_str(fp_v) }
+    let tp = if ffi_is_null(tp_v) { "" } else { ffi_str(tp_v) }
+    if fp.length() > 0 || tp.length() > 0 {
+      e.set_ports(fp, tp)
+    }
     if id > max_id {
       max_id = id
     }

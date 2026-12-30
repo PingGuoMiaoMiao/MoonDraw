@@ -81,6 +81,10 @@ pub fn add_edge(
     dashed: false,
     arrow_start: false,
     arrow_end: true,
+    stroke_width: 0.0,
+    routing: "",
+    from_port: "",
+    to_port: "",
   }
   scene.next_id = scene.next_id + 1
   scene.edges.push(e)
@@ -94,6 +98,26 @@ pub fn edge_color(e : Edge) -> String {
     e.stroke
   } else {
     "#a3a3a3"
+  }
+}
+
+///|
+/// Effective connector line width (default 1.6).
+pub fn edge_width(e : Edge) -> Double {
+  if e.stroke_width > 0.0 {
+    e.stroke_width
+  } else {
+    1.6
+  }
+}
+
+///|
+/// Effective routing style: orthogonal unless set to straight/curve.
+pub fn edge_routing(e : Edge) -> String {
+  if e.routing.length() > 0 {
+    e.routing
+  } else {
+    "orthogonal"
   }
 }
 
@@ -355,6 +379,25 @@ pub fn scene_to_json(scene : Scene) -> String {
     }
     if !e.arrow_end {
       b.write_string(",\"arrowEnd\":false")
+    }
+    if e.stroke_width > 0.0 && e.stroke_width == e.stroke_width {
+      b.write_string(",\"strokeWidth\":")
+      b.write_string(e.stroke_width.to_string())
+    }
+    if e.routing.length() > 0 {
+      b.write_string(",\"routing\":\"")
+      b.write_string(json_escape(e.routing))
+      b.write_string("\"")
+    }
+    if e.from_port.length() > 0 {
+      b.write_string(",\"fromPort\":\"")
+      b.write_string(json_escape(e.from_port))
+      b.write_string("\"")
+    }
+    if e.to_port.length() > 0 {
+      b.write_string(",\"toPort\":\"")
+      b.write_string(json_escape(e.to_port))
+      b.write_string("\"")
     }
     b.write_string("}")
   }
@@ -727,6 +770,19 @@ pub fn scene_from_json_val(root : JVal) -> Scene {
           jbool(jobj_get(ev, "arrowStart"), false),
           jbool(jobj_get(ev, "arrowEnd"), true),
         )
+        let esw = jnum(jobj_get(ev, "strokeWidth"))
+        if esw > 0.0 && esw == esw {
+          e.set_stroke_width(esw)
+        }
+        let erouting = jstr(jobj_get(ev, "routing"))
+        if erouting.length() > 0 {
+          e.set_routing(erouting)
+        }
+        let efp = jstr(jobj_get(ev, "fromPort"))
+        let etp = jstr(jobj_get(ev, "toPort"))
+        if efp.length() > 0 || etp.length() > 0 {
+          e.set_ports(efp, etp)
+        }
         if id > max_id {
           max_id = id
         }

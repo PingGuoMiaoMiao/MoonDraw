@@ -94,11 +94,14 @@
 | `dashed` | bool | **是** | 是否虚线；缺省 `false` |
 | `arrowStart` | bool | **是** | 起点是否画箭头；缺省 `false` |
 | `arrowEnd` | bool | **是** | 终点是否画箭头；缺省 `true` |
+| `strokeWidth` | number | **是** | 线宽；缺省 `1.6` |
+| `routing` | string | **是** | 路由：`orthogonal`（缺省）/ `straight` / `curve` |
+| `fromPort` `toPort` | string | **是** | 固定锚点：`top` / `right` / `bottom` / `left`；缺省自动侧 |
 
 ## 兼容性约定
 
 - **未知字段**：读取时忽略，不会报错。
-- **缺失的可选字段**：取默认值（Shape 的 `group`=0、`data`=[]、`start`/`end`=0；Edge 的 `via`=[]、`stroke`=""、`dashed`=false、`arrowStart`=false、`arrowEnd`=true）。
+- **缺失的可选字段**：取默认值（Shape 的 `group`=0、`data`=[]、`start`/`end`=0；Edge 的 `via`=[]、`stroke`=""、`dashed`=false、`arrowStart`=false、`arrowEnd`=true、`strokeWidth`=1.6、`routing`=orthogonal、`fromPort`/`toPort` 自动）。
 - **NaN / Infinity**：写入时跳过，读取时视为缺失。这是为了处理「字段不存在 → `Number(undefined)` → NaN」的情况。
 - **版本**：当前格式没有显式版本号。字段只增不减；破坏性变更会改用新的存储键名。
 

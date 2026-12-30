@@ -40,6 +40,8 @@ pub struct ParsedEdge {
   label : String
   mut stroke : String
   mut dashed : Bool
+  mut stroke_width : Double
+  arrow_end : Bool
 }
 
 ///|
@@ -85,6 +87,7 @@ priv struct Seg {
 priv struct LinkSplit {
   tokens : Array[String]
   labels : Array[String]
+  ops : Array[String]
 }
 
 ///|
@@ -187,11 +190,13 @@ fn split_links(line : String) -> LinkSplit {
   let segs = tokenize_line(line)
   let tokens : Array[String] = []
   let labels : Array[String] = []
+  let ops : Array[String] = []
   let mut pending = ""
+  let mut last_op = ""
   for idx = 0; idx < segs.length(); idx = idx + 1 {
     let seg = segs[idx]
     match seg.kind {
-      SegOp => ()
+      SegOp => last_op = seg.text
       SegLabel => pending = seg.text
       SegNode => {
         // `A -- text --> B`: a node sandwiched between two operators is a label,
@@ -213,13 +218,14 @@ fn split_links(line : String) -> LinkSplit {
           tokens.push(seg.text)
         } else {
           labels.push(pending)
+          ops.push(last_op)
           pending = ""
           tokens.push(seg.text)
         }
       }
     }
   }
-  LinkSplit::{ tokens, labels, }
+  LinkSplit::{ tokens, labels, ops, }
 }
 
 ///|
@@ -447,7 +453,7 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
   let class_defs : Array[(String, String, String)] = []
   let class_assign : Array[(String, String)] = []
   let direct_styles : Array[(String, String, String)] = []
-  let link_styles : Array[(Int32, String, Bool)] = []
+  let link_styles : Array[(Int32, String, Bool, Double)] = []
   let group_stack : Array[Int32] = []
   let mut next_group = 1
   for raw in src.split("\n") {
@@ -538,11 +544,20 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
       let (idx_text, props) = split_first_word(line[10:].trim().to_owned())
       let idx = parse_nonneg_int(idx_text)
       if idx >= 0 {
+        let width_text = style_prop(props, "stroke-width")
+          .replace_all(old="px", new="")
+          .trim()
+          .to_owned()
+        let sw = match parse_number(width_text) {
+          Some(w) => if w > 0.0 { w } else { 0.0 }
+          None => 0.0
+        }
         link_styles.push(
           (
             idx,
             style_prop(props, "stroke"),
             style_prop(props, "stroke-dasharray").length() > 0,
+            sw,
           ),
         )
       }
@@ -604,12 +619,18 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
         } else {
           ""
         }
+        let op = if i - 1 < parts.ops.length() { parts.ops[i - 1] } else { "" }
+        let dashed = op.contains(".")
+        let width = if op.contains("=") { 2.4 } else { 0.0 }
+        let arrow_end = op.contains(">")
         edges.push(ParsedEdge::{
           from: prev_key,
           to: key,
           label: unquote(label),
           stroke: "",
-          dashed: false,
+          dashed,
+          stroke_width: width,
+          arrow_end,
         })
       }
       prev_key = key
@@ -624,6 +645,9 @@ pub fn parse_mermaid(src : String) -> MermaidDoc {
       }
       if ls.2 {
         e.dashed = true
+      }
+      if ls.3 > 0.0 {
+        e.stroke_width = ls.3
       }
     }
   }

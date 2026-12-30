@@ -135,6 +135,18 @@ extern "js" fn ffi_line_to(ctx : Ctx, x : Double, y : Double) -> Unit =
   #| (ctx, x, y) => ctx.lineTo(x, y)
 
 ///|
+extern "js" fn ffi_bezier_to(
+  ctx : Ctx,
+  c1x : Double,
+  c1y : Double,
+  c2x : Double,
+  c2y : Double,
+  x : Double,
+  y : Double,
+) -> Unit =
+  #| (ctx, c1x, c1y, c2x, c2y, x, y) => ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x, y)
+
+///|
 extern "js" fn ffi_close_path(ctx : Ctx) -> Unit =
   #| (ctx) => ctx.closePath()
 
@@ -287,6 +299,31 @@ extern "js" fn ffi_attach(
   #|     key(e.key, e.ctrlKey || e.metaKey, e.shiftKey);
   #|   });
   #|   window.addEventListener("resize", () => resize());
+  #|   const touchPt = (e) => {
+  #|     const t = e.touches && e.touches.length ? e.touches[0] : e.changedTouches[0];
+  #|     const r = c.getBoundingClientRect();
+  #|     return [t.clientX - r.left, t.clientY - r.top];
+  #|   };
+  #|   c.addEventListener("touchstart", (e) => {
+  #|     if (!e.touches || e.touches.length !== 1) return;
+  #|     const [x, y] = touchPt(e);
+  #|     down(x, y, 0, false);
+  #|     e.preventDefault();
+  #|   }, { passive: false });
+  #|   window.addEventListener("touchmove", (e) => {
+  #|     if (!e.touches || e.touches.length !== 1) return;
+  #|     const [x, y] = touchPt(e);
+  #|     move(x, y);
+  #|     e.preventDefault();
+  #|   }, { passive: false });
+  #|   window.addEventListener("touchend", (e) => {
+  #|     const [x, y] = touchPt(e);
+  #|     up(x, y);
+  #|   }, { passive: true });
+  #|   window.addEventListener("touchcancel", (e) => {
+  #|     const [x, y] = touchPt(e);
+  #|     up(x, y);
+  #|   }, { passive: true });
   #| }
 
 ///| A real DOM textarea floats above the canvas so Chinese IME composition

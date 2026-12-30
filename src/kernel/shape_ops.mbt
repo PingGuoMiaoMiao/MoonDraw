@@ -74,6 +74,29 @@ pub fn Edge::set_arrows(self : Edge, start : Bool, end_ : Bool) -> Unit {
 }
 
 ///|
+/// Set the connector line width; 0 restores the default 1.6.
+pub fn Edge::set_stroke_width(self : Edge, width : Double) -> Unit {
+  self.stroke_width = if width < 0.0 || width != width { 0.0 } else { width }
+}
+
+///|
+/// Set the routing style (empty = orthogonal).
+pub fn Edge::set_routing(self : Edge, routing : String) -> Unit {
+  self.routing = routing
+}
+
+///|
+/// Set fixed endpoint anchors (empty = automatic side).
+pub fn Edge::set_ports(
+  self : Edge,
+  from_port : String,
+  to_port : String,
+) -> Unit {
+  self.from_port = from_port
+  self.to_port = to_port
+}
+
+///|
 /// Assign the shape to a group (0 = ungrouped).
 pub fn Shape::set_group(self : Shape, group : Int32) -> Unit {
   self.group = group

@@ -65,7 +65,8 @@ test "edge styles round-trip json, svg, pdf and clipboard" {
   // Both arrow flags false/true produce exactly one arrow polygon.
   assert_true(svg.contains("<polygon fill=\"#e2162a\""))
   let pdf = scene_to_pdf(sc)
-  assert_true(pdf.contains("[6 4] 0 d"))
+  assert_true(pdf.contains("/Filter [/ASCII85Decode /FlateDecode]"))
+  assert_true(pdf_test_content(pdf).contains("[6 4] 0 d"))
   // Defaults are omitted from the serialised form.
   let sc_default = new_scene()
   let _ = add_shape(sc_default, Rect, 0.0, 0.0, 10.0, 10.0, "")
@@ -183,9 +184,10 @@ test "pdf applies rotation matrices and quads" {
   let s = add_shape(sc, Rect, 100.0, 100.0, 80.0, 40.0, "r")
   s.set_angle(30.0)
   let pdf = scene_to_pdf(sc)
-  assert_true(pdf.contains(" cm\n"))
-  assert_true(pdf.contains("q\n"))
-  assert_true(pdf.contains("Q\n"))
+  let text = pdf_test_content(pdf)
+  assert_true(text.contains(" cm\n"))
+  assert_true(text.contains("q\n"))
+  assert_true(text.contains("Q\n"))
 }
 
 ///|
@@ -219,17 +221,13 @@ test "pdf embeds jpeg and png data URIs as image XObjects" {
     "data:image/svg+xml,%3Csvg%3E%3C/svg%3E",
   )
   let pdf = scene_to_pdf(sc)
+  let content = pdf_test_content(pdf)
   assert_true(pdf.contains("/Subtype /Image"))
   assert_true(pdf.contains("/FlateDecode"))
-  assert_true(
-    pdf.contains(
-      "/DecodeParms [null << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 1 >>]",
-    ),
-  )
   assert_true(pdf.contains("/DCTDecode"))
   assert_true(pdf.contains("/XObject << /Im0 7 0 R /Im1 8 0 R >>"))
-  assert_true(pdf.contains("/Im0 Do"))
-  assert_true(pdf.contains("/Im1 Do"))
+  assert_true(content.contains("/Im0 Do"))
+  assert_true(content.contains("/Im1 Do"))
   assert_true(pdf.contains("trailer\n<< /Size 9 /Root 1 0 R >>"))
   // startxref still points at the xref table after extra image objects.
   match pdf.find("startxref\n") {
@@ -249,4 +247,229 @@ test "pdf embeds jpeg and png data URIs as image XObjects" {
     }
     None => fail("missing startxref")
   }
+}
+
+///|
+fn pdf_test_a85_decode(s : String) -> Array[Int32] {
+  let out : Array[Int32] = []
+  let mut group : Array[Int32] = []
+  let emit = (g : Array[Int32], count : Int32) => {
+    let mut v = 0.0
+    for d in g {
+      v = v * 85.0 + d.to_double()
+    }
+    let mut rem = v
+    let bytes : Array[Int32] = []
+    for d in [16777216.0, 65536.0, 256.0, 1.0] {
+      let q = (rem / d).floor().to_int()
+      bytes.push(q)
+      rem = rem - q.to_double() * d
+    }
+    for k = 0; k < count; k = k + 1 {
+      out.push(bytes[k])
+    }
+  }
+  for c in s.to_array() {
+    if c == '~' {
+      break
+    }
+    let v = c.to_int() - 33
+    if v < 0 || v >= 85 {
+      continue
+    }
+    group.push(v)
+    if group.length() == 5 {
+      emit(group, 4)
+      group = []
+    }
+  }
+  if group.length() >= 2 {
+    let k = group.length()
+    while group.length() < 5 {
+      group.push(84)
+    }
+    emit(group, k - 1)
+  }
+  out
+}
+
+///|
+fn pdf_test_content(pdf : String) -> String {
+  let obj5 = match pdf.find("5 0 obj\n") {
+    Some(p) => p
+    None => return ""
+  }
+  let rest = pdf[obj5:]
+  let s0 = match rest.find("stream\n") {
+    Some(p) => p
+    None => return ""
+  }
+  let start = obj5 + s0 + 7
+  let after = pdf[start:]
+  let e0 = match after.find("\nendstream") {
+    Some(p) => p
+    None => return ""
+  }
+  let enc = pdf[start:start + e0].to_owned()
+  let bytes = pdf_test_a85_decode(enc)
+  let raw = @zlib.decompress(pdf_bytes_of_ints(bytes)) catch { _ => return "" }
+  let b = StringBuilder(capacity=raw.length())
+  for byte in raw.to_array() {
+    b.write_char(byte.to_char())
+  }
+  b.to_string()
+}
+
+///|
+test "png decoder handles RGBA alpha masks and palette transparency" {
+  let rgba_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAAAAAAAAAAADklEQVR4nGP4z8AAQg0AD3oDfgAAAAAAAAAASUVORAAAAAA="
+  let rgba = pdf_base64_decode(rgba_b64)
+  match pdf_png_decode(rgba) {
+    Some((w, h, colors, pixels, mask)) => {
+      assert_eq(w, 2)
+      assert_eq(h, 1)
+      assert_eq(colors, 3)
+      assert_eq(pixels.length(), 6)
+      assert_eq(pixels[0], 255)
+      assert_eq(pixels[2], 0)
+      assert_eq(pixels[3], 0)
+      assert_eq(pixels[5], 255)
+      assert_eq(mask.length(), 2)
+      assert_eq(mask[0], 255)
+      assert_eq(mask[1], 128)
+    }
+    None => fail("expected RGBA png to decode")
+  }
+  let pal_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAAAAAAAAAAAABlBMVEX/AAAA/wAAAAAAAAAAAnRSTlP/QAAAAAAAAAALSURBVHicY2BgBAAABAACAAAAAAAAAABJRU5EAAAAAA=="
+  let pal = pdf_base64_decode(pal_b64)
+  match pdf_png_decode(pal) {
+    Some((w, h, colors, pixels, mask)) => {
+      assert_eq(w, 2)
+      assert_eq(h, 1)
+      assert_eq(colors, 3)
+      assert_eq(pixels.length(), 6)
+      assert_eq(pixels[0], 255)
+      assert_eq(pixels[1], 0)
+      assert_eq(pixels[2], 0)
+      assert_eq(pixels[3], 0)
+      assert_eq(pixels[4], 255)
+      assert_eq(pixels[5], 0)
+      assert_eq(mask.length(), 2)
+      assert_eq(mask[0], 255)
+      assert_eq(mask[1], 64)
+    }
+    None => fail("expected palette png to decode")
+  }
+  // An RGBA image becomes an image XObject plus an SMask object.
+  let sc = new_scene()
+  let _ = add_shape(
+    sc,
+    Image,
+    0.0,
+    0.0,
+    10.0,
+    10.0,
+    "data:image/png;base64," + rgba_b64,
+  )
+  let pdf = scene_to_pdf(sc)
+  assert_true(pdf.contains("/SMask 8 0 R"))
+  assert_true(pdf.contains("/XObject << /Im0 7 0 R >>"))
+  assert_true(pdf.contains("trailer\n<< /Size 9 /Root 1 0 R >>"))
+  assert_true(pdf_test_content(pdf).contains("/Im0 Do"))
+}
+
+///|
+test "edge routing, anchors and line width round-trip across formats" {
+  let sc = new_scene()
+  let a = add_shape(sc, Rect, 0.0, 0.0, 100.0, 60.0, "A")
+  let b = add_shape(sc, Rect, 300.0, 100.0, 100.0, 60.0, "B")
+  let e = add_edge(sc, a.id, b.id, "curve")
+  e.set_routing("curve")
+  e.set_ports("right", "left")
+  e.set_stroke_width(3.0)
+  assert_eq(edge_routing(e), "curve")
+  assert_eq(edge_width(e), 3.0)
+  let json = scene_to_json(sc)
+  assert_true(json.contains("\"routing\":\"curve\""))
+  assert_true(json.contains("\"fromPort\":\"right\""))
+  assert_true(json.contains("\"toPort\":\"left\""))
+  assert_true(json.contains("\"strokeWidth\":3"))
+  match parse_json_text(json) {
+    Some(v) => {
+      let back = scene_from_json_val(v)
+      let be = back.edges[0]
+      assert_eq(edge_routing(be), "curve")
+      assert_eq(be.from_port, "right")
+      assert_eq(be.to_port, "left")
+      assert_eq(edge_width(be), 3.0)
+    }
+    None => fail("expected routed edge json to parse")
+  }
+  let pts = route_edge(sc, e)
+  assert_eq(pts.length(), 17)
+  assert_true(absd(pts[0].0 - 100.0) < 0.001)
+  assert_true(absd(pts[0].1 - 30.0) < 0.001)
+  assert_true(absd(pts[16].0 - 300.0) < 0.001)
+  assert_true(absd(pts[16].1 - 130.0) < 0.001)
+  let svg = scene_to_svg(sc)
+  assert_true(svg.contains("<path"))
+  assert_true(svg.contains("stroke-width=\"3\""))
+  let pdf = scene_to_pdf(sc)
+  assert_true(pdf_test_content(pdf).contains("3 w\n"))
+  assert_true(pdf_test_content(pdf).contains(" c\n"))
+  let xml = scene_to_drawio(sc)
+  assert_true(xml.contains("curved=1"))
+  assert_true(xml.contains("exitX=1"))
+  assert_true(xml.contains("entryX=0"))
+  assert_true(xml.contains("strokeWidth=3"))
+  let back = parse_drawio(xml)
+  assert_eq(back.edges.length(), 1)
+  assert_eq(edge_routing(back.edges[0]), "curve")
+  assert_eq(back.edges[0].from_port, "right")
+  assert_eq(back.edges[0].to_port, "left")
+  assert_eq(edge_width(back.edges[0]), 3.0)
+  // Straight routing keeps only the two endpoint vertices.
+  let sc2 = new_scene()
+  let _ = add_shape(sc2, Rect, 0.0, 0.0, 60.0, 40.0, "")
+  let _ = add_shape(sc2, Rect, 200.0, 120.0, 60.0, 40.0, "")
+  let e2 = add_edge(sc2, 1, 2, "")
+  e2.set_routing("straight")
+  assert_eq(route_edge(sc2, e2).length(), 2)
+  assert_true(scene_to_svg(sc2).contains("<polyline"))
+}
+
+///|
+test "mermaid operator styles and linkStyle stroke-width round-trip" {
+  let src =
+    #|flowchart TD
+    #|  A[开始] --> B[处理]
+    #|  B -.-> C[检查]
+    #|  C ==> D[完成]
+    #|  D --- E[归档]
+    #|  linkStyle 0 stroke-width: 3px
+  let doc = parse_mermaid(src)
+  assert_eq(doc.edges.length(), 4)
+  assert_eq(doc.edges[0].stroke_width, 3.0)
+  assert_false(doc.edges[0].dashed)
+  assert_true(doc.edges[1].dashed)
+  assert_true(doc.edges[1].arrow_end)
+  assert_eq(doc.edges[2].stroke_width, 2.4)
+  assert_false(doc.edges[3].arrow_end)
+  let sc = scene_from_mermaid(doc)
+  assert_eq(sc.edges.length(), 4)
+  assert_eq(sc.edges[0].stroke_width, 3.0)
+  assert_true(sc.edges[1].dashed)
+  assert_eq(sc.edges[2].stroke_width, 2.4)
+  assert_false(sc.edges[3].arrow_end)
+  let out = scene_to_mermaid(sc)
+  assert_true(out.contains("-.->"))
+  assert_true(out.contains("==>"))
+  assert_true(out.contains("---"))
+  assert_true(out.contains("linkStyle 0 stroke-width:3"))
+  let back = parse_mermaid(out)
+  assert_eq(back.edges.length(), 4)
+  assert_eq(back.edges[0].stroke_width, 3.0)
+  assert_true(back.edges[1].dashed)
+  assert_eq(back.edges[2].stroke_width, 2.4)
+  assert_false(back.edges[3].arrow_end)
 }

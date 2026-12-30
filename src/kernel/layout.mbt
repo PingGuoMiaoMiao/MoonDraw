@@ -209,6 +209,12 @@ pub fn scene_from_mermaid(doc : MermaidDoc) -> Scene {
       if e.dashed {
         edge.set_dashed(true)
       }
+      if e.stroke_width > 0.0 {
+        edge.set_stroke_width(e.stroke_width)
+      }
+      if !e.arrow_end {
+        edge.set_arrows(false, false)
+      }
     }
   }
   sc

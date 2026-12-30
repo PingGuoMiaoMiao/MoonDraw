@@ -102,20 +102,52 @@ pub fn scene_to_svg_in(
     let pts = route_edge(scene, e)
     if pts.length() >= 2 {
       let ec = edge_color(e)
-      b.write_string("<polyline fill=\"none\" stroke=\"")
-      b.write_string(ec)
-      b.write_string("\" stroke-width=\"1.6\"")
-      if e.dashed {
-        b.write_string(" stroke-dasharray=\"6 4\"")
-      }
-      b.write_string(" points=\"")
-      for p in pts {
-        b.write_string(fmt(p.0))
-        b.write_string(",")
-        b.write_string(fmt(p.1))
+      if edge_routing(e) == "curve" {
+        let last_pt = pts[pts.length() - 1]
+        let (c1, c2) = edge_bezier_controls(pts[0], last_pt)
+        b.write_string("<path fill=\"none\" stroke=\"")
+        b.write_string(ec)
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(edge_width(e)))
+        b.write_string("\"")
+        if e.dashed {
+          b.write_string(" stroke-dasharray=\"6 4\"")
+        }
+        b.write_string(" d=\"M ")
+        b.write_string(fmt(pts[0].0))
         b.write_string(" ")
+        b.write_string(fmt(pts[0].1))
+        b.write_string(" C ")
+        b.write_string(fmt(c1.0))
+        b.write_string(" ")
+        b.write_string(fmt(c1.1))
+        b.write_string(" ")
+        b.write_string(fmt(c2.0))
+        b.write_string(" ")
+        b.write_string(fmt(c2.1))
+        b.write_string(" ")
+        b.write_string(fmt(last_pt.0))
+        b.write_string(" ")
+        b.write_string(fmt(last_pt.1))
+        b.write_string("\"/>")
+      } else {
+        b.write_string("<polyline fill=\"none\" stroke=\"")
+        b.write_string(ec)
+        b.write_string("\" stroke-width=\"")
+        b.write_string(fmt(edge_width(e)))
+        b.write_string("\"")
+        if e.dashed {
+          b.write_string(" stroke-dasharray=\"6 4\"")
+        }
+        b.write_string(" points=\"")
+        for p in pts {
+          b.write_string(fmt(p.0))
+          b.write_string(",")
+          b.write_string(fmt(p.1))
+          b.write_string(" ")
+        }
+        b.write_string("\"/>")
       }
-      b.write_string("\"/>")
       let last = pts[pts.length() - 1]
       let prev = pts[pts.length() - 2]
       if e.arrow_end {
@@ -125,7 +157,9 @@ pub fn scene_to_svg_in(
         svg_arrow(b, pts[1].0, pts[1].1, pts[0].0, pts[0].1, ec)
       }
       if e.label.length() > 0 {
-        let (lx, ly) = if e.via.length() > 0 || pts.length() < 3 {
+        let (lx, ly) = if e.via.length() > 0 ||
+          edge_routing(e) != "orthogonal" ||
+          pts.length() < 3 {
           path_midpoint(pts)
         } else {
           let mid = pts[1]

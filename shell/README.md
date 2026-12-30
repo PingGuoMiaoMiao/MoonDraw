@@ -5,7 +5,7 @@
 | 方案 | 产物 | 体积 | 前提 | 本机验证 |
 | --- | --- | --- | --- | --- |
 | `launcher/`（已交付） | `MoonDraw.exe` | 460 KiB（内含 218 KB 前端） | 目标机有 Edge 或 Chrome（Win10/11 默认有） | 构建、内嵌、解包、浏览器解析全部验证；窗口弹出受沙箱限制，见下 |
-| `tauri/`（脚手架） | `MoonDraw.exe` + 安装包 | 约 5–15 MB | 需要 crates.io 拉 `tauri` 依赖 | **未构建**：本机 crates.io 的 TLS 连接被拦 |
+| `tauri/`（已构建 release exe） | `src-tauri/target/release/moondraw-shell.exe`（安装包未打） | 42.4 MB | Rust 1.95+、WebView2 运行时、依赖下载 | ✅ 通过 rsproxy 镜像拉取 379 个 crate，`cargo build --release` 成功，启动 3 秒后进程存活 |
 
 ## launcher：零依赖便携壳
 
@@ -42,14 +42,24 @@ dist\MoonDraw.exe --dump-html # 把内嵌前端释放到同目录
 3. **`FreeConsole` 之后的继承句柄是死的**，子进程会误判；改为 GUI 子系统 + 给子进程空 stdio。
 4. **全新 profile 的 Edge 会停在白页**（标题一直是 URL）；写 `First Run` 标记 + `--disable-features=msEdgeFirstRunExperience,msEdgeWelcomePage` 解决。
 
-## tauri：正式壳（需联网构建）
+## tauri：正式壳（已构建 release exe）
+
+前端零改动——Tauri 只是把仓库根目录的 `dist/index.html` 塞进 WebView2。
 
 ```powershell
-cd shell/tauri
-npm install          # 需要网络
-npm run build        # = 重建前端 + tauri build
+pwsh -NoProfile -File ../../tools/build-exe.ps1   # 先生成根 dist/index.html
+$env:CARGO_SOURCE_CRATES_IO_REPLACE_WITH = 'rsproxy-sparse'
+$env:CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY = 'sparse+https://rsproxy.cn/index/'
+cd src-tauri
+cargo build --release
 ```
 
-产物在 `shell/tauri/src-tauri/target/release/bundle/`。前端零改动——Tauri 只是把 `dist/index.html` 塞进 WebView2。
+本机已构建：`src-tauri/target/release/moondraw-shell.exe`（42.4 MB，profile 使用 `codegen-units = 16` / `lto = false` 以缩短链接时间）；启动 3 秒后进程保持存活（窗口交互需桌面环境人工确认）。安装包（`tauri build` / NSIS）需要 `npm` 与 `@tauri-apps/cli`，本机未安装 npm，未生成安装包。
 
-**为什么这里没构建**：`cargo` 与 MSVC 都在，WebView2 运行时 157.0.4341.60 也已安装，但 crates.io 的 TLS 握手被环境拦截（`SSL connection could not be established`），拉不到 `tauri` 及其数百个传递依赖。
+修复与踩坑记录：
+
+1. `tauri.conf.json` 的 `frontendDist` 改为 `../../../dist`（原 `../dist` 指向不存在的 `shell/tauri/dist`）；
+2. 生成 `icons/icon.ico`（32×32 32bpp DIB）；
+3. `Cargo.lock` 固定 `cargo-platform 0.3.3`（0.3.5 要求 rustc 1.97，本机为 1.95）；
+4. crates.io 直连超时，使用 `rsproxy.cn` 稀疏索引镜像拉取依赖；
+5. 原 release profile 的 fat LTO 链接超过 20 分钟仍无结果，改为 `lto = false` 后构建很快完成。

@@ -158,15 +158,36 @@ pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
   for e in scene.edges {
     if emitted.contains(e.from) && emitted.contains(e.to) {
       emitted_edges.push(e)
+      let op = if e.dashed {
+        if e.arrow_end {
+          "-.->"
+        } else {
+          "-.-"
+        }
+      } else if e.stroke_width >= 2.0 {
+        if e.arrow_end {
+          "==>"
+        } else {
+          "==="
+        }
+      } else if e.arrow_end {
+        "-->"
+      } else {
+        "---"
+      }
       b.write_string("  N")
       b.write_string(e.from.to_string())
       let label = mermaid_edge_label(e.label)
       if label.length() > 0 {
-        b.write_string(" -->|")
+        b.write_string(" ")
+        b.write_string(op)
+        b.write_string("|")
         b.write_string(label)
         b.write_string("| N")
       } else {
-        b.write_string(" --> N")
+        b.write_string(" ")
+        b.write_string(op)
+        b.write_string(" N")
       }
       b.write_string(e.to.to_string())
       b.write_string("\n")
@@ -184,6 +205,13 @@ pub fn scene_to_mermaid_dir(scene : Scene, direction : Direction) -> String {
         props.write_string(",")
       }
       props.write_string("stroke-dasharray: 6 4")
+    }
+    if e.stroke_width > 0.0 && e.stroke_width == e.stroke_width {
+      if props.to_string().length() > 0 {
+        props.write_string(",")
+      }
+      props.write_string("stroke-width:")
+      props.write_string(e.stroke_width.to_string())
     }
     if props.to_string().length() > 0 {
       b.write_string("  linkStyle ")

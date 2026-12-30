@@ -2,6 +2,10 @@
 _build/
 .mooncakes/
 dist/
+shell/tauri/src-tauri/target/
+shell/tauri/src-tauri/gen/
+shell/tauri/node_modules/
+shell/tauri/dist/
 
 # Debug symbols
 *.pdb

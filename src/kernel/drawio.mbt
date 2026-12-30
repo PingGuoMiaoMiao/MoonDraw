@@ -345,7 +345,7 @@ pub fn parse_drawio(xml : String) -> Scene {
       }
       let kind = drawio_kind(cell.style)
       let text = match kind {
-        Image => ""
+        Image => drawio_unescape_image(drawio_style_get(cell.style, "image"))
         _ => cell.value
       }
       let mut gid = 0
@@ -415,6 +415,27 @@ pub fn parse_drawio(xml : String) -> Scene {
           start_arrow.length() > 0 && start_arrow != "none",
           end_arrow != "none",
         )
+        let sw = drawio_style_get(cell.style, "strokeWidth")
+        match parse_number(sw) {
+          Some(w) => if w > 0.0 { e.set_stroke_width(w) }
+          None => ()
+        }
+        if drawio_style_get(cell.style, "curved") == "1" {
+          e.set_routing("curve")
+        } else if drawio_style_get(cell.style, "edgeStyle") == "none" {
+          e.set_routing("straight")
+        }
+        let fp = drawio_port_from_xy(
+          drawio_style_get(cell.style, "exitX"),
+          drawio_style_get(cell.style, "exitY"),
+        )
+        let tp = drawio_port_from_xy(
+          drawio_style_get(cell.style, "entryX"),
+          drawio_style_get(cell.style, "entryY"),
+        )
+        if fp.length() > 0 || tp.length() > 0 {
+          e.set_ports(fp, tp)
+        }
         for p in cell.via {
           e.via.push(p)
         }
@@ -438,6 +459,13 @@ fn drawio_style_for(s : Shape) -> String {
       b.write_string(
         "shape=star;perimeter=starPerimeter;fixedSize=1;whiteSpace=wrap;html=1;",
       )
+    Image => {
+      b.write_string(
+        "shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;aspect=fixed;image=",
+      )
+      b.write_string(drawio_escape_image(s.text))
+      b.write_string(";")
+    }
     Text => b.write_string("text;html=1;strokeColor=none;fillColor=none;")
     Parallelogram =>
       b.write_string(
@@ -457,6 +485,7 @@ fn drawio_style_for(s : Shape) -> String {
   }
   match s.kind {
     Text => ()
+    Image => ()
     _ => {
       b.write_string("fillColor=")
       b.write_string(s.fill)
@@ -471,7 +500,7 @@ fn drawio_style_for(s : Shape) -> String {
 ///|
 fn drawio_exportable(kind : ShapeKind) -> Bool {
   match kind {
-    Image | Chart | Stroke | GanttBar | GanttAxis => false
+    Chart | Stroke | GanttBar | GanttAxis => false
     _ => true
   }
 }
@@ -574,11 +603,22 @@ pub fn scene_to_drawio(scene : Scene) -> String {
   for e in scene.edges {
     if exported.contains(e.from) && exported.contains(e.to) {
       let es = StringBuilder(capacity=128)
+      let routing = edge_routing(e)
+      if routing == "straight" {
+        es.write_string("edgeStyle=none;")
+      } else {
+        es.write_string("edgeStyle=orthogonalEdgeStyle;")
+      }
       es.write_string(
-        "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=",
+        "rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=",
       )
       es.write_string(edge_color(e))
-      es.write_string(";strokeWidth=1.6;")
+      es.write_string(";strokeWidth=")
+      es.write_string(fmt(edge_width(e)))
+      es.write_string(";")
+      if routing == "curve" {
+        es.write_string("curved=1;")
+      }
       if e.dashed {
         es.write_string("dashed=1;dashPattern=6 4;")
       }
@@ -589,6 +629,26 @@ pub fn scene_to_drawio(scene : Scene) -> String {
       }
       if e.arrow_start {
         es.write_string("startArrow=block;")
+      }
+      match drawio_port_xy(e.from_port) {
+        Some((px, py)) => {
+          es.write_string("exitX=")
+          es.write_string(fmt(px))
+          es.write_string(";exitY=")
+          es.write_string(fmt(py))
+          es.write_string(";exitPerimeter=0;")
+        }
+        None => ()
+      }
+      match drawio_port_xy(e.to_port) {
+        Some((px, py)) => {
+          es.write_string("entryX=")
+          es.write_string(fmt(px))
+          es.write_string(";entryY=")
+          es.write_string(fmt(py))
+          es.write_string(";entryPerimeter=0;")
+        }
+        None => ()
       }
       b.write_string("        <mxCell id=\"e")
       b.write_string(e.id.to_string())
@@ -625,4 +685,44 @@ pub fn scene_to_drawio(scene : Scene) -> String {
   b.write_string("  </diagram>\n")
   b.write_string("</mxfile>\n")
   b.to_string()
+}
+
+///|
+fn drawio_port_xy(port : String) -> (Double, Double)? {
+  match port {
+    "top" => Some((0.5, 0.0))
+    "right" => Some((1.0, 0.5))
+    "bottom" => Some((0.5, 1.0))
+    "left" => Some((0.0, 0.5))
+    _ => None
+  }
+}
+
+///|
+fn drawio_port_from_xy(xs : String, ys : String) -> String {
+  match (parse_number(xs), parse_number(ys)) {
+    (Some(x), Some(y)) =>
+      if absd(x - 0.5) < 0.1 && y < 0.1 {
+        "top"
+      } else if x > 0.9 && absd(y - 0.5) < 0.1 {
+        "right"
+      } else if absd(x - 0.5) < 0.1 && y > 0.9 {
+        "bottom"
+      } else if x < 0.1 && absd(y - 0.5) < 0.1 {
+        "left"
+      } else {
+        ""
+      }
+    _ => ""
+  }
+}
+
+///|
+fn drawio_escape_image(s : String) -> String {
+  s.replace_all(old="%", new="%25").replace_all(old=";", new="%3B")
+}
+
+///|
+fn drawio_unescape_image(s : String) -> String {
+  s.replace_all(old="%3B", new=";").replace_all(old="%25", new="%")
 }

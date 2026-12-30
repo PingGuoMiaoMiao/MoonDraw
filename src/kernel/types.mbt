@@ -68,6 +68,13 @@ pub(all) struct Edge {
   /// Draw an arrow head at the source / target end.
   mut arrow_start : Bool
   mut arrow_end : Bool
+  /// Line width; 0 means the default 1.6.
+  mut stroke_width : Double
+  /// Routing style: "" (orthogonal), "straight" or "curve".
+  mut routing : String
+  /// Fixed endpoint anchors: "" (auto) or top/right/bottom/left.
+  mut from_port : String
+  mut to_port : String
 }
 
 ///|

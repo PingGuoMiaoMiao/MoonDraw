@@ -753,6 +753,15 @@ pub fn scene_to_pdf(scene : Scene) -> String {
       _ => ()
     }
   }
+  let mut next_obj_id : Int32 = 7
+  for img in images {
+    img.obj_id = next_obj_id
+    next_obj_id = next_obj_id + 1
+    if img.mask.length() > 0 {
+      img.mask_obj_id = next_obj_id
+      next_obj_id = next_obj_id + 1
+    }
+  }
   let stream = StringBuilder(capacity=2048)
   // Page background.
   pdf_set_fill(stream, "#ffffff")
@@ -772,15 +781,33 @@ pub fn scene_to_pdf(scene : Scene) -> String {
     if pts.length() >= 2 {
       let ec = edge_color(e)
       pdf_set_stroke(stream, ec)
-      stream.write_string("1.6 w\n")
+      stream.write_string(fmt(edge_width(e)))
+      stream.write_string(" w\n")
       if e.dashed {
         stream.write_string("[6 4] 0 d\n")
       } else {
         stream.write_string("[] 0 d\n")
       }
-      pdf_m(stream, bounds, page_h, pts[0].0, pts[0].1)
-      for i = 1; i < pts.length(); i = i + 1 {
-        pdf_l(stream, bounds, page_h, pts[i].0, pts[i].1)
+      if edge_routing(e) == "curve" {
+        let last_pt = pts[pts.length() - 1]
+        let (c1, c2) = edge_bezier_controls(pts[0], last_pt)
+        pdf_m(stream, bounds, page_h, pts[0].0, pts[0].1)
+        pdf_c(
+          stream,
+          bounds,
+          page_h,
+          c1.0,
+          c1.1,
+          c2.0,
+          c2.1,
+          last_pt.0,
+          last_pt.1,
+        )
+      } else {
+        pdf_m(stream, bounds, page_h, pts[0].0, pts[0].1)
+        for i = 1; i < pts.length(); i = i + 1 {
+          pdf_l(stream, bounds, page_h, pts[i].0, pts[i].1)
+        }
       }
       stream.write_string("S\n")
       let last = pts[pts.length() - 1]
@@ -802,7 +829,9 @@ pub fn scene_to_pdf(scene : Scene) -> String {
       }
       stream.write_string("[] 0 d\n")
       if e.label.length() > 0 {
-        let (mx, my) = if e.via.length() > 0 || pts.length() < 3 {
+        let (mx, my) = if e.via.length() > 0 ||
+          edge_routing(e) != "orthogonal" ||
+          pts.length() < 3 {
           path_midpoint(pts)
         } else {
           let mid = pts[1]
@@ -817,7 +846,9 @@ pub fn scene_to_pdf(scene : Scene) -> String {
     pdf_draw_shape(stream, bounds, page_h, s, images)
   }
   let content = stream.to_string()
-  let out = StringBuilder(capacity=content.length() + 1024)
+  let content_compressed = @zlib.compress(@utf8.encode(content))
+  let content_encoded = pdf_ascii85(pdf_ints_from_bytes(content_compressed))
+  let out = StringBuilder(capacity=content.length() / 2 + 1024)
   out.write_string("%PDF-1.4\n")
   let offsets : Array[Int32] = []
   let add_obj = (num : Int32, body : String) => {
@@ -845,7 +876,7 @@ pub fn scene_to_pdf(scene : Scene) -> String {
       xobj_b.write_string(" /Im")
       xobj_b.write_string(img.index.to_string())
       xobj_b.write_string(" ")
-      xobj_b.write_string((7 + img.index).to_string())
+      xobj_b.write_string(img.obj_id.to_string())
       xobj_b.write_string(" 0 R")
     }
     xobj_b.write_string(" >>")
@@ -864,19 +895,22 @@ pub fn scene_to_pdf(scene : Scene) -> String {
   )
   add_obj(
     5,
-    "<< /Length " +
-    content.length().to_string() +
+    "<< /Filter [/ASCII85Decode /FlateDecode] /Length " +
+    content_encoded.length().to_string() +
     " >>\nstream\n" +
-    content +
-    "endstream",
+    content_encoded +
+    "\nendstream",
   )
   add_obj(
     6, "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> >>",
   )
   for img in images {
-    add_obj(7 + img.index, pdf_image_object(img))
+    add_obj(img.obj_id, pdf_image_object(img))
+    if img.mask.length() > 0 {
+      add_obj(img.mask_obj_id, pdf_image_mask_object(img))
+    }
   }
-  let obj_count = 6 + images.length()
+  let obj_count : Int32 = next_obj_id - 1
   let xref_pos = out.to_string().length()
   out.write_string("xref\n0 ")
   out.write_string((obj_count + 1).to_string())
@@ -912,6 +946,9 @@ priv struct PdfImage {
   colors : Int32
   is_jpeg : Bool
   data : Array[Int32]
+  mask : Array[Int32]
+  mut obj_id : Int32
+  mut mask_obj_id : Int32
 }
 
 ///|
@@ -1078,71 +1115,6 @@ fn pdf_png_tag_is(data : Array[Int32], pos : Int32, tag : String) -> Bool {
 }
 
 ///|
-fn pdf_png_info(data : Array[Int32]) -> (Int32, Int32, Int32, Array[Int32])? {
-  let n = data.length()
-  if n < 33 ||
-    data[0] != 0x89 ||
-    data[1] != 0x50 ||
-    data[2] != 0x4E ||
-    data[3] != 0x47 ||
-    data[4] != 0x0D ||
-    data[5] != 0x0A ||
-    data[6] != 0x1A ||
-    data[7] != 0x0A {
-    return None
-  }
-  let mut i = 8
-  let mut w = 0
-  let mut h = 0
-  let mut colors = 0
-  let mut ok = false
-  let idat : Array[Int32] = []
-  while i + 8 <= n {
-    let len = (data[i].to_double() * 16777216.0 +
-    data[i + 1].to_double() * 65536.0 +
-    data[i + 2].to_double() * 256.0 +
-    data[i + 3].to_double()).to_int()
-    let tag_pos = i + 4
-    if len < 0 || tag_pos + len + 4 > n {
-      break
-    }
-    if pdf_png_tag_is(data, tag_pos, "IHDR") && len >= 13 {
-      let mut wd = 0.0
-      let mut hd = 0.0
-      for k = 0; k < 4; k = k + 1 {
-        wd = wd * 256.0 + data[tag_pos + 4 + k].to_double()
-        hd = hd * 256.0 + data[tag_pos + 8 + k].to_double()
-      }
-      w = wd.to_int()
-      h = hd.to_int()
-      let bit_depth = data[tag_pos + 12]
-      let color_type = data[tag_pos + 13]
-      let interlace = data[tag_pos + 16]
-      if bit_depth == 8 &&
-        (color_type == 0 || color_type == 2) &&
-        interlace == 0 &&
-        w > 0 &&
-        h > 0 {
-        colors = if color_type == 0 { 1 } else { 3 }
-        ok = true
-      }
-    } else if pdf_png_tag_is(data, tag_pos, "IDAT") {
-      for k = 0; k < len; k = k + 1 {
-        idat.push(data[tag_pos + 4 + k])
-      }
-    } else if pdf_png_tag_is(data, tag_pos, "IEND") {
-      break
-    }
-    i = tag_pos + 4 + len + 4
-  }
-  if ok && idat.length() > 0 {
-    Some((w, h, colors, idat))
-  } else {
-    None
-  }
-}
-
-///|
 fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
   let marker_pos = match s.find(";base64,") {
     Some(p) => p
@@ -1162,12 +1134,15 @@ fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
           colors: comps,
           is_jpeg: true,
           data: bytes,
+          mask: [],
+          obj_id: 0,
+          mask_obj_id: 0,
         })
       None => None
     }
   } else if header == "data:image/png" {
-    match pdf_png_info(bytes) {
-      Some((w, h, cols, idat)) =>
+    match pdf_png_decode(bytes) {
+      Some((w, h, cols, pixels, mask)) =>
         Some(PdfImage::{
           shape_id,
           index,
@@ -1175,7 +1150,10 @@ fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
           height: h,
           colors: cols,
           is_jpeg: false,
-          data: idat,
+          data: pixels,
+          mask,
+          obj_id: 0,
+          mask_obj_id: 0,
         })
       None => None
     }
@@ -1186,7 +1164,7 @@ fn pdf_extract_image(s : String, shape_id : Int32, index : Int32) -> PdfImage? {
 
 ///|
 fn pdf_image_object(img : PdfImage) -> String {
-  let b = StringBuilder(capacity=img.data.length() * 2 + 128)
+  let b = StringBuilder(capacity=256)
   b.write_string("<< /Type /XObject /Subtype /Image /Width ")
   b.write_string(img.width.to_string())
   b.write_string(" /Height ")
@@ -1199,25 +1177,369 @@ fn pdf_image_object(img : PdfImage) -> String {
   } else {
     b.write_string("/DeviceCMYK")
   }
-  b.write_string(" /BitsPerComponent 8 /Filter [/ASCII85Decode ")
-  if img.is_jpeg {
-    b.write_string("/DCTDecode")
+  b.write_string(" /BitsPerComponent 8")
+  let encoded = if img.is_jpeg {
+    b.write_string(" /Filter [/ASCII85Decode /DCTDecode]")
+    pdf_ascii85(img.data)
   } else {
-    b.write_string("/FlateDecode")
+    b.write_string(" /Filter [/ASCII85Decode /FlateDecode]")
+    let comp = @zlib.compress(pdf_bytes_of_ints(img.data))
+    pdf_ascii85(pdf_ints_from_bytes(comp))
   }
-  b.write_string("]")
-  if !img.is_jpeg {
-    b.write_string(" /DecodeParms [null << /Predictor 15 /Colors ")
-    b.write_string(img.colors.to_string())
-    b.write_string(" /BitsPerComponent 8 /Columns ")
-    b.write_string(img.width.to_string())
-    b.write_string(" >>]")
+  if img.mask.length() > 0 {
+    b.write_string(" /SMask ")
+    b.write_string(img.mask_obj_id.to_string())
+    b.write_string(" 0 R")
   }
-  let encoded = pdf_ascii85(img.data)
   b.write_string(" /Length ")
   b.write_string(encoded.length().to_string())
   b.write_string(" >>\nstream\n")
   b.write_string(encoded)
   b.write_string("\nendstream")
   b.to_string()
+}
+
+///|
+fn pdf_image_mask_object(img : PdfImage) -> String {
+  let comp = @zlib.compress(pdf_bytes_of_ints(img.mask))
+  let encoded = pdf_ascii85(pdf_ints_from_bytes(comp))
+  let b = StringBuilder(capacity=encoded.length() + 160)
+  b.write_string("<< /Type /XObject /Subtype /Image /Width ")
+  b.write_string(img.width.to_string())
+  b.write_string(" /Height ")
+  b.write_string(img.height.to_string())
+  b.write_string(
+    " /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode] /Length ",
+  )
+  b.write_string(encoded.length().to_string())
+  b.write_string(" >>\nstream\n")
+  b.write_string(encoded)
+  b.write_string("\nendstream")
+  b.to_string()
+}
+
+///|
+fn pdf_ints_from_bytes(bytes : Bytes) -> Array[Int32] {
+  let out : Array[Int32] = []
+  for b in bytes.to_array() {
+    out.push(b.to_int())
+  }
+  out
+}
+
+///|
+fn pdf_bytes_of_ints(data : Array[Int32]) -> Bytes {
+  let arr : Array[Byte] = []
+  for v in data {
+    arr.push(v.to_byte())
+  }
+  Bytes::from_array(arr)
+}
+
+///|
+priv struct PngChunks {
+  width : Int32
+  height : Int32
+  bit_depth : Int32
+  color_type : Int32
+  interlace : Int32
+  palette : Array[Int32]
+  trns : Array[Int32]
+  idat : Array[Int32]
+}
+
+///|
+fn pdf_png_parse(data : Array[Int32]) -> PngChunks? {
+  let n = data.length()
+  if n < 33 ||
+    data[0] != 0x89 ||
+    data[1] != 0x50 ||
+    data[2] != 0x4E ||
+    data[3] != 0x47 ||
+    data[4] != 0x0D ||
+    data[5] != 0x0A ||
+    data[6] != 0x1A ||
+    data[7] != 0x0A {
+    return None
+  }
+  let mut i = 8
+  let mut w : Int32 = 0
+  let mut h : Int32 = 0
+  let mut bit_depth : Int32 = 0
+  let mut color_type : Int32 = 0
+  let mut interlace : Int32 = 0
+  let mut has_ihdr = false
+  let palette : Array[Int32] = []
+  let trns : Array[Int32] = []
+  let idat : Array[Int32] = []
+  while i + 8 <= n {
+    let len = (data[i].to_double() * 16777216.0 +
+    data[i + 1].to_double() * 65536.0 +
+    data[i + 2].to_double() * 256.0 +
+    data[i + 3].to_double()).to_int()
+    let tag_pos = i + 4
+    if len < 0 || tag_pos + len + 4 > n {
+      break
+    }
+    if pdf_png_tag_is(data, tag_pos, "IHDR") && len >= 13 {
+      let mut wd = 0.0
+      let mut hd = 0.0
+      for k = 0; k < 4; k = k + 1 {
+        wd = wd * 256.0 + data[tag_pos + 4 + k].to_double()
+        hd = hd * 256.0 + data[tag_pos + 8 + k].to_double()
+      }
+      w = wd.to_int()
+      h = hd.to_int()
+      bit_depth = data[tag_pos + 12]
+      color_type = data[tag_pos + 13]
+      interlace = data[tag_pos + 16]
+      has_ihdr = true
+    } else if pdf_png_tag_is(data, tag_pos, "PLTE") {
+      for k = 0; k < len; k = k + 1 {
+        palette.push(data[tag_pos + 4 + k])
+      }
+    } else if pdf_png_tag_is(data, tag_pos, "tRNS") {
+      for k = 0; k < len; k = k + 1 {
+        trns.push(data[tag_pos + 4 + k])
+      }
+    } else if pdf_png_tag_is(data, tag_pos, "IDAT") {
+      for k = 0; k < len; k = k + 1 {
+        idat.push(data[tag_pos + 4 + k])
+      }
+    } else if pdf_png_tag_is(data, tag_pos, "IEND") {
+      break
+    }
+    i = tag_pos + 4 + len + 4
+  }
+  if !has_ihdr || w <= 0 || h <= 0 || idat.length() == 0 {
+    return None
+  }
+  Some(PngChunks::{
+    width: w,
+    height: h,
+    bit_depth,
+    color_type,
+    interlace,
+    palette,
+    trns,
+    idat,
+  })
+}
+
+///|
+fn pdf_pow2(n : Int32) -> Int32 {
+  let mut r : Int32 = 1
+  let mut i : Int32 = 0
+  while i < n {
+    r = r * 2
+    i = i + 1
+  }
+  r
+}
+
+///|
+fn pdf_paeth(a : Int32, b : Int32, c : Int32) -> Int32 {
+  let p = a + b - c
+  let pa = if p >= a { p - a } else { a - p }
+  let pb = if p >= b { p - b } else { b - p }
+  let pc = if p >= c { p - c } else { c - p }
+  if pa <= pb && pa <= pc {
+    a
+  } else if pb <= pc {
+    b
+  } else {
+    c
+  }
+}
+
+///|
+fn pdf_png_subbyte(
+  pixels : Array[Int32],
+  width : Int32,
+  idx : Int32,
+  bit_depth : Int32,
+) -> Int32 {
+  let row_bytes = (width * bit_depth + 7) / 8
+  let r = idx / width
+  let col = idx % width
+  let per_byte = 8 / bit_depth
+  let byte = pixels[r * row_bytes + col / per_byte]
+  let in_byte = col % per_byte
+  let shift = 8 - bit_depth * (in_byte + 1)
+  let mut div : Int32 = 1
+  let mut k : Int32 = 0
+  while k < shift {
+    div = div * 2
+    k = k + 1
+  }
+  byte / div % pdf_pow2(bit_depth)
+}
+
+///|
+/// Decode a PNG data URI payload into 8-bit gray/RGB samples plus an optional
+/// alpha mask. Supports non-interlaced PNGs with color types 0/2/3/4/6 (8-bit
+/// and common sub-byte palettes/grayscale; 16-bit reduced to the high byte).
+fn pdf_png_decode(
+  data : Array[Int32],
+) -> (Int32, Int32, Int32, Array[Int32], Array[Int32])? {
+  let c = match pdf_png_parse(data) {
+    Some(c) => c
+    None => return None
+  }
+  let ct = c.color_type
+  let bd = c.bit_depth
+  let ok_combo = match ct {
+    0 => bd == 1 || bd == 2 || bd == 4 || bd == 8 || bd == 16
+    2 => bd == 8 || bd == 16
+    3 => bd == 1 || bd == 2 || bd == 4 || bd == 8
+    4 => bd == 8 || bd == 16
+    6 => bd == 8 || bd == 16
+    _ => false
+  }
+  if !ok_combo || c.interlace != 0 {
+    return None
+  }
+  let samples : Int32 = if ct == 0 || ct == 3 {
+    1
+  } else if ct == 4 {
+    2
+  } else if ct == 2 {
+    3
+  } else {
+    4
+  }
+  let bits_per_pixel = samples * bd
+  let bpp = (bits_per_pixel + 7) / 8
+  let row_bytes = (c.width * bits_per_pixel + 7) / 8
+  let expected = (row_bytes + 1) * c.height
+  let inflated = @zlib.decompress(
+    pdf_bytes_of_ints(c.idat),
+    max_output_bytes=expected + 1024,
+  ) catch {
+    _ => return None
+  }
+  if inflated.length() < expected {
+    return None
+  }
+  let raw = pdf_ints_from_bytes(inflated)
+  let pixels : Array[Int32] = []
+  let stride = row_bytes + 1
+  let mut row : Int32 = 0
+  while row < c.height {
+    let filter = raw[row * stride]
+    let src = row * stride + 1
+    let prev = (row - 1) * row_bytes
+    let dst = row * row_bytes
+    let mut x : Int32 = 0
+    while x < row_bytes {
+      let byte = raw[src + x]
+      let a = if x >= bpp { pixels[dst + x - bpp] } else { 0 }
+      let b = if row > 0 { pixels[prev + x] } else { 0 }
+      let cc = if row > 0 && x >= bpp { pixels[prev + x - bpp] } else { 0 }
+      let v = if filter == 0 {
+        byte
+      } else if filter == 1 {
+        (byte + a) % 256
+      } else if filter == 2 {
+        (byte + b) % 256
+      } else if filter == 3 {
+        (byte + (a + b) / 2) % 256
+      } else if filter == 4 {
+        (byte + pdf_paeth(a, b, cc)) % 256
+      } else {
+        return None
+      }
+      pixels.push(v)
+      x = x + 1
+    }
+    row = row + 1
+  }
+  let rgb : Array[Int32] = []
+  let alpha : Array[Int32] = []
+  let count = c.width * c.height
+  let mut i : Int32 = 0
+  while i < count {
+    if ct == 0 {
+      let v = if bd == 8 {
+        pixels[i]
+      } else if bd == 16 {
+        pixels[i * 2]
+      } else {
+        pdf_png_subbyte(pixels, c.width, i, bd) * 255 / (pdf_pow2(bd) - 1)
+      }
+      rgb.push(v)
+    } else if ct == 2 {
+      if bd == 8 {
+        let off = i * 3
+        rgb.push(pixels[off])
+        rgb.push(pixels[off + 1])
+        rgb.push(pixels[off + 2])
+      } else {
+        let off = i * 6
+        rgb.push(pixels[off])
+        rgb.push(pixels[off + 2])
+        rgb.push(pixels[off + 4])
+      }
+    } else if ct == 3 {
+      let idx = if bd == 8 {
+        pixels[i]
+      } else {
+        pdf_png_subbyte(pixels, c.width, i, bd)
+      }
+      let po = idx * 3
+      if po >= 0 && po + 2 < c.palette.length() {
+        rgb.push(c.palette[po])
+        rgb.push(c.palette[po + 1])
+        rgb.push(c.palette[po + 2])
+      } else {
+        rgb.push(0)
+        rgb.push(0)
+        rgb.push(0)
+      }
+      if c.trns.length() > 0 {
+        if idx >= 0 && idx < c.trns.length() {
+          alpha.push(c.trns[idx])
+        } else {
+          alpha.push(255)
+        }
+      }
+    } else if ct == 4 {
+      if bd == 8 {
+        let off = i * 2
+        rgb.push(pixels[off])
+        alpha.push(pixels[off + 1])
+      } else {
+        let off = i * 4
+        rgb.push(pixels[off])
+        alpha.push(pixels[off + 2])
+      }
+    } else if bd == 8 {
+      let off = i * 4
+      rgb.push(pixels[off])
+      rgb.push(pixels[off + 1])
+      rgb.push(pixels[off + 2])
+      alpha.push(pixels[off + 3])
+    } else {
+      let off = i * 8
+      rgb.push(pixels[off])
+      rgb.push(pixels[off + 2])
+      rgb.push(pixels[off + 4])
+      alpha.push(pixels[off + 6])
+    }
+    i = i + 1
+  }
+  let mut has_alpha = alpha.length() > 0
+  if has_alpha {
+    let mut all_opaque = true
+    for a in alpha {
+      if a != 255 {
+        all_opaque = false
+      }
+    }
+    if all_opaque {
+      has_alpha = false
+    }
+  }
+  let colors : Int32 = if ct == 0 || ct == 4 { 1 } else { 3 }
+  Some((c.width, c.height, colors, rgb, if has_alpha { alpha } else { [] }))
 }
